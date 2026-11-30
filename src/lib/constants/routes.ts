@@ -44,4 +44,6 @@ export const ROUTES = {
   notifications: "/you/notifications",
   helpSupport: "/you/help-support",
   moduleState: (module: string, state: string) => `/state/${module}/${state}`,
+  adminContent: "/admin/content",
+  adminImages: "/admin/images",
 } as const;

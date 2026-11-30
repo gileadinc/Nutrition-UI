@@ -15,6 +15,8 @@ export * from "./models";
 export { toQuery } from "./endpoints/query";
 export type { ListParams } from "./endpoints/query";
 
+export * as adminApi from "./endpoints/admin";
+export type { AdminContentKind, AdminItem, AdminPayload } from "./endpoints/admin";
 export * as authApi from "./endpoints/auth";
 export * as recipesApi from "./endpoints/recipes";
 export * as eatOutApi from "./endpoints/eatOut";

@@ -8,6 +8,7 @@ export {
 } from "./session";
 export type { AuthSession, SignInTokens } from "./session";
 export { useSession } from "./useSession";
+export { isAdmin } from "./claims";
 export {
   getGuestSessionId,
   setGuestSessionId,
