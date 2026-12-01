@@ -1,11 +1,20 @@
 "use client";
 
 /**
- * "My recipes": recipes the person builds themselves. The backend has no endpoint for these, so
- * (like weigh-ins) they live in this browser's localStorage and are not synced between devices.
+ * "My recipes": recipes the person builds themselves. Kept in localStorage so guests can use them;
+ * when signed in they are mirrored to `/api/custom-recipes/me` (pulled once per session, written
+ * through on save/delete, and recipes made before signing in are uploaded once).
  */
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  customRecipesApi,
+  fitnessApi,
+  type CustomRecipeInput,
+  type Food as ApiFood,
+  type ServerCustomRecipe,
+} from "@/lib/api";
+import { background, isSignedIn, pullOnce } from "./serverSync";
 
 export interface Macros {
   calories: number;
@@ -35,6 +44,8 @@ export interface CustomRecipe {
   photo: string | null;
   ingredients: RecipeIngredient[];
   updatedAt: number;
+  /** Server recipe id once synced. */
+  remoteId?: string;
 }
 
 /* ------------------------------------------------------------ food list */
@@ -125,7 +136,52 @@ export const UNIT_LABEL: Record<IngredientUnit, string> = {
 };
 export const UNITS: IngredientUnit[] = ["g", "oz", "cup", "tbsp", "tsp", "piece"];
 
-export const foodById = (id: string | null) => FOODS.find((x) => x.id === id) ?? null;
+/* ---- foods from the API's database (`/api/foods`), cached so saved ingredients keep their estimate ---- */
+
+const FOOD_CACHE_KEY = "forkthis.foods.cache";
+let apiFoods: Record<string, Food> | null = null;
+
+function apiFoodCache(): Record<string, Food> {
+  if (apiFoods) return apiFoods;
+  try {
+    const raw = window.localStorage.getItem(FOOD_CACHE_KEY);
+    apiFoods = raw ? (JSON.parse(raw) as Record<string, Food>) : {};
+  } catch {
+    apiFoods = {};
+  }
+  return apiFoods;
+}
+
+/** Prefix that marks a food from the API (its server id follows). */
+export const API_FOOD = "api:";
+
+/** A portion like "1 breast" or "1 medium" (one item), not a weight or volume like "3 oz". */
+const PIECE = /^1\s+(?!(g|grams?|oz|ounces?|cups?|tbsp|tsp|ml|lb)\b)/i;
+
+/** Turn an API food into the editor's food shape and remember it. */
+export function rememberApiFood(f: ApiFood): Food {
+  const n = f.per100g ?? {};
+  const piece = f.portions?.find((p) => PIECE.test(String(p.label ?? p.name ?? "")));
+  const food: Food = {
+    id: `${API_FOOD}${f.id}`,
+    name: f.name,
+    per100g: { calories: n.calories ?? 0, protein: n.protein ?? 0, carbs: n.carbs ?? 0, fat: n.fat ?? 0 },
+    pieceG: piece?.grams,
+  };
+  const cache = apiFoodCache();
+  cache[food.id] = food;
+  try {
+    window.localStorage.setItem(FOOD_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // storage full: the estimate just won't survive a reload
+  }
+  return food;
+}
+
+export const foodById = (id: string | null) =>
+  !id ? null : id.startsWith(API_FOOD) ? (apiFoodCache()[id] ?? null) : (FOODS.find((x) => x.id === id) ?? null);
+
+export type { Food };
 
 export function searchFoods(q: string): Food[] {
   const t = q.trim().toLowerCase();
@@ -339,20 +395,113 @@ const subscribe = (cb: () => void) => {
   };
 };
 
+/* ------------------------------------------------------------ server sync */
+
+const isHosted = (src: string | null) => !!src && /^https?:\/\//.test(src);
+
+function toServer(r: CustomRecipe): CustomRecipeInput {
+  return {
+    name: r.title.trim() || "Untitled recipe",
+    servings: r.servings,
+    finishedWeightGrams: r.finishedGrams,
+    // Photos picked on this device are data URLs; only hosted ones (uploaded via the API) are sent.
+    photoUrl: isHosted(r.photo) ? r.photo : null,
+    ingredients: r.ingredients.map((i) => {
+      const { macros, source } = ingredientMacros(i);
+      const g = gramsOf(i);
+      return {
+        name: i.name,
+        ...(i.refId?.startsWith(API_FOOD) ? { foodId: i.refId.slice(API_FOOD.length) } : {}),
+        ...(g !== null ? { grams: Math.round(g * 10) / 10 } : {}),
+        ...(i.quantity !== null ? { quantity: i.quantity, unit: i.unit } : {}),
+        ...(source !== "none"
+          ? {
+              calories: Math.round(macros.calories),
+              protein: Math.round(macros.protein * 10) / 10,
+              carbs: Math.round(macros.carbs * 10) / 10,
+              fat: Math.round(macros.fat * 10) / 10,
+            }
+          : {}),
+      };
+    }),
+  };
+}
+
+const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function fromServer(s: ServerCustomRecipe, localId?: string): CustomRecipe {
+  return {
+    id: localId ?? `srv-${s.recipeId}`,
+    remoteId: s.recipeId,
+    title: s.name,
+    servings: s.servings || 1,
+    finishedGrams: numOrNull(s.finishedWeightGrams),
+    photo: typeof s.photoUrl === "string" ? s.photoUrl : null,
+    updatedAt: Date.parse(s.updatedAt) || Date.now(),
+    ingredients: (s.ingredients ?? []).map((i) => {
+      const grams = numOrNull(i.grams);
+      const unit = UNITS.includes(i.unit as IngredientUnit) ? (i.unit as IngredientUnit) : "g";
+      const cal = numOrNull(i.calories);
+      return {
+        id: uid(),
+        name: String(i.name ?? "Ingredient"),
+        refId: typeof i.foodId === "string" && apiFoodCache()[`${API_FOOD}${i.foodId}`] ? `${API_FOOD}${i.foodId}` : null,
+        quantity: grams !== null && unit === "g" ? grams : (numOrNull(i.quantity) ?? grams),
+        unit: grams !== null && numOrNull(i.quantity) === null ? "g" : unit,
+        macros:
+          cal !== null
+            ? { calories: cal, protein: numOrNull(i.protein) ?? 0, carbs: numOrNull(i.carbs) ?? 0, fat: numOrNull(i.fat) ?? 0 }
+            : null,
+      };
+    }),
+  };
+}
+
+/** Replace synced recipes with the server's, and upload recipes that were only saved here. */
+async function pull() {
+  const server = fitnessApi.itemsOf(await customRecipesApi.listCustomRecipes({ limit: 100 }));
+  const local = read();
+  const byRemote = new Map(local.filter((x) => x.remoteId).map((x) => [x.remoteId!, x.id]));
+  const next = server.map((s) => fromServer(s, byRemote.get(s.recipeId)));
+  for (const r of local.filter((x) => !x.remoteId)) {
+    const created = await customRecipesApi.createCustomRecipe(toServer(r));
+    next.push({ ...r, remoteId: created.recipeId });
+  }
+  write(next);
+}
+
+/** On sign-out: drop recipes that belong to the account (they're on the server). */
+export function forgetSyncedCustomRecipes() {
+  write(read().filter((x) => !x.remoteId));
+}
+
 export function saveCustomRecipe(r: CustomRecipe): CustomRecipe {
   const id = r.id || `my-${Date.now().toString(36)}`;
   const next: CustomRecipe = { ...r, id, title: r.title.trim(), updatedAt: Date.now() };
   const rest = read().filter((x) => x.id !== id);
   write([next, ...rest]);
+  if (isSignedIn()) {
+    background(async () => {
+      if (next.remoteId) {
+        await customRecipesApi.updateCustomRecipe(next.remoteId, toServer(next));
+      } else {
+        const created = await customRecipesApi.createCustomRecipe(toServer(next));
+        write(read().map((x) => (x.id === id ? { ...x, remoteId: created.recipeId } : x)));
+      }
+    });
+  }
   return next;
 }
 
 export function deleteCustomRecipe(id: string) {
+  const gone = read().find((x) => x.id === id);
   write(read().filter((x) => x.id !== id));
+  if (gone?.remoteId) background(() => customRecipesApi.deleteCustomRecipe(gone.remoteId!));
 }
 
 export function useCustomRecipes() {
   const all = useSyncExternalStore(subscribe, read, () => EMPTY);
+  useEffect(() => pullOnce("customRecipes", pull), []);
   return useMemo(() => [...all].sort((a, b) => b.updatedAt - a.updatedAt), [all]);
 }
 

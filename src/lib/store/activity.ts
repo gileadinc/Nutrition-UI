@@ -1,12 +1,15 @@
 "use client";
 
 /**
- * Activity log. The backend has no activity endpoint, so entries live in this browser's
- * localStorage (per device, not synced to the account).
+ * Activity log. Kept in localStorage so guests can use it; when signed in it is mirrored to
+ * `/api/tracking/me/workouts` (pulled once per session, written through on every change, and any
+ * entries saved before signing in are uploaded once).
  */
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { fitnessApi, type Workout } from "@/lib/api";
 import { isoDate } from "@/lib/nutrition";
+import { background, isSignedIn, pullOnce } from "./serverSync";
 
 export interface ActivityEntry {
   id: string;
@@ -15,6 +18,8 @@ export interface ActivityEntry {
   calories: number;
   /** ISO timestamp. */
   loggedAt: string;
+  /** Server workout id once synced. */
+  remoteId?: string;
 }
 
 export const ACTIVE_MINUTES_GOAL = 30;
@@ -68,9 +73,44 @@ const subscribe = (cb: () => void) => {
 
 const dayOf = (iso: string) => isoDate(new Date(iso));
 
+const fromServer = (w: Workout): ActivityEntry => ({
+  id: `act-${w.workoutId}`,
+  remoteId: w.workoutId,
+  name: w.name,
+  minutes: w.durationMinutes,
+  calories: w.caloriesBurned,
+  loggedAt: w.performedAt,
+});
+
+const toServer = (e: ActivityEntry) => ({
+  name: e.name,
+  durationMinutes: e.minutes,
+  caloriesBurned: e.calories,
+  performedAt: e.loggedAt,
+});
+
+/** Replace synced entries with the server's, and upload entries that were only saved here. */
+async function pull() {
+  const server = fitnessApi
+    .itemsOf(await fitnessApi.listWorkouts({ limit: 100, sortBy: "performedAt", sortOrder: "desc" }))
+    .map(fromServer);
+  const uploaded: ActivityEntry[] = [];
+  for (const local of read().filter((e) => !e.remoteId)) {
+    const created = await fitnessApi.createWorkout(toServer(local));
+    uploaded.push({ ...local, remoteId: created.workoutId });
+  }
+  write([...server, ...uploaded]);
+}
+
+/** On sign-out: drop entries that belong to the account (they're on the server). */
+export function forgetSyncedActivity() {
+  write(read().filter((e) => !e.remoteId));
+}
+
 export function useActivity() {
   const all = useSyncExternalStore(subscribe, read, () => EMPTY);
   const today = isoDate(new Date());
+  useEffect(() => pullOnce("activity", pull), []);
 
   /** Newest first. */
   const entries = useMemo(() => [...all].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt)), [all]);
@@ -102,10 +142,20 @@ export function useActivity() {
       loggedAt: at.toISOString(),
     };
     write([...list, entry]);
+    if (isSignedIn()) {
+      background(async () => {
+        const created = await fitnessApi.createWorkout(toServer(entry));
+        write(read().map((e) => (e.id === entry.id ? { ...e, remoteId: created.workoutId } : e)));
+      });
+    }
     return entry;
   }, []);
 
-  const remove = useCallback((id: string) => write(read().filter((e) => e.id !== id)), []);
+  const remove = useCallback((id: string) => {
+    const gone = read().find((e) => e.id === id);
+    write(read().filter((e) => e.id !== id));
+    if (gone?.remoteId) background(() => fitnessApi.deleteWorkout(gone.remoteId!));
+  }, []);
 
   return {
     entries,
