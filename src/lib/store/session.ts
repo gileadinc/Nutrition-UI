@@ -9,6 +9,11 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { authApi } from "@/lib/api";
+import { forgetSyncedBodyLog } from "@/components/Track/bodyLog";
+import { forgetSyncedActivity } from "./activity";
+import { forgetSyncedCustomRecipes } from "./customRecipes";
+import { resetPulls } from "./serverSync";
+import { forgetSyncedWeight } from "./weight";
 import type { SignInResponse } from "@/lib/api/endpoints/auth";
 import {
   clearGuestSessionId,
@@ -121,6 +126,12 @@ export async function startGuestSession(): Promise<string> {
 export function endGuestSession() {
   if (!getGuestSessionId()) return;
   clearGuestSessionId();
+  // Account data synced from the API leaves this browser; unsynced local entries stay.
+  forgetSyncedWeight();
+  forgetSyncedActivity();
+  forgetSyncedBodyLog();
+  forgetSyncedCustomRecipes();
+  resetPulls();
   resetCache();
   notifyGuest();
 }

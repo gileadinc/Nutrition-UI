@@ -1,23 +1,16 @@
-import { cn } from "@/lib/utils";
-import styles from "./Logo.module.css";
+import { Logo as BrandLogo } from "@/components/Shell/Logo";
 
 export interface LogoProps {
-  /** Render only the "F!" tile. */
+  /** Render only the F!T monogram. */
   mark?: boolean;
-  /** Compact 36px tile (quiz header). */
+  /** Compact size (quiz header). */
   small?: boolean;
-  /** Light variant for use over dark photos. */
+  /** Reversed artwork for use over dark photos. */
   light?: boolean;
   className?: string;
 }
 
+/** Older call sites' API, drawn with the shared brand artwork. */
 export function Logo({ mark = false, small = false, light = false, className }: LogoProps) {
-  return (
-    <span className={cn(styles.logo, light && styles.light, small && styles.small, className)} data-testid="logo">
-      <span className={styles.tile} aria-hidden="true">
-        F!
-      </span>
-      {mark ? <span className="sr-only">ForkThis!</span> : <span className={styles.word}>ForkThis!</span>}
-    </span>
-  );
+  return <BrandLogo size={small ? "sm" : "md"} mark={mark} reversed={light} className={className} />;
 }

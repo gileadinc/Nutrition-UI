@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   // Pin the workspace root to this project; a stray lockfile higher up (e.g. in the home folder)
   // would otherwise be picked as the root.
   outputFileTracingRoot: path.resolve(__dirname),
+  // Next starts one build worker per CPU core (7 on an 8-core machine), each holding memory; every
+  // dev restart that isn't stopped cleanly leaves them running. Two is plenty for this app and keeps
+  // a laptop responsive.
+  experimental: { cpus: 2 },
   async redirects() {
     return [
       { source: "/landing", destination: "/", permanent: true },

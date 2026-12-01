@@ -18,7 +18,9 @@ import {
   recipeNutrition,
   recipeProblems,
   saveCustomRecipe,
+  rememberApiFood,
   searchFoods,
+  type Food,
   unitsFor,
   useCustomRecipe,
   type CustomRecipe,
@@ -26,6 +28,8 @@ import {
   type Macros,
   type RecipeIngredient,
 } from "@/lib/store/customRecipes";
+import { fitnessApi, foodsApi } from "@/lib/api";
+import { useApiResource, useDebouncedValue } from "@/lib/hooks";
 import { toast, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -718,9 +722,21 @@ function IngredientRow({
   );
 }
 
+/** Search the API's food database; fall back to the built-in list if it fails. */
+function useFoodSearch(q: string): Food[] {
+  const term = useDebouncedValue(q.trim(), 250);
+  const res = useApiResource(
+    () => foodsApi.searchFoods({ q: term, limit: 8 }).then((r) => fitnessApi.itemsOf(r).map(rememberApiFood)),
+    [term],
+    { enabled: term.length >= 2 },
+  );
+  if (q.trim().length < 2 || res.error || (!res.data && !res.isLoading)) return searchFoods(q);
+  return res.data ?? searchFoods(q);
+}
+
 function AddIngredient({ onAdd }: { onAdd: (i: RecipeIngredient, own?: boolean) => void }) {
   const [q, setQ] = useState("");
-  const found = searchFoods(q);
+  const found = useFoodSearch(q);
   const term = q.trim();
   const listId = useId();
   const add = (i: RecipeIngredient, own = false) => {

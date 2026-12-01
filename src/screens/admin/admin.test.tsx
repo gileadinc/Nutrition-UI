@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { isAdmin } from "@/lib/auth/claims";
 import type { AuthSession } from "@/lib/auth/session";
-import { ContentEditor } from "./ContentEditor";
+import { macroCheck, requirements } from "./checks";
 import { buildPayload, contentType, toFormValues } from "./contentTypes";
-import { ImagesScreen } from "./ImagesScreen";
+import { DEFAULT_SETTINGS } from "./settingsStore";
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -66,72 +64,48 @@ describe("buildPayload", () => {
   });
 });
 
-describe("ContentEditor", () => {
-  it("blocks status changes while there are unsaved edits", async () => {
-    api.get.mockResolvedValue({ id: "1", title: "Soup", description: "Warm", status: "DRAFT" });
-    api.publish.mockResolvedValue({});
-    const user = userEvent.setup();
-    render(<ContentEditor type={recipes} id="1" onClose={vi.fn()} onChanged={vi.fn()} />);
+describe("requirements", () => {
+  const blank = toFormValues(recipes, null);
 
-    await user.selectOptions(await screen.findByLabelText("New status"), "APPROVED");
-    const update = screen.getByRole("button", { name: "Update status" });
-    expect(update).toBeEnabled();
-
-    await user.type(screen.getByLabelText(/^title/i), "!");
-    expect(update).toBeDisabled();
-
-    await user.type(screen.getByLabelText(/^title/i), "{Backspace}");
-    await user.click(update);
-    expect(api.publish).toHaveBeenCalledWith("recipes", "1", {
-      status: "APPROVED",
-      reviewNotes: undefined,
-    });
+  it("lists settings rules plus the fields a recipe always needs", () => {
+    const missing = requirements("recipes", blank, DEFAULT_SETTINGS).filter((r) => !r.met).map((r) => r.id);
+    expect(missing).toEqual(["title", "description", "image", "calories", "time", "ingredient", "step"]);
   });
 
-  it("creates new content as a draft", async () => {
-    api.create.mockResolvedValue({ id: "2" });
-    const user = userEvent.setup();
-    render(<ContentEditor type={recipes} id={null} onClose={vi.fn()} onChanged={vi.fn()} />);
+  it("follows the publishing rules and counts a placeholder image", () => {
+    const settings = { ...DEFAULT_SETTINGS, rules: { ...DEFAULT_SETTINGS.rules, description: false } };
+    const ids = requirements("recipes", blank, settings, true).filter((r) => !r.met).map((r) => r.id);
+    expect(ids).not.toContain("description");
+    expect(ids).not.toContain("image");
+  });
 
-    await user.type(screen.getByLabelText(/^title/i), "Salad");
-    await user.type(screen.getByLabelText(/^description/i), "Cold");
-    await user.click(screen.getByRole("button", { name: "Create draft" }));
+  it("is met once the fields are filled", () => {
+    const values = {
+      ...blank,
+      title: "Soup",
+      description: "Warm",
+      imageUrl: "https://x/y.jpg",
+      calories: "300",
+      prepTimeMinutes: "20",
+      ingredients: "lentils",
+      steps: "simmer",
+    };
+    expect(requirements("recipes", values, DEFAULT_SETTINGS).every((r) => r.met)).toBe(true);
+  });
 
-    expect(api.create).toHaveBeenCalledWith("recipes", {
-      title: "Salad",
-      description: "Cold",
-      status: "DRAFT",
-    });
+  it("ignores publishing rules for restaurants", () => {
+    const r = requirements("restaurants", toFormValues(contentType("restaurants"), null), DEFAULT_SETTINGS);
+    expect(r.map((x) => x.id)).toEqual(["name"]);
   });
 });
 
-describe("ImagesScreen", () => {
-  it("lists items without an image and attaches one by URL", async () => {
-    api.list.mockResolvedValue({
-      items: [
-        { id: "1", title: "Soup", imageUrl: "" },
-        { id: "2", title: "Salad", imageUrl: "https://x.test/salad.jpg" },
-      ],
-      pagination: { page: 1, limit: 100, total: 2, totalPages: 1, hasNextPage: false },
-    });
-    api.update.mockResolvedValue({});
-    const user = userEvent.setup();
-    render(<ImagesScreen />);
+describe("macroCheck", () => {
+  it("flags calories that disagree with the macros by more than 15%", () => {
+    expect(macroCheck({ calories: 408, protein: 23, carbs: 86, fat: 11 })).toEqual({ implied: 535, off: true });
+    expect(macroCheck({ calories: 520, protein: 23, carbs: 86, fat: 11 })?.off).toBe(false);
+  });
 
-    const input = await screen.findByLabelText("Image URL for Soup");
-    expect(screen.queryByLabelText("Image URL for Salad")).not.toBeInTheDocument();
-
-    await user.type(input, "not a url");
-    await user.click(screen.getByRole("button", { name: "Attach" }));
-    expect(api.update).not.toHaveBeenCalled();
-
-    await user.clear(input);
-    await user.type(input, "https://x.test/soup.jpg");
-    await user.click(screen.getByRole("button", { name: "Attach" }));
-    await waitFor(() =>
-      expect(api.update).toHaveBeenCalledWith("recipes", "1", {
-        imageUrl: "https://x.test/soup.jpg",
-      }),
-    );
+  it("returns null when a value is missing", () => {
+    expect(macroCheck({ calories: 400, protein: 20 })).toBeNull();
   });
 });

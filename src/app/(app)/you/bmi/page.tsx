@@ -1,8 +1,7 @@
 "use client";
 
-import { ScreenTodo } from "@/components/ScreenTodo";
+import { CalculatorScreen } from "@/screens/you/CalculatorScreen";
 
-// OUT OF SCOPE: no backend endpoint (BmiCalculatorScreen). Shows a "not available" panel.
 export default function Page() {
-  return <ScreenTodo route="/you/bmi" outOfScope />;
+  return <CalculatorScreen kind="bmi" />;
 }

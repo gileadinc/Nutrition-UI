@@ -48,6 +48,14 @@ export function listNotifications(): Promise<AppNotification[] | { items: AppNot
   );
 }
 
+/** Unread notifications, for the bell badge. */
+export function getUnreadNotificationCount(): Promise<number | { count?: number; unreadCount?: number }> {
+  return apiClient.get<number | { count?: number; unreadCount?: number }>(
+    "/api/profile/me/notifications/unread-count",
+    { headers: authHeader() },
+  );
+}
+
 export function markAllNotificationsRead(): Promise<unknown> {
   return apiClient.patch<unknown>("/api/profile/me/notifications/read-all", undefined, {
     headers: authHeader(),

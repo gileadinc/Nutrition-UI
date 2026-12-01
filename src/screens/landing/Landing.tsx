@@ -49,7 +49,7 @@ function Hero() {
           "relative flex flex-col items-start text-left md:items-center md:text-center",
         )}
       >
-        <AppImage src={`${IMG}/logo.webp`} alt="" className="mb-6 hidden size-28 md:block" />
+        <AppImage src="/img/brand/ft-monogram" alt="" className="mb-6 hidden h-32 w-auto md:block" />
         <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy md:text-[clamp(56px,6.4vw,100px)] md:leading-[1.02]">
           <span className="type-body">Healthy can be </span>
           <strong className="type-numeral md:font-light">hard!</strong>
@@ -488,7 +488,7 @@ function Footer() {
           className={cn(WRAP, "flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:px-8")}
         >
           <div>
-            <Brand />
+            <Brand reversed />
             <p className={cn("mt-6 max-w-[22rem] text-base type-meta md:mt-8 md:text-base", muted)}>
               ForkThis! makes healthy living easier with recipes, restaurant hacks, and simple food,
               movement, and habit tracking, all free, all at your pace.

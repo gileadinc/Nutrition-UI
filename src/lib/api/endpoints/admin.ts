@@ -44,6 +44,33 @@ export function remove(kind: AdminContentKind, id: string) {
   return apiClient.delete<null>(path(kind, id), { headers: authHeader() });
 }
 
+/** Totals across the app (`GET /api/admin/analytics/overview`). */
+export interface AdminAnalytics {
+  users: number;
+  onboardingSessions: number;
+  nutritionLogs: number;
+  savedItems: number;
+  recipes: number;
+  restaurants: number;
+  menuItems: number;
+  fastHacks: number;
+}
+
+export function analyticsOverview() {
+  return apiClient.get<AdminAnalytics>("/api/admin/analytics/overview", { headers: authHeader() });
+}
+
+/** Deeper reporting. `catalog` and `engagement` aren't described in the API docs. */
+export interface AdminDashboard {
+  overview: AdminAnalytics;
+  catalog?: Record<string, unknown>;
+  engagement?: Record<string, unknown>;
+}
+
+export function dashboard() {
+  return apiClient.get<AdminDashboard>("/api/admin/dashboard", { headers: authHeader() });
+}
+
 export function publish(
   kind: AdminContentKind,
   id: string,
