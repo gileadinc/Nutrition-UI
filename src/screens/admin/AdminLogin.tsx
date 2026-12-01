@@ -87,6 +87,7 @@ function Field({ label, icon, type, value, onChange, autoComplete, placeholder, 
 export function AdminLoginScreen() {
   const navigate = useNavigate();
   const next = safeAdminNext(useSearchParam("next"));
+  const denied = useSearchParam("denied") === "1";
   const alreadyAdmin = useSyncExternalStore(subscribe, readIsAdmin, () => false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -193,6 +194,12 @@ export function AdminLoginScreen() {
               }
             />
           </div>
+
+          {denied && !formError && (
+            <p role="status" className="mt-4 rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent-ink">
+              The account you’re signed in with isn’t in the admin group. Sign in with an admin account to continue.
+            </p>
+          )}
 
           {formError && (
             <p role="alert" className="mt-4 text-xs text-error-red">

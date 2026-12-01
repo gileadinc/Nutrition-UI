@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link } from "@/lib/nav";
@@ -292,10 +292,163 @@ export function BackLink({ to, label }: { to: string; label: string }) {
   );
 }
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+/** Ring spinner in the brand navy. Respects reduced motion (shows a static partial ring). */
+export function Spinner({ size = 32, className }: { size?: number; className?: string }) {
   return (
-    <p role="status" className="text-sm text-text-secondary">
-      {label}
-    </p>
+    <span
+      aria-hidden
+      style={{ width: size, height: size, borderWidth: Math.max(2, Math.round(size / 10)) }}
+      className={cn(
+        "inline-block rounded-full border-navy-100 border-t-primary motion-safe:animate-spin",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Centred loading state. Fills the content area by default; `compact` is for small spots such as a
+ * card or a dialog list, and `screen` for the whole viewport (before the console chrome exists).
+ */
+export function Loading({
+  label = "Loading",
+  compact = false,
+  screen = false,
+}: {
+  label?: string;
+  compact?: boolean;
+  screen?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "grid w-full place-items-center",
+        screen ? "min-h-dvh" : compact ? "min-h-24 py-4" : "min-h-[60vh]",
+      )}
+    >
+      <Spinner size={compact ? 24 : 36} />
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
+
+/* ---------------- Pagination ---------------- */
+
+export const PAGE_SIZES = [10, 25, 50] as const;
+
+/**
+ * Client-side paging over a list that is already loaded. The page snaps back to 1 whenever
+ * `resetKey` changes (filters, search, sort).
+ */
+export function usePagination<T>(items: T[], resetKey: string, initialSize: number = PAGE_SIZES[0]) {
+  const [state, setState] = useState({ page: 1, size: initialSize, key: resetKey });
+  // When the filters change, drop the remembered page right away (React re-renders before painting)
+  // so it can't resurface if the filters change back.
+  if (state.key !== resetKey) setState({ page: 1, size: state.size, key: resetKey });
+  const size = state.size;
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(state.key === resetKey ? state.page : 1, pageCount);
+  const start = (page - 1) * size;
+  return {
+    pageItems: items.slice(start, start + size),
+    page,
+    pageCount,
+    size,
+    total: items.length,
+    from: items.length ? start + 1 : 0,
+    to: Math.min(start + size, items.length),
+    setPage: (p: number) => setState({ page: Math.min(Math.max(1, p), pageCount), size, key: resetKey }),
+    setSize: (s: number) => setState({ page: 1, size: s, key: resetKey }),
+  };
+}
+
+type PageState = ReturnType<typeof usePagination>;
+
+/** Page numbers with ellipses: 1 … 4 5 [6] 7 8 … 20. */
+function pageList(page: number, count: number): (number | "…")[] {
+  if (count <= 7) return Array.from({ length: count }, (_, i) => i + 1);
+  const out: (number | "…")[] = [1];
+  const lo = Math.max(2, page - 1);
+  const hi = Math.min(count - 1, page + 1);
+  if (lo > 2) out.push("…");
+  for (let i = lo; i <= hi; i++) out.push(i);
+  if (hi < count - 1) out.push("…");
+  out.push(count);
+  return out;
+}
+
+export function Pagination({
+  p,
+  label = "items",
+  sizes = PAGE_SIZES,
+  className,
+}: {
+  p: Pick<PageState, "page" | "pageCount" | "size" | "total" | "from" | "to" | "setPage" | "setSize">;
+  label?: string;
+  sizes?: readonly number[];
+  className?: string;
+}) {
+  if (p.total <= Math.min(...sizes)) {
+    return p.total ? (
+      <p className={cn("text-xs text-text-secondary", className)}>
+        Showing all {p.total} {label}
+      </p>
+    ) : null;
+  }
+  const btn =
+    "grid h-8 min-w-8 place-items-center rounded-lg px-2 text-xs tabular-nums text-text-primary hover:bg-navy-soft disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <nav
+      aria-label="Pagination"
+      className={cn("flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary", className)}
+    >
+      <p>
+        Showing <b className="font-semibold text-text-primary">{p.from}–{p.to}</b> of{" "}
+        <b className="font-semibold text-text-primary">{p.total}</b> {label}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-1.5">
+          Per page
+          <select
+            value={p.size}
+            onChange={(e) => p.setSize(Number(e.target.value))}
+            className="h-8 rounded-lg border border-border-default bg-white px-2 text-xs text-text-primary"
+          >
+            {sizes.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex items-center gap-0.5">
+          <button type="button" className={btn} disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)} aria-label="Previous page">
+            <Icon name="chevronLeft" size={14} />
+          </button>
+          {pageList(p.page, p.pageCount).map((n, i) =>
+            n === "…" ? (
+              <span key={`gap${i}`} aria-hidden className="px-1">
+                …
+              </span>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                aria-current={n === p.page ? "page" : undefined}
+                aria-label={`Page ${n}`}
+                onClick={() => p.setPage(n)}
+                className={cn(btn, n === p.page && "bg-primary font-semibold text-white hover:bg-primary")}
+              >
+                {n}
+              </button>
+            ),
+          )}
+          <button type="button" className={btn} disabled={p.page === p.pageCount} onClick={() => p.setPage(p.page + 1)} aria-label="Next page">
+            <Icon name="chevronRight" size={14} />
+          </button>
+        </div>
+      </div>
+    </nav>
   );
 }

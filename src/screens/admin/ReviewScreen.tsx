@@ -13,7 +13,7 @@ import { macroCheck, requirements } from "./checks";
 import { CONTENT_TYPES, contentType, toFormValues } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, BTN_LIGHT, CARD, Chip, Loading, PageHeader, WarnBadge } from "./ui";
+import { BTN_DARK, BTN_LIGHT, CARD, Chip, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
 
 export interface QueueEntry extends CatalogueEntry {
   waitingDays: number | null;
@@ -71,6 +71,10 @@ export function ReviewScreen() {
   const shown = queue
     .filter((e) => (kind === "all" || e.kind === kind) && (!attentionOnly || e.flags.length))
     .sort((a, b) => ((b.waitingDays ?? 0) - (a.waitingDays ?? 0)) * (oldestFirst ? 1 : -1));
+  const pg = usePagination(shown, `${kind}|${attentionOnly}|${oldestFirst}`);
+  /** The rows on screen: keyboard movement and "select all" work within the page. */
+  const visible = pg.pageItems;
+  const cur = Math.min(cursor, Math.max(0, visible.length - 1));
   const overdue = queue.filter((e) => (e.waitingDays ?? 0) > 7).length;
   const aging = queue.filter((e) => (e.waitingDays ?? 0) > 3 && (e.waitingDays ?? 0) <= 7).length;
   const attention = queue.filter((e) => e.flags.length).length;
@@ -81,13 +85,13 @@ export function ReviewScreen() {
     const onKey = (ev: KeyboardEvent) => {
       const t = ev.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-      if (ev.metaKey || ev.ctrlKey || ev.altKey || !shown.length) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || !visible.length) return;
       const k = ev.key.toLowerCase();
-      if (k === "j") setCursor((c) => Math.min(shown.length - 1, c + 1));
-      else if (k === "k") setCursor((c) => Math.max(0, c - 1));
-      else if (ev.key === "Enter" && shown[cursor]) open(shown[cursor]);
-      else if (k === "x" && shown[cursor]) {
-        const id = key(shown[cursor]);
+      if (k === "j") setCursor(Math.min(visible.length - 1, cur + 1));
+      else if (k === "k") setCursor(Math.max(0, cur - 1));
+      else if (ev.key === "Enter" && visible[cur]) open(visible[cur]);
+      else if (k === "x" && visible[cur]) {
+        const id = key(visible[cur]);
         setSelected((s) => {
           const n = new Set(s);
           if (n.has(id)) n.delete(id);
@@ -103,7 +107,7 @@ export function ReviewScreen() {
 
   async function approveSelected() {
     setBusy(true);
-    const picked = shown.filter((e) => selected.has(key(e)));
+    const picked = queue.filter((e) => selected.has(key(e)));
     const res = await Promise.allSettled(picked.map((e) => adminApi.publish(e.kind, e.item.id, { status: "APPROVED" })));
     const failed = res.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
     if (failed.length) toast.error(`${failed.length} couldn’t be approved: ${getErrorMessage(failed[0].reason)}`);
@@ -113,7 +117,7 @@ export function ReviewScreen() {
     cat.refetch();
   }
 
-  const allOn = shown.length > 0 && shown.every((e) => selected.has(key(e)));
+  const allOn = visible.length > 0 && visible.every((e) => selected.has(key(e)));
 
   return (
     <div className="flex flex-col gap-5">
@@ -178,11 +182,20 @@ export function ReviewScreen() {
           <div className="flex items-center gap-3 px-4 text-xs text-text-secondary">
             <input
               type="checkbox"
-              aria-label="Select all visible"
+              aria-label="Select all on this page"
               checked={allOn}
-              onChange={() => setSelected(allOn ? new Set() : new Set(shown.map(key)))}
+              onChange={() =>
+                setSelected((s) => {
+                  const n = new Set(s);
+                  for (const e of visible) {
+                    if (allOn) n.delete(key(e));
+                    else n.add(key(e));
+                  }
+                  return n;
+                })
+              }
             />
-            {shown.length} visible
+            {visible.length} on this page
             {selected.size > 0 && (
               <button type="button" disabled={busy} onClick={() => void approveSelected()} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
                 Approve {selected.size}
@@ -190,13 +203,13 @@ export function ReviewScreen() {
             )}
           </div>
           <ul className="flex flex-col gap-2">
-            {shown.map((e, i) => {
+            {visible.map((e, i) => {
               const age = ageTag(e.waitingDays);
               const img = e.item.imageUrl || placeholderFor(library, e.kind, e.item.id)?.src;
               return (
                 <li
                   key={key(e)}
-                  className={cn(CARD, "flex items-center gap-4 p-3", i === cursor && "ring-2 ring-focus/30")}
+                  className={cn(CARD, "flex items-center gap-4 p-3", i === cur && "ring-2 ring-focus/30")}
                   onMouseEnter={() => setCursor(i)}
                 >
                   <input
@@ -245,6 +258,7 @@ export function ReviewScreen() {
               );
             })}
           </ul>
+          <Pagination p={pg} label="items waiting" />
         </>
       )}
     </div>

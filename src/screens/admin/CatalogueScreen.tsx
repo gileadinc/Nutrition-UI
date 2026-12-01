@@ -16,7 +16,7 @@ import { requirements } from "./checks";
 import { CONTENT_TYPES, contentType, itemName, toFormValues, type ContentType } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, StatusBadge } from "./ui";
+import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
 type Filter = "all" | "attention" | "review" | "ready" | "live" | "noimage";
 
@@ -98,7 +98,9 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
       return desc ? -t : t;
     });
   const count = (f: Filter) => (f === "all" ? tagged.length : tagged.filter((r) => r.tags[f]).length);
-  const allOn = rows.length > 0 && rows.every((r) => selected.has(r.item.id));
+  const pg = usePagination(rows, `${filter}|${q}|${desc}`);
+  // "Select all" covers the rows on this page; selections made on other pages are kept.
+  const allOn = pg.pageItems.length > 0 && pg.pageItems.every((r) => selected.has(r.item.id));
   const hasMacros = type.fields.some((f) => f.key === "calories");
 
   async function bulk(action: "review" | "delete") {
@@ -173,9 +175,18 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
                 <th className="w-10 py-3 pl-4">
                   <input
                     type="checkbox"
-                    aria-label="Select all shown"
+                    aria-label="Select all on this page"
                     checked={allOn}
-                    onChange={() => setSelected(allOn ? new Set() : new Set(rows.map((r) => r.item.id)))}
+                    onChange={() =>
+                      setSelected((s) => {
+                        const n = new Set(s);
+                        for (const r of pg.pageItems) {
+                          if (allOn) n.delete(r.item.id);
+                          else n.add(r.item.id);
+                        }
+                        return n;
+                      })
+                    }
                   />
                 </th>
                 <th className="w-12" />
@@ -193,7 +204,7 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
               </tr>
             </thead>
             <tbody className="divide-y divide-border-divider">
-              {rows.map(({ item, name }) => (
+              {pg.pageItems.map(({ item, name }) => (
                 <Row
                   key={item.id}
                   type={type}
@@ -216,6 +227,7 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
           </table>
         </div>
       )}
+      {list.data && rows.length > 0 && <Pagination p={pg} label={type.label.toLowerCase()} />}
 
       {confirm === "delete" && (
         <Dialog title={`Delete ${selected.size} ${selected.size === 1 ? type.singular : type.label.toLowerCase()}?`} role="alertdialog" onClose={() => setConfirm(null)} className="max-w-md">

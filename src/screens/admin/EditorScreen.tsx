@@ -424,7 +424,11 @@ function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: Admi
             className={FIELD}
           />
           <ul className="mt-3 max-h-80 divide-y divide-border-divider overflow-y-auto">
-            {!list.data && !list.error && <Loading />}
+            {!list.data && !list.error && (
+              <li>
+                <Loading compact />
+              </li>
+            )}
             {list.error && <p className="text-sm text-error-ink">{list.error}</p>}
             {shown.map((i) => (
               <li key={i.id}>
@@ -572,7 +576,24 @@ function FieldInput(p: FieldInputProps) {
   );
 }
 
-/** One input per line, stored as newline-separated text. */
+/** Tag values the live catalogue already uses, offered as one-click suggestions. */
+const TAG_SUGGESTIONS = [
+  "high_protein",
+  "weight_loss",
+  "muscle_gain",
+  "balanced_energy",
+  "keto_friendly",
+  "fast_food",
+  "breakfast_fuel",
+];
+
+const isTagField = (key: string) => key === "goalTags" || key === "bestForGoals";
+
+/**
+ * One input per line, stored as newline-separated text. The rows live in local state because the
+ * text form can't tell "no rows" from "one empty row" — without that, "Add the first …" would add a
+ * row that vanishes straight away.
+ */
 function ListEditor({
   id,
   field,
@@ -586,12 +607,53 @@ function ListEditor({
   onChange: (v: string) => void;
   inputRef: (el: HTMLElement | null) => void;
 }) {
-  const rows = value ? value.split("\n") : [];
-  const update = (next: string[]) => onChange(next.join("\n"));
+  const [rows, setRows] = useState<string[]>(() => (value ? value.split("\n") : []));
+  // The value changed from outside (e.g. "Copy an existing recipe"): follow it.
+  if (value !== rows.join("\n")) setRows(value ? value.split("\n") : []);
+
+  const update = (next: string[]) => {
+    setRows(next);
+    onChange(next.join("\n"));
+  };
   const singular = field.label.toLowerCase().replace(/s$/, "");
   const numbered = field.key === "steps";
+  const tags = isTagField(field.key);
+  const taken = new Set(rows.map((r) => r.trim().toLowerCase()));
+  const toggleTag = (t: string) =>
+    update(
+      taken.has(t) ? rows.filter((r) => r.trim().toLowerCase() !== t) : [...rows.filter((r) => r.trim()), t],
+    );
+  /** Focus the newest row once it has rendered. */
+  const focusLast = () =>
+    requestAnimationFrame(() => {
+      const all = document.querySelectorAll<HTMLInputElement>(`input[aria-label^="${field.label} "]`);
+      all[all.length - 1]?.focus();
+    });
+
   return (
     <div className="flex flex-col gap-2">
+      {tags && (
+        <div role="group" aria-label={`Suggested ${field.label.toLowerCase()}`} className="flex flex-wrap gap-1.5">
+          {TAG_SUGGESTIONS.map((t) => {
+            const on = taken.has(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleTag(t)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs",
+                  on ? "border-teal-action bg-teal-action font-semibold text-white" : "border-border-default bg-white text-text-primary hover:bg-navy-soft",
+                )}
+              >
+                {on ? <Icon name="tick" size={11} /> : <Icon name="plusSign" size={11} />}
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {rows.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
           <span className="w-5 text-right text-xs text-text-secondary">{numbered ? `${i + 1}.` : "•"}</span>
@@ -606,6 +668,7 @@ function ListEditor({
               if (e.key === "Enter") {
                 e.preventDefault();
                 update([...rows.slice(0, i + 1), "", ...rows.slice(i + 1)]);
+                requestAnimationFrame(() => document.querySelectorAll<HTMLInputElement>(`[aria-label^="${field.label} "]`)[i + 1]?.focus());
               }
             }}
             className={FIELD}
@@ -624,11 +687,14 @@ function ListEditor({
         id={rows.length === 0 ? id : undefined}
         ref={rows.length === 0 ? inputRef : undefined}
         type="button"
-        onClick={() => update([...rows, ""])}
+        onClick={() => {
+          update([...rows, ""]);
+          focusLast();
+        }}
         className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-default bg-navy-soft/50 text-xs type-button text-brand-navy hover:bg-navy-soft"
       >
         <Icon name="plusSign" size={13} />
-        {rows.length === 0 ? `Add the first ${singular}` : `Add another ${singular}`}
+        {rows.length === 0 ? `Add the first ${singular}` : tags ? `Type your own ${singular}` : `Add another ${singular}`}
       </button>
     </div>
   );

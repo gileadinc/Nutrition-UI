@@ -18,6 +18,7 @@ import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { LiveTotals } from "./liveAnalytics";
+import { Pagination, usePagination } from "./ui";
 import {
   EMPTY_SEARCHES,
   dailyPeople,
@@ -154,6 +155,7 @@ export function UsageChart({ days, title = "People using the app each day" }: { 
   const { current, previous } = useMemo(() => dailyPeople(days), [days]);
   const change = periodChange(current, previous);
   const rows = current.map((p, i) => ({ ...p, before: previous[i]?.people }));
+  const pg = usePagination(rows, `${days}`);
 
   return (
     <div className={cn(CARD, "flex flex-col")}>
@@ -232,9 +234,9 @@ export function UsageChart({ days, title = "People using the app each day" }: { 
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="mt-4 max-h-60 overflow-y-auto">
+        <div className="mt-4">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-white text-text-secondary">
+            <thead className="text-text-secondary">
               <tr>
                 <th className="py-1.5 font-medium">Day</th>
                 <th className="py-1.5 text-right font-medium">People</th>
@@ -242,7 +244,7 @@ export function UsageChart({ days, title = "People using the app each day" }: { 
               </tr>
             </thead>
             <tbody className="divide-y divide-border-divider text-text-primary">
-              {rows.map((r) => (
+              {pg.pageItems.map((r) => (
                 <tr key={r.date}>
                   <td className="py-1.5">{shortDate(r.date)}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.people}</td>
@@ -251,6 +253,7 @@ export function UsageChart({ days, title = "People using the app each day" }: { 
               ))}
             </tbody>
           </table>
+          <Pagination p={pg} label="days" className="mt-3" />
         </div>
       )}
 

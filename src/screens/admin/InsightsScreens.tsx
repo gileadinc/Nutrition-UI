@@ -11,7 +11,7 @@ import { entries, statusOf, useCatalogue, type CatalogueEntry } from "./catalogu
 import { LiveTotals } from "./liveAnalytics";
 import { UsageChart } from "./Overview";
 import { EMPTY_SEARCH_TERMS, peopleSample, sampleEngagement, seeded, type RangeDays } from "./sampleAnalytics";
-import { BTN_DARK, CARD, CHART_COLORS, DonutWithLegend, PageHeader, SampleTag, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
+import { BTN_DARK, CARD, CHART_COLORS, DonutWithLegend, Loading, PageHeader, SampleTag, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
 
 function PeriodPicker({ days, onChange }: { days: RangeDays; onChange: (d: RangeDays) => void }) {
   return (
@@ -234,7 +234,7 @@ export function ContentInsightsScreen() {
             {hacksPerRestaurant.length ? (
               <DonutWithLegend data={hacksPerRestaurant} centerLabel="hacks" footnote="From the catalogue. Restaurants with no hacks aren’t shown." />
             ) : (
-              <p className="text-xs text-text-secondary">{cat.data ? "No fast hacks yet." : "Loading…"}</p>
+              cat.data ? <p className="text-xs text-text-secondary">No fast hacks yet.</p> : <Loading compact />
             )}
           </div>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
 import type { AdminContentKind } from "@/lib/api";
@@ -22,8 +22,9 @@ import {
   type LibraryImage,
   type Vessel,
 } from "./imageLibrary";
+import { buildPrompt, matchSample, STUDIO_SAMPLES, samplePhoto, type StudioSample } from "./sampleStudio";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, Segmented, StatusBadge } from "./ui";
+import { BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, Pagination, Segmented, Spinner, StatusBadge, usePagination } from "./ui";
 
 type Tab = "create" | "needs" | "library" | "style";
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -117,7 +118,12 @@ interface Option {
   src: string;
   run: number;
   index: number;
+  /** Example photo from a sample prompt (otherwise a flat simulated placeholder). */
+  sample?: boolean;
 }
+
+/** How long the mock "generation" takes, so the flow feels like the real thing. */
+const MOCK_GENERATION_MS = 1600;
 
 function CreateTab({
   needs,
@@ -137,6 +143,10 @@ function CreateTab({
   const [options, setOptions] = useState<Option[]>([]);
   const [picked, setPicked] = useState<Option | null>(null);
   const library = useLibrary();
+  const settings = useAdminSettings();
+  const [generating, setGenerating] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const targetEntry = catalogue.find((e) => `${e.kind}:${e.item.id}` === target) ?? null;
 
   const dish = dishInput ?? targetEntry?.name ?? "";
@@ -149,17 +159,37 @@ function CreateTab({
 
   const stage = picked ? 3 : options.length ? 3 : dish.trim() ? 2 : 1;
 
-  function generate() {
+  /** Mock generation: a short wait, then four options (sample photos when the dish matches one). */
+  function generate(input = { dish, components, vessel }) {
+    if (generating) return;
     const next = run + 1;
+    const match = matchSample(input.dish);
     setRun(next);
     setPicked(null);
-    setOptions(
-      Array.from({ length: 4 }, (_, i) => ({
-        src: simulatedImage(`${dish}|${components}|${vessel}|${next}|${i}`, vessel),
-        run: next,
-        index: i + 1,
-      })),
-    );
+    setOptions([]);
+    setGenerating(true);
+    timer.current = setTimeout(() => {
+      setOptions(
+        Array.from({ length: 4 }, (_, i) => ({
+          src: match
+            ? // Later runs rotate the order so "Generate again" shows something new.
+              samplePhoto(match.photos[(i + next - 1) % 4])
+            : simulatedImage(`${input.dish}|${input.components}|${input.vessel}|${next}|${i}`, input.vessel),
+          run: next,
+          index: i + 1,
+          sample: !!match,
+        })),
+      );
+      setGenerating(false);
+    }, MOCK_GENERATION_MS);
+  }
+
+  function trySample(sample: StudioSample) {
+    setTarget("");
+    setDish(sample.dish);
+    setComponents(sample.components);
+    setVessel(sample.vessel);
+    generate({ dish: sample.dish, components: sample.components, vessel: sample.vessel });
   }
 
   return (
@@ -178,7 +208,7 @@ function CreateTab({
       </ol>
 
       <p className="rounded-xl border border-border-default bg-white px-4 py-2.5 text-xs text-text-secondary">
-        <b className="text-text-primary">Generation is simulated.</b> Results are flat, watermarked placeholders — never publishable artwork. No image model is connected yet.
+        <b className="text-text-primary">Generation is simulated.</b> Sample prompts show example results using photos already in the app; anything else gets a flat, watermarked placeholder. Neither is publishable artwork — no image model is connected yet.
       </p>
 
       {!dish && needs.length > 0 && (
@@ -195,6 +225,33 @@ function CreateTab({
           ))}
         </div>
       )}
+
+      <section aria-label="Sample prompts">
+        <div className="mb-2 flex items-baseline gap-2">
+          <h2 className="text-[15px] type-display text-brand-navy">Try a sample</h2>
+          <span className="text-xs text-text-secondary">Pick one to see how a request and its results look.</span>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {STUDIO_SAMPLES.map((sm) => (
+            <li key={sm.id}>
+              <button
+                type="button"
+                disabled={generating}
+                onClick={() => trySample(sm)}
+                className="flex w-full items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-focus disabled:opacity-60"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- static app photo */}
+                <img src={samplePhoto(sm.photos[0])} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold text-text-primary">{sm.dish}</span>
+                  <span className="block truncate text-[11px] text-text-secondary">{sm.components}</span>
+                  <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-accent-ink">{sm.vessel}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className={cn("grid items-start gap-5", picked && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
         <div className="flex min-w-0 flex-col gap-5">
@@ -236,11 +293,25 @@ function CreateTab({
               <span className="text-[11px] text-text-secondary">
                 {vessel === "bowl" ? "Overhead 90°" : "45° three-quarter"} · 4:3 · 4 images
               </span>
-              <button type="submit" disabled={!dish.trim()} className={cn(BTN_DARK, "ml-auto")}>
-                <Icon name="sparkles" size={14} /> Generate
+              <button type="submit" disabled={!dish.trim() || generating} className={cn(BTN_DARK, "ml-auto")}>
+                {generating ? <Spinner size={14} className="border-white/30 border-t-white" /> : <Icon name="sparkles" size={14} />}
+                {generating ? "Generating…" : options.length ? "Generate again" : "Generate"}
               </button>
             </div>
           </form>
+
+          {generating && (
+            <div role="status" aria-label="Generating options">
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden>
+                {[0, 1, 2, 3].map((i) => (
+                  <li key={i} className="grid aspect-[4/3] place-items-center rounded-xl bg-navy-100 motion-safe:animate-pulse">
+                    <Spinner size={22} />
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-center text-xs text-text-secondary">Generating four options in the house style…</p>
+            </div>
+          )}
 
           {options.length > 0 && (
             <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -254,11 +325,27 @@ function CreateTab({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- simulated SVG */}
                     <img src={o.src} alt={`Option ${o.index}`} className="aspect-[4/3] w-full object-cover" />
-                    <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold">SIMULATED</span>
+                    <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold">
+                      {o.sample ? "SAMPLE" : "SIMULATED"}
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+
+          {(options.length > 0 || generating) && (
+            <details className={cn(CARD, "text-xs")}>
+              <summary className="cursor-pointer text-[13px] font-semibold text-text-primary">
+                See the prompt that would be sent
+              </summary>
+              <p className="mt-2 text-text-secondary">
+                The house style plus your dish, components and vessel. Only those three change from one image to the next.
+              </p>
+              <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-navy-soft p-3 font-sans text-[11px] leading-relaxed text-text-secondary">
+                {buildPrompt(dish, components, vessel, settings.houseStyle)}
+              </pre>
+            </details>
           )}
 
           <LibraryStrip images={library.images} />
@@ -394,9 +481,10 @@ function PickedPanel({
 function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
   const [filter, setFilter] = useState<"all" | "live" | "required">("all");
   const { cat, list } = needs;
+  const shown = list.filter((e) => filter === "all" || (filter === "live" ? e.live : e.required));
+  const pg = usePagination(shown, filter);
   if (cat.error) return <p role="alert" className="text-sm text-error-ink">{cat.error}</p>;
   if (!cat.data) return <Loading />;
-  const shown = list.filter((e) => filter === "all" || (filter === "live" ? e.live : e.required));
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-navy-100 px-5 py-4">
@@ -424,7 +512,7 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
         <div className={cn(CARD, "text-center text-sm text-text-secondary")}>Everything here has a picture.</div>
       ) : (
         <ul className={cn(CARD, "divide-y divide-border-divider p-0")}>
-          {shown.map((e) => (
+          {pg.pageItems.map((e) => (
             <li key={`${e.kind}:${e.item.id}`} className="flex flex-wrap items-center gap-4 px-4 py-3">
               {e.placeholder ? (
                 <AppImage src={e.placeholder.src} alt="" className="h-14 w-20 rounded-lg object-cover" />
@@ -454,6 +542,7 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
           ))}
         </ul>
       )}
+      <Pagination p={pg} label="items" />
     </>
   );
 }
@@ -468,6 +557,7 @@ function LibraryTab() {
   const shown = library.images
     .filter((i) => (source === "all" || i.source === source) && `${i.title} ${i.alt}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (newest ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
+  const pg = usePagination(shown, `${q}|${source}|${newest}`, 10);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -492,7 +582,7 @@ function LibraryTab() {
         <div className={cn(CARD, "text-center text-sm text-text-secondary")}>No images yet. Upload one, or generate options on the Create tab.</div>
       ) : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {shown.map((img) => {
+          {pg.pageItems.map((img) => {
             const n = usedBy(library, img.id);
             return (
               <li key={img.id} className="group relative rounded-xl border border-border-default bg-white p-1.5">
@@ -513,6 +603,7 @@ function LibraryTab() {
           })}
         </ul>
       )}
+      <Pagination p={pg} label="images" />
       <p className="text-[11px] text-text-secondary">Stored in this browser only — not shared between machines or people.</p>
     </>
   );

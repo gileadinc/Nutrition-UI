@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { adminApi } from "@/lib/api";
-import { CenteredShell, StatePanel } from "@/components/Feedback";
 import { Icon, type IconName } from "@/components/Icon";
 import { Logo } from "@/components/Shell/Logo";
 import { isAdmin, useSession } from "@/lib/auth";
@@ -11,6 +10,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link, useLocation, useNavigate } from "@/lib/nav";
 import { signOut } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Loading } from "./ui";
 
 /** How many items are waiting in the review queue (re-checked whenever the page changes). */
 function useReviewCount(pathname: string, enabled: boolean) {
@@ -337,29 +337,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const reviewCount = useReviewCount(pathname, access === "admin" && !isLoginRoute);
 
   useEffect(() => {
-    if (access === "signed-out" && !isLoginRoute) {
+    // Signed out, or signed in without admin rights: both go to the admin login page.
+    if ((access === "signed-out" || access === "forbidden") && !isLoginRoute) {
       const next = encodeURIComponent(`${pathname}${search}`);
-      navigate(`${ROUTES.adminLogin}?next=${next}`, { replace: true });
+      const denied = access === "forbidden" ? "&denied=1" : "";
+      navigate(`${ROUTES.adminLogin}?next=${next}${denied}`, { replace: true });
     }
   }, [access, isLoginRoute, navigate, pathname, search]);
 
   // The login screen renders without the gate or the console chrome.
   if (isLoginRoute) return <>{children}</>;
 
-  if (access === "forbidden") {
-    return (
-      <CenteredShell>
-        <StatePanel
-          icon="alert"
-          tone="warning"
-          title="Admin access needed"
-          body="This account isn’t in the admin group. Ask for access, then sign in again."
-          primary={{ label: "Go to Home", to: ROUTES.home }}
-        />
-      </CenteredShell>
-    );
-  }
-  if (access !== "admin") return null;
+  // Checking, or redirecting a signed-out / non-admin visitor to the login page.
+  if (access !== "admin") return <Loading screen label="Opening the console" />;
 
   return (
     <div className="flex min-h-dvh bg-brand-cream">
@@ -398,7 +388,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
         </nav>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6">{children}</main>
+        <main className="w-full max-w-[1920px] flex-1 px-4 py-6 md:px-6">{children}</main>
       </div>
     </div>
   );
