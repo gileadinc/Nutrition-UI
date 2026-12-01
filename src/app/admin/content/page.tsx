@@ -1,5 +1,5 @@
-import { ContentScreen } from "@/screens/admin/ContentScreen";
+import { ContentInsightsScreen } from "@/screens/admin/InsightsScreens";
 
 export default function Page() {
-  return <ContentScreen />;
+  return <ContentInsightsScreen />;
 }

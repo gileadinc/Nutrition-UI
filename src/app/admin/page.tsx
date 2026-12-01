@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
-import { ROUTES } from "@/lib/constants/routes";
+import { OverviewScreen } from "@/screens/admin/Overview";
 
 export default function Page() {
-  redirect(ROUTES.adminContent);
+  return <OverviewScreen />;
 }
