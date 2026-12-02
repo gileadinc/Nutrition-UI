@@ -43,36 +43,6 @@ export function numericEntries(obj: Record<string, unknown> | undefined): { labe
   return out;
 }
 
-/** A number from `catalog`/`engagement`, or null when the API doesn't report it. */
-function figure(section: Record<string, unknown> | undefined, key: string): number | null {
-  const v = section?.[key];
-  return typeof v === "number" && Number.isFinite(v) ? v : null;
-}
-
-export interface UsageFigures {
-  accounts: number | null;
-  /** Share (0–100) of accounts that have logged at least one entry. */
-  loggingRate: number | null;
-  logsPerPerson: number | null;
-  savesPerPerson: number | null;
-  restaurantsWithMenus: number | null;
-  menuItemsPerRestaurant: number | null;
-}
-
-/** Real usage figures worked out from `GET /api/admin/dashboard` only. */
-export function usageFigures(d: AdminDashboard | null | undefined): UsageFigures {
-  const accounts = d?.overview?.users ?? null;
-  const who = figure(d?.engagement, "usersWhoLogged");
-  return {
-    accounts,
-    loggingRate: who !== null && accounts ? Math.min(100, Math.round((who / accounts) * 1000) / 10) : null,
-    logsPerPerson: figure(d?.engagement, "averageLogsPerUser"),
-    savesPerPerson: figure(d?.engagement, "savedItemsPerUser"),
-    restaurantsWithMenus: figure(d?.catalog, "restaurantsWithMenus"),
-    menuItemsPerRestaurant: figure(d?.catalog, "averageMenuItemsPerRestaurant"),
-  };
-}
-
 export const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
 
 export function LiveBadge() {
@@ -131,27 +101,6 @@ export function LiveTotals({
           ))}
         </dl>
       )}
-    </section>
-  );
-}
-
-/** What the admin API can't report yet, so the console shows it as missing instead of inventing it. */
-export function NotTrackedYet({ title = "Not tracked yet", items }: { title?: string; items: string[] }) {
-  return (
-    <section className={CARD}>
-      <h2 className="text-[15px] type-display text-brand-navy">{title}</h2>
-      <p className="mt-1 text-xs text-text-secondary">
-        The API doesn’t report these yet, so nothing is shown rather than made-up numbers. The endpoints needed are listed in
-        docs/ADMIN_API_REQUIREMENTS.md.
-      </p>
-      <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-xs text-text-primary sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((i) => (
-          <li key={i} className="flex items-center gap-2">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-border-default" />
-            {i}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

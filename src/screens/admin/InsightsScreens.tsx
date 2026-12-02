@@ -1,45 +1,148 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Icon } from "@/components/Icon";
+import type { AdminContentKind } from "@/lib/api";
+import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { ROUTES } from "@/lib/constants/routes";
+import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { entries, num, statusOf, useCatalogue } from "./catalogue";
-import { fmt, LiveTotals, NotTrackedYet, useAdminDashboard, usageFigures } from "./liveAnalytics";
-import { BTN_DARK, CARD, DonutWithLegend, Loading, PageHeader, SectionTitle, StatCard, type Slice } from "./ui";
+import { EmptyNote, Loaded, Panel, PeriodPicker, pct, percent, num, useRange } from "./analyticsUi";
+import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
+import { fmt, LiveTotals } from "./liveAnalytics";
+import { BTN_DARK, CARD, CHART_COLORS, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
 
-/* ---------------- Content ---------------- */
+const ADMIN_KIND: Record<analytics.ContentKind, AdminContentKind> = {
+  recipe: "recipes",
+  fast_hack: "fast-hacks",
+  restaurant: "restaurants",
+  menu_item: "menu-items",
+};
+const KIND_LABEL: Record<analytics.ContentKind, string> = {
+  recipe: "Recipe",
+  fast_hack: "Fast hack",
+  restaurant: "Restaurant",
+  menu_item: "Menu item",
+};
+const itemLink = (i: analytics.ContentItem) => ROUTES.adminCatalogueItem(ADMIN_KIND[i.kind], i.id);
 
-interface RatedRow {
-  key: string;
-  name: string;
-  to: string;
-  rating: number;
-  count: number;
+function RankedBars({ data, metric }: { data: { name: string; value: number; to: string }[]; metric: string }) {
+  if (!data.length) return <EmptyNote>Nothing was {metric === "views" ? "viewed" : "saved"} in this period.</EmptyNote>;
+  return (
+    <>
+      <div className="h-48" role="img" aria-label={`${metric} by item`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 18, right: 0, bottom: 0, left: 0 }}>
+            <XAxis dataKey="name" hide />
+            <YAxis hide />
+            <Tooltip cursor={{ fill: "var(--color-navy-soft)" }} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+            <Bar dataKey="value" name={metric} radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={44}>
+              {data.map((d, i) => (
+                <Cell key={d.to} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+              ))}
+              <LabelList dataKey="value" position="top" style={{ fontSize: 10, fill: "var(--color-text-secondary)" }} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
+        {data.map((d, i) => (
+          <li key={d.to} className="flex items-center gap-2">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
+            <Link to={d.to} className="flex-1 truncate text-text-primary hover:underline">
+              {d.name}
+            </Link>
+            <span className="tabular-nums text-text-secondary">{d.value}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function TopItems({ title, kind, metric, days, foot }: { title: string; kind: analytics.ContentKind; metric: "views" | "saves"; days: number; foot: string }) {
+  const res = useApiResource(() => analytics.contentAnalytics({ days, kind, sort: metric, order: "desc", limit: 6 }), [days, kind, metric]);
+  return (
+    <Panel title={title} res={res}>
+      {(d) => {
+        const data = d.items.filter((i) => i[metric] > 0).map((i) => ({ name: i.title, value: i[metric], to: itemLink(i) }));
+        return (
+          <>
+            {data[0] && (
+              <p className="mb-3 text-[15px] type-display text-brand-navy">
+                {data[0].name} leads with {data[0].value} {metric}.
+              </p>
+            )}
+            <RankedBars data={data} metric={metric} />
+            <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">{foot}</p>
+          </>
+        );
+      }}
+    </Panel>
+  );
+}
+
+function ItemsTable({ rows }: { rows: analytics.ContentItem[] }) {
+  return (
+    <table className="mt-2 w-full min-w-[520px] text-left text-[13px]">
+      <thead className="border-b border-border-divider text-xs text-text-secondary">
+        <tr>
+          <th className="px-5 py-2 font-medium">Content</th>
+          <th className="py-2 font-medium">Type</th>
+          <th className="py-2 text-right font-medium">Views</th>
+          <th className="py-2 text-right font-medium">Saves</th>
+          <th className="px-5 py-2 text-right font-medium">Change</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-border-divider">
+        {rows.map((r) => {
+          const change = pct(r.viewsChange);
+          return (
+            <tr key={`${r.kind}:${r.id}`}>
+              <td className="px-5 py-2">
+                <Link to={itemLink(r)} className="text-text-primary hover:underline">
+                  {r.title}
+                </Link>
+              </td>
+              <td className="py-2 text-text-secondary">{KIND_LABEL[r.kind]}</td>
+              <td className="py-2 text-right tabular-nums">{r.views}</td>
+              <td className="py-2 text-right tabular-nums">{r.saves}</td>
+              <td className={cn("px-5 py-2 text-right tabular-nums", change === undefined ? "text-text-secondary" : change >= 0 ? "text-positive-ink" : "text-accent-ink")}>
+                {change === undefined ? "–" : `${change >= 0 ? "+" : ""}${change}%`}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
 export function ContentInsightsScreen() {
+  const [days, setDays] = useRange(30);
+  const [metric, setMetric] = useState<"views" | "saves">("views");
   const cat = useCatalogue();
+  const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 10 }), [days]);
+  const restaurants = useApiResource(() => analytics.restaurantAnalytics({ days, sort: "mentions", limit: 8 }), [days]);
+  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 8 }), [days]);
 
   const live = useMemo(
-    () => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]).filter((e) => statusOf(e.item) === "PUBLISHED") : []),
+    () => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]).filter((e) => statusOf(e.item) === "PUBLISHED").length : null),
     [cat.data],
   );
-  const all = useMemo(() => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]) : []), [cat.data]);
-  const inReview = all.filter((e) => statusOf(e.item) === "IN_REVIEW").length;
-  const drafts = all.filter((e) => statusOf(e.item) === "DRAFT").length;
 
-  /** Recipes people have rated, when the catalogue carries ratings. */
-  const rated: RatedRow[] = useMemo(
+  /** Recipes people have rated, from the catalogue's own rating fields. */
+  const rated = useMemo(
     () =>
       entries(cat.data ?? { recipes: [], "fast-hacks": [], restaurants: [], "menu-items": [] }, ["recipes"])
         .map((e) => ({
           key: e.item.id,
           name: e.name,
           to: ROUTES.adminCatalogueItem(e.kind, e.item.id),
-          rating: num(e.item.averageRating) ?? 0,
-          count: num(e.item.ratingCount) ?? 0,
+          rating: toNum(e.item.averageRating) ?? 0,
+          count: toNum(e.item.ratingCount) ?? 0,
         }))
         .filter((r) => r.count > 0)
         .sort((a, b) => b.rating - a.rating || b.count - a.count)
@@ -59,16 +162,21 @@ export function ContentInsightsScreen() {
     return [...counts].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   }, [cat.data]);
 
+  const mentions: Slice[] = (restaurants.data?.items ?? [])
+    .filter((r) => r.searchMentions > 0)
+    .map((r) => ({ label: r.name, value: r.searchMentions }));
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Content"
-        subtitle="What is in the catalogue and how it is doing. Every figure here is live from the API."
-      />
+        subtitle="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet. Every figure here is live from the API."
+      >
+        <PeriodPicker days={days} onChange={setDays} />
+      </PageHeader>
 
       <LiveTotals
         title="Catalogue and saves"
-        section="catalog"
         keys={[
           { key: "recipes", label: "Recipes" },
           { key: "fastHacks", label: "Fast hacks" },
@@ -77,122 +185,126 @@ export function ContentInsightsScreen() {
         ]}
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Live in the app" value={cat.data ? live.length : "–"} caption="Recipes and fast hacks people can see" />
-        <StatCard label="Waiting for review" value={cat.data ? inReview : "–"} caption="Recipes and fast hacks in the review queue" />
-        <StatCard label="Drafts" value={cat.data ? drafts : "–"} caption="Not yet sent for review" />
+      <Loaded res={empty}>
+        {(e) => (
+          <div className="grid gap-4 md:grid-cols-3">
+            <StatCard label="Live in the app" value={live ?? "–"} caption="Recipes and fast hacks people can see" />
+            <StatCard
+              label="Never opened"
+              value={num(content.data?.totals.neverOpened)}
+              caption={content.data ? `Of ${num(content.data.totals.items)} items, none viewed in this period` : undefined}
+            />
+            <StatCard
+              label="Searches that found nothing"
+              value={percent(e?.emptyRate)}
+              change={pct(e?.emptySearches)}
+              caption="Share of everything people searched for"
+            />
+          </div>
+        )}
+      </Loaded>
+
+      <div className="flex items-center gap-2 text-xs text-text-secondary">
+        Show
+        <Segmented label="Metric" value={metric} onChange={setMetric} options={[{ value: "views", label: "Most viewed" }, { value: "saves", label: "Most saved" }]} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className={CARD}>
-          <SectionTitle>Highest rated recipes</SectionTitle>
-          {!cat.data ? (
-            <Loading compact />
-          ) : rated.length ? (
-            <ul className="divide-y divide-border-divider text-[13px]">
-              {rated.map((r) => (
-                <li key={r.key} className="flex items-center gap-3 py-2">
-                  <Link to={r.to} className="min-w-0 flex-1 truncate text-text-primary hover:underline">
-                    {r.name}
+        <TopItems title="Recipes people open most" kind="recipe" metric={metric} days={days} foot="Select a recipe to open it." />
+        <TopItems title="Fast hacks people open most" kind="fast_hack" metric={metric} days={days} foot="Select a fast hack to open it." />
+      </div>
+
+      <Panel title="Restaurants people search for" res={restaurants}>
+        {() =>
+          mentions.length ? (
+            <DonutWithLegend data={mentions} centerLabel="mentions" footnote="Searches that mention a known restaurant by name." />
+          ) : (
+            <EmptyNote>No search mentioned a restaurant in this period.</EmptyNote>
+          )
+        }
+      </Panel>
+
+      <Panel res={content} className="overflow-x-auto p-0">
+        {(d) => (
+          <>
+            <p className="px-5 pt-4 text-[13px] font-semibold text-text-primary">Least opened</p>
+            {d.leastOpened.length ? (
+              <ItemsTable rows={d.leastOpened.slice(0, 5)} />
+            ) : (
+              <p className="px-5 py-6 text-xs text-text-secondary">Nothing has been viewed in this period.</p>
+            )}
+            <p className="px-5 py-3 text-[11px] text-text-secondary">
+              Items with at least one view, fewest first. Change compares views with the previous period.
+            </p>
+          </>
+        )}
+      </Panel>
+
+      <section>
+        <SectionTitle>What is missing</SectionTitle>
+        <p className="-mt-2 mb-3 text-xs text-text-secondary">What people search for, and where the catalogue is thin.</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Searches that found nothing" res={empty}>
+            {(d) =>
+              d.topTerms.length ? (
+                <>
+                  <p className="text-[15px] type-display text-brand-navy">
+                    “{d.topTerms[0].term}” found nothing {d.topTerms[0].count} {d.topTerms[0].count === 1 ? "time" : "times"} — worth writing.
+                  </p>
+                  <ul className="mt-3 divide-y divide-border-divider text-xs">
+                    {d.topTerms.map((t) => (
+                      <li key={t.term} className="flex items-center justify-between py-1.5">
+                        <span className="text-text-primary">{t.term}</span>
+                        <span className="tabular-nums text-text-secondary">{t.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[11px] text-text-secondary">{num(d.emptySearches.value)} empty searches in this period.</p>
+                  <Link to={ROUTES.adminCatalogueNew("recipes")} className={cn(BTN_DARK, "mt-3")}>
+                    <Icon name="plusSign" size={14} /> Write a recipe
                   </Link>
-                  <span className="tabular-nums text-text-secondary">
-                    ★ {r.rating.toFixed(1)} · {fmt(r.count)} {r.count === 1 ? "rating" : "ratings"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-text-secondary">No recipe has been rated yet.</p>
-          )}
-        </div>
-        <div className={CARD}>
-          <SectionTitle
-            aside={
-              <Link to={`${ROUTES.adminCatalogue}?type=fast-hacks`} className="text-xs type-button text-brand-navy">
-                Catalogue
-              </Link>
+                </>
+              ) : (
+                <EmptyNote>Every search found something in this period.</EmptyNote>
+              )
             }
-          >
-            Fast hacks per restaurant
-          </SectionTitle>
-          {hacksPerRestaurant.length ? (
-            <DonutWithLegend data={hacksPerRestaurant} centerLabel="hacks" footnote="From the catalogue. Restaurants with no hacks aren’t shown." />
-          ) : cat.data ? (
-            <p className="text-xs text-text-secondary">No fast hacks yet.</p>
-          ) : (
-            <Loading compact />
-          )}
+          </Panel>
+          <div className={CARD}>
+            <SectionTitle aside={<Link to={`${ROUTES.adminCatalogue}?type=fast-hacks`} className="text-xs type-button text-brand-navy">Catalogue</Link>}>
+              Fast hacks per restaurant
+            </SectionTitle>
+            {hacksPerRestaurant.length ? (
+              <DonutWithLegend data={hacksPerRestaurant} centerLabel="hacks" footnote="From the catalogue. Restaurants with no hacks aren’t shown." />
+            ) : cat.data ? (
+              <p className="text-xs text-text-secondary">No fast hacks yet.</p>
+            ) : (
+              <Loading compact />
+            )}
+          </div>
         </div>
+      </section>
+
+      <div className={CARD}>
+        <SectionTitle>Highest rated recipes</SectionTitle>
+        {!cat.data ? (
+          <Loading compact />
+        ) : rated.length ? (
+          <ul className="divide-y divide-border-divider text-[13px]">
+            {rated.map((r) => (
+              <li key={r.key} className="flex items-center gap-3 py-2">
+                <Link to={r.to} className="min-w-0 flex-1 truncate text-text-primary hover:underline">
+                  {r.name}
+                </Link>
+                <span className="tabular-nums text-text-secondary">
+                  ★ {r.rating.toFixed(1)} · {fmt(r.count)} {r.count === 1 ? "rating" : "ratings"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-text-secondary">No recipe has been rated yet.</p>
+        )}
       </div>
-
-      <NotTrackedYet
-        items={[
-          "Views for each recipe and hack",
-          "Saves for each recipe and hack",
-          "Most and least opened content",
-          "Searches that found nothing",
-          "Restaurants people search for",
-        ]}
-      />
-
-      <div>
-        <Link to={ROUTES.adminCatalogueNew("recipes")} className={cn(BTN_DARK)}>
-          <Icon name="plusSign" size={14} /> Write a recipe
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- People ---------------- */
-
-export function PeopleScreen() {
-  const dash = useAdminDashboard();
-  const f = usageFigures(dash.data);
-  const o = dash.data?.overview;
-  const orDash = (v: string | number | null) => (v === null ? "–" : v);
-
-  return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="People" subtitle="Who is using the app. Every figure here is live from the API." />
-      <LiveTotals
-        title="People in the app"
-        section="engagement"
-        keys={[
-          { key: "users", label: "Accounts", caption: "People who have signed up" },
-          { key: "onboardingSessions", label: "Onboarding sessions", caption: "Including guests who didn’t sign up" },
-          { key: "nutritionLogs", label: "Food logs", caption: "Meals and drinks logged" },
-        ]}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="People who log"
-          value={orDash(f.loggingRate === null ? null : `${f.loggingRate}%`)}
-          caption="Share of accounts that have logged something"
-        />
-        <StatCard label="Logs per person" value={orDash(f.logsPerPerson === null ? null : fmt(f.logsPerPerson))} caption="Average entries for each person who logs" />
-        <StatCard label="Saves per person" value={orDash(f.savesPerPerson === null ? null : fmt(f.savesPerPerson))} caption="Average saved recipes and hacks" />
-        <StatCard
-          label="Saved items"
-          value={o ? fmt(o.savedItems) : "–"}
-          caption="Across all people"
-        />
-      </div>
-
-      <NotTrackedYet
-        items={[
-          "Active and new people over time",
-          "Returning people",
-          "Visits and where they come from",
-          "Countries",
-          "Devices (iPhone, Android, website)",
-          "Guest users and app downloads",
-          "Sign-up to first save funnel",
-          "What people log (meals, water, weigh-ins …)",
-          "Where logged meals come from",
-        ]}
-      />
     </div>
   );
 }

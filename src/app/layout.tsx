@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Suspense } from "react";
+import { VisitTracker } from "@/components/Analytics";
 import { ToastViewport } from "@/components/Toast/ToastViewport";
 // Design-system tokens (--navy-*, --teal-*, ...) consumed by CSS Modules via var().
 // Imported here, not via @import in globals.css: Tailwind's postcss import resolver
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* useSearchParams() in client screens needs a Suspense boundary above it. */}
         <Suspense fallback={null}>{children}</Suspense>
         <ToastViewport />
+        <VisitTracker />
       </body>
     </html>
   );

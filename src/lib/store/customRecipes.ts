@@ -12,6 +12,7 @@ import {
   fitnessApi,
   type CustomRecipeInput,
   type Food as ApiFood,
+  type RecipeReviewStatus,
   type ServerCustomRecipe,
 } from "@/lib/api";
 import { background, isSignedIn, pullOnce } from "./serverSync";
@@ -46,6 +47,12 @@ export interface CustomRecipe {
   updatedAt: number;
   /** Server recipe id once synced. */
   remoteId?: string;
+  /** Review state once submitted for the catalogue; absent when never submitted. */
+  reviewStatus?: RecipeReviewStatus;
+  /** The reviewer's note, shown when a recipe is rejected. */
+  reviewNotes?: string;
+  /** ISO time of the latest submission. */
+  submittedAt?: string;
 }
 
 /* ------------------------------------------------------------ food list */
@@ -427,6 +434,18 @@ function toServer(r: CustomRecipe): CustomRecipeInput {
   };
 }
 
+const REVIEW_STATUSES: RecipeReviewStatus[] = ["IN_REVIEW", "PUBLISHED", "REJECTED"];
+
+/** The review fields of a server recipe, as the local copy stores them (absent = never submitted). */
+function reviewFields(s: ServerCustomRecipe): Pick<CustomRecipe, "reviewStatus" | "reviewNotes" | "submittedAt"> {
+  const status = REVIEW_STATUSES.find((x) => x === s.reviewStatus);
+  return {
+    reviewStatus: status,
+    reviewNotes: status && typeof s.reviewNotes === "string" && s.reviewNotes ? s.reviewNotes : undefined,
+    submittedAt: status && typeof s.submittedAt === "string" ? s.submittedAt : undefined,
+  };
+}
+
 const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 function fromServer(s: ServerCustomRecipe, localId?: string): CustomRecipe {
@@ -438,6 +457,7 @@ function fromServer(s: ServerCustomRecipe, localId?: string): CustomRecipe {
     finishedGrams: numOrNull(s.finishedWeightGrams),
     photo: typeof s.photoUrl === "string" ? s.photoUrl : null,
     updatedAt: Date.parse(s.updatedAt) || Date.now(),
+    ...reviewFields(s),
     ingredients: (s.ingredients ?? []).map((i) => {
       const grams = numOrNull(i.grams);
       const unit = UNITS.includes(i.unit as IngredientUnit) ? (i.unit as IngredientUnit) : "g";
@@ -465,7 +485,7 @@ async function pull() {
   const next = server.map((s) => fromServer(s, byRemote.get(s.recipeId)));
   for (const r of local.filter((x) => !x.remoteId)) {
     const created = await customRecipesApi.createCustomRecipe(toServer(r));
-    next.push({ ...r, remoteId: created.recipeId });
+    next.push({ ...r, remoteId: created.recipeId, ...reviewFields(created) });
   }
   write(next);
 }
@@ -475,21 +495,56 @@ export function forgetSyncedCustomRecipes() {
   write(read().filter((x) => !x.remoteId));
 }
 
+/** Server writes still in flight, by local id, so a submit never races the save before it. */
+const syncing = new Map<string, Promise<unknown>>();
+
+/** Make the server copy match the local one (creating it first if needed); returns its id. */
+async function syncToServer(id: string): Promise<string> {
+  const r = read().find((x) => x.id === id);
+  if (!r) throw new Error("That recipe isn't here any more.");
+  if (r.remoteId) {
+    const updated = await customRecipesApi.updateCustomRecipe(r.remoteId, toServer(r));
+    write(read().map((x) => (x.id === id ? { ...x, ...reviewFields(updated) } : x)));
+    return r.remoteId;
+  }
+  const created = await customRecipesApi.createCustomRecipe(toServer(r));
+  write(read().map((x) => (x.id === id ? { ...x, remoteId: created.recipeId, ...reviewFields(created) } : x)));
+  return created.recipeId;
+}
+
 export function saveCustomRecipe(r: CustomRecipe): CustomRecipe {
   const id = r.id || `my-${Date.now().toString(36)}`;
   const next: CustomRecipe = { ...r, id, title: r.title.trim(), updatedAt: Date.now() };
   const rest = read().filter((x) => x.id !== id);
   write([next, ...rest]);
   if (isSignedIn()) {
-    background(async () => {
-      if (next.remoteId) {
-        await customRecipesApi.updateCustomRecipe(next.remoteId, toServer(next));
-      } else {
-        const created = await customRecipesApi.createCustomRecipe(toServer(next));
-        write(read().map((x) => (x.id === id ? { ...x, remoteId: created.recipeId } : x)));
-      }
+    background(() => {
+      const run = (syncing.get(id) ?? Promise.resolve()).catch(() => undefined).then(() => syncToServer(id));
+      syncing.set(id, run);
+      void run.then(
+        () => syncing.get(id) === run && syncing.delete(id),
+        () => syncing.get(id) === run && syncing.delete(id),
+      );
+      return run;
     });
   }
+  return next;
+}
+
+/**
+ * Offer a recipe to the catalogue. Saves it to the account first so the server has the latest
+ * version, then submits it. Rejects with the API's message (409 already published, 400 no
+ * ingredients); the caller reports it. A rejected recipe can be submitted again.
+ */
+export async function submitCustomRecipeForReview(id: string): Promise<CustomRecipe> {
+  await (syncing.get(id) ?? Promise.resolve()).catch(() => undefined);
+  const remoteId = await syncToServer(id);
+  const submitted = await customRecipesApi.submitCustomRecipe(remoteId);
+  const fields = reviewFields(submitted);
+  const current = read().find((x) => x.id === id);
+  if (!current) throw new Error("That recipe isn't here any more.");
+  const next = { ...current, ...fields };
+  write(read().map((x) => (x.id === id ? next : x)));
   return next;
 }
 

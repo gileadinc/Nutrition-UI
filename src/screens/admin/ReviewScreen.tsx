@@ -18,6 +18,8 @@ import { BTN_DARK, BTN_LIGHT, CARD, Chip, Loading, PageHeader, Pagination, WarnB
 export interface QueueEntry extends CatalogueEntry {
   waitingDays: number | null;
   flags: string[];
+  /** Submitted by a person from the app rather than created in the admin. */
+  fromUser: boolean;
 }
 
 /** Items waiting for review, oldest first, with what needs a closer look. */
@@ -36,7 +38,7 @@ export function useReviewQueue(cat: Catalogue | null): QueueEntry[] {
         if (e.kind !== "restaurants" && !e.item.imageUrl) flags.push(hasPh ? "Placeholder image" : "No image");
         const missing = requirements(e.kind, toFormValues(type, e.item), settings, hasPh).filter((r) => !r.met && r.id !== "image");
         if (missing.length) flags.push(`${missing.length} missing`);
-        return { ...e, waitingDays: daysSince(updatedAt(e.item)), flags };
+        return { ...e, waitingDays: daysSince(updatedAt(e.item)), flags, fromUser: !!e.item.submittedBy };
       })
       .sort((a, b) => (b.waitingDays ?? 0) - (a.waitingDays ?? 0));
   }, [cat, settings, library]);
@@ -63,15 +65,16 @@ export function ReviewScreen() {
   const queue = useReviewQueue(cat.data);
   const [kind, setKind] = useState<AdminContentKind | "all">("all");
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [usersOnly, setUsersOnly] = useState(false);
   const [oldestFirst, setOldestFirst] = useState(true);
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   const shown = queue
-    .filter((e) => (kind === "all" || e.kind === kind) && (!attentionOnly || e.flags.length))
+    .filter((e) => (kind === "all" || e.kind === kind) && (!attentionOnly || e.flags.length) && (!usersOnly || e.fromUser))
     .sort((a, b) => ((b.waitingDays ?? 0) - (a.waitingDays ?? 0)) * (oldestFirst ? 1 : -1));
-  const pg = usePagination(shown, `${kind}|${attentionOnly}|${oldestFirst}`);
+  const pg = usePagination(shown, `${kind}|${attentionOnly}|${usersOnly}|${oldestFirst}`);
   /** The rows on screen: keyboard movement and "select all" work within the page. */
   const visible = pg.pageItems;
   const cur = Math.min(cursor, Math.max(0, visible.length - 1));
@@ -152,6 +155,7 @@ export function ReviewScreen() {
           </Chip>
         ))}
         <Chip on={attentionOnly} onClick={() => setAttentionOnly(!attentionOnly)}>Needs attention</Chip>
+        <Chip on={usersOnly} onClick={() => setUsersOnly(!usersOnly)}>From users</Chip>
         <button type="button" onClick={() => setOldestFirst(!oldestFirst)} className={cn(BTN_LIGHT, "ml-auto h-8 text-xs")}>
           <Icon name={oldestFirst ? "arrowUpSmall" : "arrowDownSmall"} size={13} />
           {oldestFirst ? "Oldest first" : "Newest first"}
@@ -235,7 +239,7 @@ export function ReviewScreen() {
                   <button type="button" onClick={() => open(e)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-[15px] font-semibold text-text-primary">{e.name}</span>
                     <span className="block text-xs text-text-secondary">
-                      {KIND_LABEL[e.kind]} · by {authorOf(e.item)}
+                      {KIND_LABEL[e.kind]} · by {authorOf(e.item)}{e.fromUser ? " · submitted from the app" : ""}
                     </span>
                     {e.flags.length > 0 && (
                       <span className="mt-1.5 flex flex-wrap gap-1.5">

@@ -4,11 +4,13 @@ import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi } from "@/lib/api";
 import type { AdminContentKind, AdminItem } from "@/lib/api/endpoints/admin";
+import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { fmt, LiveTotals, NotTrackedYet, useAdminDashboard, usageFigures } from "./liveAnalytics";
+import { ChangeText, DailyChart, Loaded, num, Panel, PeriodPicker, percent, useRange } from "./analyticsUi";
+import { LiveTotals } from "./liveAnalytics";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -80,12 +82,29 @@ function WaitingCard({
   );
 }
 
-function MetricCard({ title, value, caption, note }: { title: string; value: string; caption: string; note: string }) {
+function MetricCard({
+  title,
+  value,
+  caption,
+  note,
+  change,
+}: {
+  title: string;
+  value: string;
+  caption: string;
+  note: string;
+  change?: analytics.Change;
+}) {
   return (
     <div className={cn(CARD, "flex flex-col")}>
       <p className="text-[13px] font-semibold text-text-primary">{title}</p>
       <p className="mt-2 text-4xl type-numeral text-brand-navy">{value}</p>
       <p className="mt-1 text-xs text-text-secondary">{caption}</p>
+      {change && (
+        <p className="mt-2">
+          <ChangeText c={change} />
+        </p>
+      )}
       <p className="mt-auto pt-4 text-[11px] text-text-secondary">{note}</p>
     </div>
   );
@@ -135,41 +154,55 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
 }
 
 export function OverviewScreen() {
+  const [days, setDays] = useRange(30);
   const [copied, setCopied] = useState(false);
   const catalogue = useApiResource(loadCatalogue, []);
-  const dashboard = useAdminDashboard();
+  const summary = useApiResource(() => analytics.peopleSummary({ days }), [days]);
+  const retention = useApiResource(() => analytics.peopleRetention({ days }), [days]);
+  const daily = useApiResource(() => analytics.peopleDaily({ days }), [days]);
+  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days]);
   const stats = catalogue.data;
-  const f = usageFigures(dashboard.data);
-  const metrics = [
+  const sm = summary.data;
+  const rt = retention.data;
+  const emptyCount = empty.data?.emptySearches.value ?? null;
+
+  const metrics: { title: string; value: string; caption: string; note: string; change?: analytics.Change }[] = [
+    {
+      title: "People using the app",
+      value: num(sm?.activePeople.value),
+      caption: `in the last ${days} days`,
+      change: sm?.activePeople,
+      note: "Different people who opened the app.",
+    },
+    {
+      title: "Finished setting up",
+      value: percent(rt?.finishedSetup.rate),
+      caption: "of new people complete the sign-up questions",
+      note: "The first questions people answer when they join.",
+    },
+    {
+      title: "Coming back",
+      value: rt?.cameBackAfterWeek.eligible ? percent(rt.cameBackAfterWeek.rate) : "–",
+      caption: "return the week after they join",
+      note: rt && !rt.cameBackAfterWeek.eligible ? "Nobody has been signed up for a week yet." : "A good sign that the app is useful.",
+    },
     {
       title: "Logging their food",
-      value: f.loggingRate === null ? "–" : `${f.loggingRate}%`,
-      caption: "of accounts have logged at least one meal or drink",
+      value: percent(sm?.loggingRate.value),
+      caption: "of active people log what they eat",
+      change: sm?.loggingRate,
       note: "Logging is the habit the app is built around.",
-    },
-    {
-      title: "Logs per person",
-      value: f.logsPerPerson === null ? "–" : fmt(f.logsPerPerson),
-      caption: "average entries for each person who logs",
-      note: "How much people use tracking once they start.",
-    },
-    {
-      title: "Saves per person",
-      value: f.savesPerPerson === null ? "–" : fmt(f.savesPerPerson),
-      caption: "average recipes and hacks saved",
-      note: "A save means they found something to cook or order.",
     },
   ];
 
   const copySummary = async () => {
-    const o = dashboard.data?.overview;
     const lines = [
-      "ForkThis overview (all-time totals)",
-      o && `- ${fmt(o.users)} accounts, ${fmt(o.nutritionLogs)} food logs, ${fmt(o.savedItems)} saved items`,
+      `ForkThis overview (last ${days} days)`,
       ...metrics.filter((m) => m.value !== "–").map((m) => `- ${m.title}: ${m.value} ${m.caption}`),
       stats &&
         `- Catalogue: ${stats.totals.recipes} recipes, ${stats.totals["fast-hacks"]} fast hacks, ${stats.totals.restaurants} restaurants`,
       stats && `- ${stats.inReview} waiting for review, ${plural(stats.missingPhoto, "item")} missing a photo`,
+      emptyCount !== null && `- ${plural(emptyCount, "search", "searches")} found nothing`,
     ].filter(Boolean);
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
@@ -186,6 +219,7 @@ export function OverviewScreen() {
         <div>
           <h1 className="text-2xl type-display text-brand-navy">Overview</h1>
           <p className="mt-1 text-xs text-text-secondary">How ForkThis is doing, in plain words. Every figure here is live from the API.</p>
+          <PeriodPicker days={days} onChange={setDays} />
         </div>
         <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
           <Icon name={copied ? "tick" : "copy"} size={13} />
@@ -204,7 +238,7 @@ export function OverviewScreen() {
 
       <section>
         <SectionTitle>Waiting for you</SectionTitle>
-        <div className="grid gap-4 md:grid-cols-2 lg:max-w-[66%]">
+        <div className="grid gap-4 md:grid-cols-3">
           <WaitingCard
             icon="tick"
             value={stats ? stats.inReview : "–"}
@@ -227,32 +261,39 @@ export function OverviewScreen() {
               </Link>
             }
           />
+          <WaitingCard
+            icon="search"
+            value={emptyCount ?? "–"}
+            title={`${emptyCount === null ? "Searches" : plural(emptyCount, "search", "searches")} found nothing`}
+            body={
+              empty.data?.topTerms[0]
+                ? `People most wanted “${empty.data.topTerms[0].term}”. Writing it would help.`
+                : "Every search found something in this period."
+            }
+            action={
+              <Link to={ROUTES.adminCatalogueNew("recipes")} className={DARK_BUTTON}>
+                Write a recipe →
+              </Link>
+            }
+          />
         </div>
       </section>
 
       <section>
         <SectionTitle>How people are using the app</SectionTitle>
-        {dashboard.error ? (
-          <p role="alert" className="text-xs text-error-ink">
-            Couldn’t load usage figures: {dashboard.error}{" "}
-            <button type="button" onClick={dashboard.refetch} className="font-semibold underline">
-              Try again
-            </button>
-          </p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {metrics.map((m) => (
-              <MetricCard key={m.title} {...m} />
-            ))}
-          </div>
-        )}
+        <Loaded res={summary}>
+          {() => (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {metrics.map((m) => (
+                <MetricCard key={m.title} {...m} />
+              ))}
+            </div>
+          )}
+        </Loaded>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <NotTrackedYet
-          title="Trends over time"
-          items={["People using the app each day", "Finished setting up", "Coming back after a week", "Searches that found nothing"]}
-        />
+        <Panel res={daily}>{(d) => <DailyChart items={d.items} title="People using the app each day" />}</Panel>
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
     </div>
