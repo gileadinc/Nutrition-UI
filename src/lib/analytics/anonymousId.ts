@@ -29,3 +29,16 @@ export function getAnonymousId(): string | null {
     return memoryId;
   }
 }
+
+/**
+ * The guest session id (same key as `@/lib/auth/guest`, read here directly so the API client doesn't
+ * import the auth module that imports it back). Sent as `X-Guest-Session-Id` when there is one.
+ */
+export function readGuestSessionId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem("forkthis.guest.sessionId");
+  } catch {
+    return null;
+  }
+}

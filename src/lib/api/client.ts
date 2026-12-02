@@ -1,4 +1,4 @@
-import { getAnonymousId } from "@/lib/analytics/anonymousId";
+import { getAnonymousId, readGuestSessionId } from "@/lib/analytics/anonymousId";
 import { clearSession } from "@/lib/auth/session";
 import { ApiError } from "./ApiError";
 import type { ApiEnvelope } from "./types";
@@ -62,7 +62,7 @@ function handleUnauthorized(headers: HeadersInit | undefined) {
 
 /**
  * Headers every request carries so the backend can tell which app is calling and count people who
- * aren't signed in: `X-Platform`, and `X-Anonymous-Id` when there's no bearer token.
+ * aren't signed in: `X-Platform`, and `X-Anonymous-Id` (plus `X-Guest-Session-Id` for a guest) when there's no bearer token.
  *
  * Off unless `NEXT_PUBLIC_SEND_ANALYTICS_HEADERS=true`: they are custom headers, so a browser only
  * sends them if the API's CORS preflight lists them in `Access-Control-Allow-Headers`. Until it does,
@@ -74,6 +74,8 @@ function analyticsHeaders(headers: HeadersInit | undefined): Record<string, stri
   if (!new Headers(headers).has("Authorization")) {
     const id = getAnonymousId();
     if (id) out["X-Anonymous-Id"] = id;
+    const guest = readGuestSessionId();
+    if (guest) out["X-Guest-Session-Id"] = guest;
   }
   return out;
 }

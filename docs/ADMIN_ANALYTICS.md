@@ -21,7 +21,7 @@ has no ingredients.
 So the backend can count people, visits, sources, countries and devices:
 
 - Every API request carries `X-Platform: web`, and `X-Anonymous-Id` (a UUID kept in `localStorage`) when the person
-  isn't signed in. See `src/lib/api/client.ts` and `src/lib/analytics/anonymousId.ts`. **This is behind a flag**
+  isn't signed in, plus `X-Guest-Session-Id` when they use a guest session. See `src/lib/api/client.ts` and `src/lib/analytics/anonymousId.ts`. **This is behind a flag**
   (`NEXT_PUBLIC_SEND_ANALYTICS_HEADERS=true`) because they are custom headers: a browser only sends them if the API's
   CORS preflight lists them in `Access-Control-Allow-Headers`. Dev allows `X-Platform`, `X-Anonymous-Id` and
   `X-Guest-Session-Id`; turn the flag on per environment only once that environment's API does too (prod still to confirm).

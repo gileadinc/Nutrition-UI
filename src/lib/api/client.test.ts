@@ -59,6 +59,13 @@ describe("apiClient", () => {
     expect(first["X-Platform"]).toBe("web");
     expect(first["X-Anonymous-Id"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(second["X-Anonymous-Id"]).toBe(first["X-Anonymous-Id"]);
+    expect(first["X-Guest-Session-Id"]).toBeUndefined();
+
+    window.localStorage.setItem("forkthis.guest.sessionId", "guest-1");
+    await apiClient.get("/things");
+    const third = vi.mocked(fetch).mock.calls[2][1]?.headers as Record<string, string>;
+    expect(third["X-Guest-Session-Id"]).toBe("guest-1");
+    window.localStorage.removeItem("forkthis.guest.sessionId");
   });
 
   it("leaves out X-Anonymous-Id when the request carries a bearer token", async () => {
