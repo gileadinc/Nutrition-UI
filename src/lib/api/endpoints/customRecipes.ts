@@ -48,6 +48,9 @@ export interface NutrientTotals {
   sodiumMg?: number;
 }
 
+/** Where a recipe is in the review queue; null when it was never submitted. */
+export type RecipeReviewStatus = "IN_REVIEW" | "PUBLISHED" | "REJECTED";
+
 export interface ServerCustomRecipe extends Omit<CustomRecipeInput, "ingredients"> {
   recipeId: string;
   ingredients: (CustomRecipeIngredientInput & Record<string, unknown>)[];
@@ -56,6 +59,12 @@ export interface ServerCustomRecipe extends Omit<CustomRecipeInput, "ingredients
   per100g?: NutrientTotals | null;
   createdAt: string;
   updatedAt: string;
+  reviewStatus?: RecipeReviewStatus | null;
+  /** The reviewer's note, set when a recipe is rejected. */
+  reviewNotes?: string | null;
+  /** The catalogue copy created by a submission. */
+  submittedRecipeId?: string | null;
+  submittedAt?: string | null;
 }
 
 const base = "/api/custom-recipes/me";
@@ -83,6 +92,17 @@ export function updateCustomRecipe(id: string, input: Partial<CustomRecipeInput>
 
 export function deleteCustomRecipe(id: string): Promise<null> {
   return apiClient.delete<null>(`${base}/${encodeURIComponent(id)}`, { headers: authHeader() });
+}
+
+/**
+ * Offer a recipe to the catalogue (`POST .../{id}/submit`, no body). It waits in the review queue and
+ * stays hidden from public lists until approved. A rejected recipe can be submitted again; a
+ * published one answers 409 and one with no ingredients answers 400.
+ */
+export function submitCustomRecipe(id: string): Promise<ServerCustomRecipe> {
+  return apiClient.post<ServerCustomRecipe>(`${base}/${encodeURIComponent(id)}/submit`, undefined, {
+    headers: authHeader(),
+  });
 }
 
 /** Log a portion as a meal (a tracking entry with sourceType=custom_recipe). */

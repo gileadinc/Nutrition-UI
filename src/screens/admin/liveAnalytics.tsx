@@ -43,7 +43,7 @@ export function numericEntries(obj: Record<string, unknown> | undefined): { labe
   return out;
 }
 
-const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
+export const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
 
 export function LiveBadge() {
   return (

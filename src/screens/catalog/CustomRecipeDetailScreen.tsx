@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   CenteredShell,
   DetailFrame,
@@ -16,13 +17,16 @@ import {
   usePortionSheet,
   useRecoveringFromSurgery,
 } from "@/components";
+import { getErrorMessage } from "@/lib/api";
 import { Link, useNavigate, useParams } from "@/lib/nav";
 import { toast, useRequireAccount, useShoppingList } from "@/lib/store";
 import {
   UNIT_LABEL,
   ingredientMacros,
   recipeNutrition,
+  submitCustomRecipeForReview,
   useCustomRecipe,
+  type CustomRecipe,
   type RecipeIngredient,
 } from "@/lib/store/customRecipes";
 
@@ -32,6 +36,57 @@ const line = (i: RecipeIngredient) => {
   const none = ingredientMacros(i).source === "none";
   return `${qty}${i.name}${none ? " · no nutrition" : ""}`;
 };
+
+/** Where the recipe is in review, with the way to submit (or resubmit) it. */
+function ReviewPanel({ recipe }: { recipe: CustomRecipe }) {
+  const requireAccount = useRequireAccount();
+  const [busy, setBusy] = useState(false);
+  const status = recipe.reviewStatus;
+
+  const submit = async () => {
+    if (!requireAccount("Submitting recipes")) return;
+    setBusy(true);
+    try {
+      await submitCustomRecipeForReview(recipe.id);
+      toast.success(`${recipe.title} submitted`, {
+        body: "We'll let you know when it has been reviewed.",
+      });
+    } catch (e) {
+      toast.error("Couldn't submit this recipe", { body: getErrorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy =
+    status === "IN_REVIEW"
+      ? { title: "In review", body: "Your recipe is waiting for our team. We'll notify you when it's reviewed." }
+      : status === "PUBLISHED"
+        ? { title: "Published", body: "Your recipe is in the ForkThis catalogue for everyone to find." }
+        : status === "REJECTED"
+          ? { title: "Not approved", body: "Edit your recipe using the note below, then submit it again." }
+          : { title: "Share it with ForkThis", body: "Submit this recipe for review. If we approve it, it joins the catalogue." };
+
+  return (
+    <section aria-label="Recipe review" className="panel flex flex-col gap-2 p-4">
+      <p className="onb-eyebrow">{copy.title}</p>
+      <p className="text-onb-body text-text-secondary">{copy.body}</p>
+      {status === "REJECTED" && recipe.reviewNotes && (
+        <p role="note" className="rounded-xl bg-brand-cream p-3 text-onb-body text-text-primary">
+          {recipe.reviewNotes}
+        </p>
+      )}
+      {status !== "IN_REVIEW" && status !== "PUBLISHED" && (
+        <SecondaryButton
+          label={busy ? "Submitting…" : status === "REJECTED" ? "Submit again" : "Submit for review"}
+          className="mt-1 h-11 text-onb-body"
+          disabled={busy}
+          onPress={() => void submit()}
+        />
+      )}
+    </section>
+  );
+}
 
 /** `/recipes/mine/:id`: a recipe the person built themselves. */
 export function CustomRecipeDetailScreen() {
@@ -92,6 +147,7 @@ export function CustomRecipeDetailScreen() {
         }
       >
         <NutritionLine {...n.perServing} label="Nutrition per serving" />
+        <ReviewPanel recipe={recipe} />
         {n.incomplete > 0 && (
           <p role="status" className="panel p-3 text-onb-body text-text-primary">
             {n.incomplete} {n.incomplete === 1 ? "ingredient has" : "ingredients have"} no

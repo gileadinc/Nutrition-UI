@@ -37,6 +37,49 @@ describe("apiClient", () => {
     expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
   });
 
+  it("sends no analytics headers unless the flag is on", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, data: {} }));
+
+    await apiClient.get("/things");
+
+    const headers = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers["X-Platform"]).toBeUndefined();
+    expect(headers["X-Anonymous-Id"]).toBeUndefined();
+  });
+
+  it("sends X-Platform and a stable X-Anonymous-Id when no bearer token is sent", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SEND_ANALYTICS_HEADERS", "true");
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({ success: true, data: {} }));
+
+    await apiClient.get("/things");
+    await apiClient.get("/things");
+
+    const first = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>;
+    const second = vi.mocked(fetch).mock.calls[1][1]?.headers as Record<string, string>;
+    expect(first["X-Platform"]).toBe("web");
+    expect(first["X-Anonymous-Id"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second["X-Anonymous-Id"]).toBe(first["X-Anonymous-Id"]);
+    expect(first["X-Guest-Session-Id"]).toBeUndefined();
+
+    window.localStorage.setItem("forkthis.guest.sessionId", "guest-1");
+    await apiClient.get("/things");
+    const third = vi.mocked(fetch).mock.calls[2][1]?.headers as Record<string, string>;
+    expect(third["X-Guest-Session-Id"]).toBe("guest-1");
+    window.localStorage.removeItem("forkthis.guest.sessionId");
+  });
+
+  it("leaves out X-Anonymous-Id when the request carries a bearer token", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SEND_ANALYTICS_HEADERS", "true");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, data: {} }));
+
+    await apiClient.get("/things", { headers: { Authorization: "Bearer abc" } });
+
+    const headers = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers["X-Platform"]).toBe("web");
+    expect(headers["X-Anonymous-Id"]).toBeUndefined();
+    expect(headers.Authorization).toBe("Bearer abc");
+  });
+
   it("throws an ApiError with the envelope's message on a success:false envelope", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ success: false, error: { code: "NOT_FOUND", message: "Thing not found" } }),

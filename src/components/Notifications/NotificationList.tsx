@@ -84,6 +84,19 @@ function look(text: string): Pick<NotificationVM, "icon" | "iconSurface" | "icon
   };
 }
 
+/** Review outcomes for a recipe the person submitted: `type: "recipe_review"`, data names the recipe. */
+function recipeReviewLook(n: AppNotification): Pick<NotificationVM, "icon" | "iconSurface" | "iconColor" | "to"> | null {
+  if (n.type !== "recipe_review") return null;
+  const data = (n.data ?? {}) as { customRecipeId?: unknown; reviewStatus?: unknown };
+  const rejected = data.reviewStatus === "REJECTED";
+  return {
+    icon: rejected ? "alert" : "tick",
+    iconSurface: rejected ? "var(--color-navy-soft)" : "var(--color-icon-well)",
+    iconColor: rejected ? "var(--color-brand-navy)" : "var(--color-icon-well-ink)",
+    to: typeof data.customRecipeId === "string" ? `/recipes/mine/${encodeURIComponent(data.customRecipeId)}` : "/recipes",
+  };
+}
+
 export function toNotificationVM(n: AppNotification): NotificationVM {
   return {
     id: n.id,
@@ -92,7 +105,7 @@ export function toNotificationVM(n: AppNotification): NotificationVM {
     read: n.read,
     time: ago(n.createdAt),
     group: sameDay(n.createdAt) ? "Today" : "Earlier",
-    ...look(`${n.title} ${n.body ?? ""}`),
+    ...(recipeReviewLook(n) ?? look(`${n.title} ${n.body ?? ""}`)),
   };
 }
 
