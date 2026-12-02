@@ -1,15 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi } from "@/lib/api";
 import type { AdminContentKind, AdminItem } from "@/lib/api/endpoints/admin";
@@ -17,16 +8,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { LiveTotals } from "./liveAnalytics";
-import { Pagination, usePagination } from "./ui";
-import {
-  EMPTY_SEARCHES,
-  dailyPeople,
-  periodChange,
-  usageMetrics,
-  type RangeDays,
-  type UsageMetric,
-} from "./sampleAnalytics";
+import { fmt, LiveTotals, NotTrackedYet, useAdminDashboard, usageFigures } from "./liveAnalytics";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -43,7 +25,8 @@ interface CatalogueStats {
   missingPhoto: number;
   /** True when a type has more items than were scanned, so counts are lower bounds. */
   partial: boolean;
-  inProgress: number;
+  drafts: number;
+  inReview: number;
   approved: number;
 }
 
@@ -57,20 +40,13 @@ async function loadCatalogue(): Promise<CatalogueStats> {
     ) as Record<AdminContentKind, number>,
     missingPhoto: items.filter((i) => !i.imageUrl).length,
     partial: pages.some((p) => (p.pagination?.total ?? 0) > p.items.length),
-    inProgress: items.filter((i) => ["DRAFT", "IN_REVIEW"].includes(status(i))).length,
+    drafts: items.filter((i) => status(i) === "DRAFT").length,
+    inReview: items.filter((i) => status(i) === "IN_REVIEW").length,
     approved: items.filter((i) => status(i) === "APPROVED").length,
   };
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function SampleTag() {
-  return (
-    <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-soft px-2 py-0.5 text-[10px] text-text-secondary">
-      Sample data
-    </span>
-  );
-}
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="mb-3 text-[15px] type-display text-brand-navy">{children}</h2>;
@@ -82,14 +58,12 @@ function WaitingCard({
   title,
   body,
   action,
-  sample,
 }: {
   icon: IconName;
   value: ReactNode;
   title: string;
   body: string;
   action: ReactNode;
-  sample?: boolean;
 }) {
   return (
     <div className={CARD}>
@@ -98,11 +72,6 @@ function WaitingCard({
           <Icon name={icon} size={16} />
         </span>
         <span className="text-2xl type-numeral text-brand-navy">{value}</span>
-        {sample && (
-          <span className="ml-auto">
-            <SampleTag />
-          </span>
-        )}
       </div>
       <p className="mt-3 text-[13px] font-semibold text-text-primary">{title}</p>
       <p className="mt-1 text-xs text-text-secondary">{body}</p>
@@ -111,157 +80,13 @@ function WaitingCard({
   );
 }
 
-function MetricCard({ m }: { m: UsageMetric }) {
+function MetricCard({ title, value, caption, note }: { title: string; value: string; caption: string; note: string }) {
   return (
     <div className={cn(CARD, "flex flex-col")}>
-      <p className="text-[13px] font-semibold text-text-primary">{m.title}</p>
-      <p className="mt-2 text-4xl type-numeral text-brand-navy">{m.value}</p>
-      <p className="mt-1 text-xs text-text-secondary">{m.caption}</p>
-      {m.change !== undefined && (
-        <p className="mt-2 flex items-center gap-2 text-[11px] text-text-secondary">
-          <span
-            className={cn(
-              "rounded px-1 py-0.5 font-semibold",
-              m.change >= 0 ? "bg-accent-soft text-accent-ink" : "bg-navy-soft text-text-primary",
-            )}
-          >
-            {m.change >= 0 ? "▲" : "▼"} {Math.abs(m.change)}%
-          </span>
-          compared with before
-        </p>
-      )}
-      <div className="mt-auto pt-4">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            m.status === "good" ? "bg-brand-teal-soft text-positive-ink" : "bg-accent-soft text-accent-ink",
-          )}
-        >
-          {m.status === "good" ? "✓ Going well" : "● Keep an eye on it"}
-        </span>
-        <p className="mt-2 text-[11px] text-text-secondary">{m.note}</p>
-      </div>
-    </div>
-  );
-}
-
-const shortDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-/** Daily active people line chart with Chart/Table toggle (sample data). */
-export function UsageChart({ days, title = "People using the app each day" }: { days: RangeDays; title?: string }) {
-  const [view, setView] = useState<"chart" | "table">("chart");
-  const [compare, setCompare] = useState(false);
-  const { current, previous } = useMemo(() => dailyPeople(days), [days]);
-  const change = periodChange(current, previous);
-  const rows = current.map((p, i) => ({ ...p, before: previous[i]?.people }));
-  const pg = usePagination(rows, `${days}`);
-
-  return (
-    <div className={cn(CARD, "flex flex-col")}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-          {title} <SampleTag />
-        </p>
-        <div role="group" aria-label="View" className="flex rounded-lg bg-navy-soft p-0.5 text-[11px]">
-          {(["chart", "table"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className={cn(
-                "rounded-md px-2 py-1 capitalize",
-                view === v ? "bg-white font-semibold text-text-primary shadow-sm" : "text-text-secondary",
-              )}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="mt-3 text-lg type-display text-brand-navy">
-        People using the app are {change >= 0 ? "up" : "down"} {Math.abs(change)}% on the previous{" "}
-        {days} days.
-      </p>
-
-      {view === "chart" ? (
-        <div className="mt-4 h-60" aria-label={`Daily people over the last ${days} days`} role="img">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--color-border-default)" />
-              <XAxis
-                dataKey="date"
-                tickFormatter={shortDate}
-                tick={{ fontSize: 10, fill: "var(--color-text-secondary)" }}
-                tickLine={false}
-                axisLine={false}
-                minTickGap={40}
-              />
-              <YAxis
-                orientation="right"
-                domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
-                tick={{ fontSize: 10, fill: "var(--color-text-secondary)" }}
-                tickLine={false}
-                axisLine={false}
-                width={28}
-              />
-              <Tooltip
-                labelFormatter={(l) => shortDate(String(l))}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              {compare && (
-                <Line
-                  dataKey="before"
-                  name="Period before"
-                  stroke="var(--color-navy-300)"
-                  strokeDasharray="4 4"
-                  dot={false}
-                  strokeWidth={1.5}
-                  isAnimationActive={false}
-                />
-              )}
-              <Line
-                dataKey="people"
-                name="People"
-                stroke="var(--color-accent-graphic)"
-                dot={false}
-                strokeWidth={1.75}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      ) : (
-        <div className="mt-4">
-          <table className="w-full text-left text-xs">
-            <thead className="text-text-secondary">
-              <tr>
-                <th className="py-1.5 font-medium">Day</th>
-                <th className="py-1.5 text-right font-medium">People</th>
-                {compare && <th className="py-1.5 text-right font-medium">Period before</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-divider text-text-primary">
-              {pg.pageItems.map((r) => (
-                <tr key={r.date}>
-                  <td className="py-1.5">{shortDate(r.date)}</td>
-                  <td className="py-1.5 text-right tabular-nums">{r.people}</td>
-                  {compare && <td className="py-1.5 text-right tabular-nums">{r.before}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pagination p={pg} label="days" className="mt-3" />
-        </div>
-      )}
-
-      <div className="mt-3">
-        <button type="button" aria-pressed={compare} onClick={() => setCompare((c) => !c)} className={PILL}>
-          {compare ? "Hide the period before" : "Compare with the period before"}
-        </button>
-      </div>
+      <p className="text-[13px] font-semibold text-text-primary">{title}</p>
+      <p className="mt-2 text-4xl type-numeral text-brand-navy">{value}</p>
+      <p className="mt-1 text-xs text-text-secondary">{caption}</p>
+      <p className="mt-auto pt-4 text-[11px] text-text-secondary">{note}</p>
     </div>
   );
 }
@@ -275,7 +100,7 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   return (
     <div className={cn(CARD, "flex flex-col")}>
       <p className="text-[15px] type-display text-brand-navy">What is in the app</p>
-      <p className="mt-0.5 text-[11px] text-text-secondary">Live now, visible to everyone.</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Everything in the catalogue, whatever its status.</p>
       {error ? (
         <div role="alert" className="mt-4 text-xs text-error-ink">
           {error}{" "}
@@ -298,7 +123,7 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
       )}
       {stats && (
         <p className="mt-2 rounded-lg bg-navy-soft px-3 py-2 text-[11px] text-text-secondary">
-          {plural(stats.inProgress, "draft")} in progress, {stats.approved} approved and ready to
+          {plural(stats.drafts, "draft")}, {stats.inReview} in review and {stats.approved} approved and ready to
           publish{stats.partial ? " (from the latest items)" : ""}.
         </p>
       )}
@@ -310,20 +135,41 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
 }
 
 export function OverviewScreen() {
-  const [days, setDays] = useState<RangeDays>(30);
   const [copied, setCopied] = useState(false);
   const catalogue = useApiResource(loadCatalogue, []);
+  const dashboard = useAdminDashboard();
   const stats = catalogue.data;
-  const metrics = useMemo(() => usageMetrics(days), [days]);
+  const f = usageFigures(dashboard.data);
+  const metrics = [
+    {
+      title: "Logging their food",
+      value: f.loggingRate === null ? "–" : `${f.loggingRate}%`,
+      caption: "of accounts have logged at least one meal or drink",
+      note: "Logging is the habit the app is built around.",
+    },
+    {
+      title: "Logs per person",
+      value: f.logsPerPerson === null ? "–" : fmt(f.logsPerPerson),
+      caption: "average entries for each person who logs",
+      note: "How much people use tracking once they start.",
+    },
+    {
+      title: "Saves per person",
+      value: f.savesPerPerson === null ? "–" : fmt(f.savesPerPerson),
+      caption: "average recipes and hacks saved",
+      note: "A save means they found something to cook or order.",
+    },
+  ];
 
   const copySummary = async () => {
+    const o = dashboard.data?.overview;
     const lines = [
-      `ForkThis overview (last ${days} days)`,
-      ...metrics.map((m) => `- ${m.title}: ${m.value} ${m.caption}`),
+      "ForkThis overview (all-time totals)",
+      o && `- ${fmt(o.users)} accounts, ${fmt(o.nutritionLogs)} food logs, ${fmt(o.savedItems)} saved items`,
+      ...metrics.filter((m) => m.value !== "–").map((m) => `- ${m.title}: ${m.value} ${m.caption}`),
       stats &&
         `- Catalogue: ${stats.totals.recipes} recipes, ${stats.totals["fast-hacks"]} fast hacks, ${stats.totals.restaurants} restaurants`,
-      stats && `- ${plural(stats.missingPhoto, "item")} missing a photo`,
-      "Usage figures are sample data.",
+      stats && `- ${stats.inReview} waiting for review, ${plural(stats.missingPhoto, "item")} missing a photo`,
     ].filter(Boolean);
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
@@ -338,24 +184,8 @@ export function OverviewScreen() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl type-display text-brand-navy">Overview</h1>
-            <SampleTag />
-          </div>
-          <p className="mt-1 text-xs text-text-secondary">How ForkThis is doing, in plain words.</p>
-          <div role="group" aria-label="Period" className="mt-3 flex gap-2">
-            {([7, 30, 90] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={days === d}
-                onClick={() => setDays(d)}
-                className={cn(PILL, days === d && "border-brand-navy font-semibold text-brand-navy")}
-              >
-                {d} days
-              </button>
-            ))}
-          </div>
+          <h1 className="text-2xl type-display text-brand-navy">Overview</h1>
+          <p className="mt-1 text-xs text-text-secondary">How ForkThis is doing, in plain words. Every figure here is live from the API.</p>
         </div>
         <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
           <Icon name={copied ? "tick" : "copy"} size={13} />
@@ -376,6 +206,17 @@ export function OverviewScreen() {
         <SectionTitle>Waiting for you</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2 lg:max-w-[66%]">
           <WaitingCard
+            icon="tick"
+            value={stats ? stats.inReview : "–"}
+            title={`${stats ? plural(stats.inReview, "item") : "Items"} waiting for review`}
+            body="Approve each one or send it back with a note."
+            action={
+              <Link to={ROUTES.adminReview} className={DARK_BUTTON}>
+                Open the review queue →
+              </Link>
+            }
+          />
+          <WaitingCard
             icon="image"
             value={stats ? `${stats.missingPhoto}${stats.partial ? "+" : ""}` : "–"}
             title={`${stats ? plural(stats.missingPhoto, "item") : "Items"} missing a photo`}
@@ -386,32 +227,32 @@ export function OverviewScreen() {
               </Link>
             }
           />
-          <WaitingCard
-            icon="search"
-            value={EMPTY_SEARCHES.count}
-            title={`${EMPTY_SEARCHES.count} searches found nothing`}
-            body={`People most wanted “${EMPTY_SEARCHES.top}”. Writing it would help.`}
-            sample
-            action={
-              <Link to={ROUTES.adminCatalogueNew("recipes")} className={DARK_BUTTON}>
-                Write it →
-              </Link>
-            }
-          />
         </div>
       </section>
 
       <section>
         <SectionTitle>How people are using the app</SectionTitle>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((m) => (
-            <MetricCard key={m.id} m={m} />
-          ))}
-        </div>
+        {dashboard.error ? (
+          <p role="alert" className="text-xs text-error-ink">
+            Couldn’t load usage figures: {dashboard.error}{" "}
+            <button type="button" onClick={dashboard.refetch} className="font-semibold underline">
+              Try again
+            </button>
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {metrics.map((m) => (
+              <MetricCard key={m.title} {...m} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <UsageChart days={days} />
+        <NotTrackedYet
+          title="Trends over time"
+          items={["People using the app each day", "Finished setting up", "Coming back after a week", "Searches that found nothing"]}
+        />
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
     </div>

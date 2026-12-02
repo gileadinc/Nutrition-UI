@@ -24,23 +24,13 @@ export const FIELD =
 /** Categorical chart palette (warm brand colours, distinguishable in order). */
 export const CHART_COLORS = ["#c2410c", "#2f5fa7", "#6b7f3a", "#8b5cf6", "#f08a4b", "#7c2d12", "#0e9f9a", "#a16207"];
 
-export function SampleTag({ label = "Sample data" }: { label?: string }) {
-  return (
-    <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-soft px-2 py-0.5 text-[10px] text-text-secondary">
-      {label}
-    </span>
-  );
-}
-
 export function PageHeader({
   title,
-  sample,
   subtitle,
   actions,
   children,
 }: {
   title: string;
-  sample?: boolean;
   subtitle?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
@@ -48,10 +38,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl type-display text-brand-navy">{title}</h1>
-          {sample && <SampleTag />}
-        </div>
+        <h1 className="text-2xl type-display text-brand-navy">{title}</h1>
         {subtitle && <p className="mt-1 max-w-xl text-xs text-text-secondary">{subtitle}</p>}
         {children}
       </div>
