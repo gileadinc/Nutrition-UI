@@ -21,11 +21,10 @@ has no ingredients.
 So the backend can count people, visits, sources, countries and devices:
 
 - Every API request carries `X-Platform: web`, and `X-Anonymous-Id` (a UUID kept in `localStorage`) when the person
-  isn't signed in. See `src/lib/api/client.ts` and `src/lib/analytics/anonymousId.ts`. **This is off by default**
-  (`NEXT_PUBLIC_SEND_ANALYTICS_HEADERS=true` turns it on): the API's CORS preflight currently allows only
-  `Content-Type, Authorization, X-Amz-*, X-Api-Key`, so a browser would block every request that carries the new
-  headers. Add `X-Platform` and `X-Anonymous-Id` to `Access-Control-Allow-Headers` (API Gateway / CORS config), then
-  set the flag in each environment.
+  isn't signed in. See `src/lib/api/client.ts` and `src/lib/analytics/anonymousId.ts`. **This is behind a flag**
+  (`NEXT_PUBLIC_SEND_ANALYTICS_HEADERS=true`) because they are custom headers: a browser only sends them if the API's
+  CORS preflight lists them in `Access-Control-Allow-Headers`. Dev allows `X-Platform`, `X-Anonymous-Id` and
+  `X-Guest-Session-Id`; turn the flag on per environment only once that environment's API does too (prod still to confirm).
 - When the site is opened, once per browser session, `src/components/Analytics/VisitTracker.tsx` calls
   `POST /api/analytics/events` with `{ type: "visit", source (utm_source), referrer, anonymousId }`. It skips `/admin`.
 
