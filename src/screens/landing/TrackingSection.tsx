@@ -168,7 +168,7 @@ export function TrackingSection() {
           <br className="hidden md:inline" />
           track, all in one place.
         </h2>
-        <div className="mt-10 grid gap-3 rounded-[2rem] bg-white/20 p-2 md:mt-14 md:grid-cols-12 md:p-3">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[2rem] bg-white/20 p-2 md:mt-14 md:grid-cols-12 md:p-3">
           <div className={cn(CARD, "md:col-span-6")}>
             <h3 className={TITLE}>Protein &amp; macro tracker</h3>
             <p className={cn(BODY, "mt-1 max-w-md text-xs")}>
@@ -177,7 +177,7 @@ export function TrackingSection() {
             </p>
             <p className={cn(LABEL, "mt-8")}>Today&apos;s food</p>
             <p className="mt-1 text-3xl type-display">1,486 kcal</p>
-            <div className="mt-4 flex items-start justify-between gap-1">
+            <div className="mt-4 flex flex-wrap items-start justify-center gap-x-3 gap-y-4 md:flex-nowrap md:justify-between md:gap-1">
               {[
                 { v: "104g", l: "Protein", start: 225, sweep: 252, dir: "h" as const, ink: "#e8590c", stops: [[0, "#ffb866"], [1, "#f26a1b"]] as [number, string][] },
                 { v: "141g", l: "Carbs", start: 0, sweep: 216, dir: "v" as const, ink: "#2fa84f", stops: [[0.1, "#2fb344"], [0.95, "#b5e86a"]] as [number, string][] },
