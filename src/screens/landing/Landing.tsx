@@ -380,9 +380,9 @@ function Team() {
             Built by a doctor and someone who has lived it.
           </h2>
           <AppImage
-            src={`${IMG}/mission-ramen.webp`}
+            src={`${IMG}/mission-ramen-full.webp`}
             alt=""
-            className="-mr-5 ml-auto mt-6 w-[62%] md:hidden"
+            className="mx-auto mt-6 w-[78%] md:hidden"
           />
           <div className="mt-6 space-y-5 text-justify text-[15px] leading-[1.85] type-meta text-text-primary md:mt-8 md:space-y-8">
             {TEAM_COPY.map((p) => (
