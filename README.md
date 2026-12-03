@@ -29,7 +29,8 @@ cp .env.example .env.local
 
 | Command                | Purpose                          |
 | ---------------------- | -------------------------------- |
-| `npm run dev`          | Start the local dev server       |
+| `npm run dev`          | Start the local dev server (webpack) |
+| `npm run dev:turbo`    | Dev server on Turbopack. On the Windows machine we hit, its PostCSS helpers respawned without limit (hundreds of `node.exe`, 10+ GB), so `dev` uses webpack |
 | `npm run build`        | Production build                 |
 | `npm run start`        | Run the production build locally |
 | `npm run lint`         | ESLint checks                    |
