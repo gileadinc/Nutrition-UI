@@ -70,9 +70,9 @@ function Segments({
 const CAL_DAYS = [29, 30, ...Array.from({ length: 19 }, (_, i) => i + 1)];
 
 const MEALS = [
-  { label: "Breakfast", value: "289 · 24%", color: "var(--color-accent-graphic)", w: 24 },
-  { label: "Lunch", value: "444 · 37%", color: "#0f9f98", w: 37 },
-  { label: "Dinner", value: "461 · 39%", color: "var(--color-brand-navy)", w: 39 },
+  { label: "Breakfast", value: "289 · 24%", color: "var(--color-accent-graphic)", w: 87 },
+  { label: "Lunch", value: "444 · 37%", color: "#06a098", w: 242 },
+  { label: "Dinner", value: "461 · 39%", color: "var(--color-brand-navy)", w: 242 },
 ];
 
 const LOGGED = [
@@ -246,28 +246,30 @@ export function TrackingSection() {
             </p>
           </div>
 
-          <div className={cn(CARD, "md:col-span-7")}>
-            <p className={LABEL}>Calories by meal</p>
-            <p className="mt-2 text-4xl type-display">
-              1,194 <span className="text-xs type-meta text-text-neutral-500">kcal <span className="text-[10px]">avg/day</span></span>
+          <div className={cn(CARD, "md:col-span-7 md:p-8")}>
+            <p className="text-[13px] type-meta text-text-secondary">Calories by meal</p>
+            <p className="mt-5 flex items-baseline gap-3 md:mt-6">
+              <span className="text-5xl tracking-[-0.04em] type-display">1,194</span>
+              <span className="text-[13px] type-meta text-text-secondary">kcal</span>
+              <span className="-ml-1 text-xs type-meta text-text-neutral-400">avg/day</span>
             </p>
-            <div className="mt-3 flex gap-1" aria-hidden>
+            <div className="mt-7 flex gap-1 md:mt-9" aria-hidden>
               {MEALS.map((m) => (
                 <span
                   key={m.label}
-                  className="h-7 rounded-md"
-                  style={{ width: `${m.w}%`, background: m.color }}
+                  className="h-8 min-w-0 rounded-[9px]"
+                  style={{ flex: `${m.w} 1 0`, background: m.color }}
                 />
               ))}
             </div>
-            <ul className="mt-4 space-y-3 text-sm text-text-secondary">
+            <ul className="mt-8 space-y-[7px] text-[13px] md:mt-10">
               {MEALS.map((m) => (
-                <li key={m.label} className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <span className="size-2 rounded-sm" style={{ background: m.color }} />
+                <li key={m.label} className="grid grid-cols-[48%_1fr] items-center">
+                  <span className="flex items-center gap-2 text-text-secondary">
+                    <span className="size-2.5 rounded-[3px]" style={{ background: m.color }} />
                     {m.label}
                   </span>
-                  <span>{m.value}</span>
+                  <span className="text-text-primary">{m.value}</span>
                 </li>
               ))}
             </ul>
