@@ -91,7 +91,8 @@ function FeatureCard({
 }: {
   lead: string;
   leadClass: string;
-  body: string;
+  /** A string wraps naturally; an array is the design's exact desktop line breaks. */
+  body: string | string[];
   children: ReactNode;
 }) {
   return (
@@ -107,7 +108,17 @@ function FeatureCard({
           <span className={leadClass}>{lead}</span>
           <span className="text-[#101c3a]">This!</span>
         </h3>
-        <p className="mt-3 max-w-[30rem] text-base leading-[1.45] type-meta text-[#4a5063]">{body}</p>
+        <p className="mt-3 text-base leading-[1.45] type-meta text-[#4a5063] md:text-[clamp(12px,0.95vw,16px)]">
+          {Array.isArray(body)
+            ? body.map((line, i) => (
+                <span key={i} className="md:whitespace-nowrap">
+                  {i > 0 && <br className="hidden md:inline" />}
+                  {i > 0 && " "}
+                  {line}
+                </span>
+              ))
+            : body}
+        </p>
       </div>
     </div>
   );
@@ -137,14 +148,14 @@ function Features() {
         <FeatureCard
           lead="Hack"
           leadClass="text-[#1d4ba3]"
-          body="Stay on track even when you’re eating out: higher-protein, lower calorie menu hacks that still taste great!"
+          body={["Stay on track even when you’re eating out: higher-", "protein, lower calorie menu hacks that still taste great!"]}
         >
           <AppImage src={`${IMG}/card-hack.webp`} alt="" className="mx-auto block w-full max-w-[28rem]" />
         </FeatureCard>
         <FeatureCard
           lead="Track"
           leadClass="text-[#14a39e]"
-          body="Your goals. Your pace. Track your meals, protein, movement, and habits. This is about you."
+          body={["Your goals. Your pace. Track your meals, protein,", "movement, and habits. This is about you."]}
         >
           <AppImage
             src={`${IMG}/card-track.webp`}
