@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const VIOLET = "#6b5ce7";
-const GREEN = "#2fc35b";
 const BLUE = "#3b82f6";
 
 const CARD = "rounded-3xl bg-white p-5 text-text-primary";
@@ -10,35 +9,107 @@ const LABEL = "text-sm type-meta text-text-secondary";
 const TITLE = "text-base type-button";
 const BODY = "text-sm type-meta text-text-secondary";
 
-function Ring({
-  pct,
+/**
+ * A thick arc with a colour gradient and round ends, like the design's rings. Angles are in degrees,
+ * clockwise from 12 o'clock. `dir` is the direction of the gradient across the circle (v: top to
+ * bottom, h: left to right); `track` draws the pale full circle underneath.
+ */
+function ArcRing({
   size,
   stroke,
-  color,
-  dashed,
+  start,
+  sweep,
+  stops,
+  dir = "v",
+  track,
   children,
 }: {
-  pct: number;
   size: number;
   stroke: number;
-  color: string;
-  dashed?: boolean;
+  start: number;
+  sweep: number;
+  stops: [number, string][];
+  dir?: "v" | "h";
+  track?: string;
   children?: ReactNode;
 }) {
+  const id = useId();
   const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const common = { cx: size / 2, cy: size / 2, r, fill: "none", strokeWidth: stroke };
+  const c = size / 2;
+  const pt = (deg: number) => {
+    const t = (deg * Math.PI) / 180;
+    return [c + r * Math.sin(t), c - r * Math.cos(t)];
+  };
+  const [x1, y1] = pt(start);
+  const [x2, y2] = pt(start + sweep);
+  const d = `M${x1} ${y1} A${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${x2} ${y2}`;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle {...common} stroke="currentColor" className="text-navy-50" />
-        <circle
-          {...common}
-          stroke={color}
-          strokeLinecap={dashed ? "butt" : "round"}
-          strokeDasharray={dashed ? `${stroke * 0.8} ${stroke * 0.6}` : c}
-          strokeDashoffset={dashed ? 0 : c * (1 - pct / 100)}
-        />
+      <svg width={size} height={size} aria-hidden>
+        <defs>
+          <linearGradient
+            id={id}
+            gradientUnits="userSpaceOnUse"
+            x1={0}
+            y1={0}
+            x2={dir === "h" ? size : 0}
+            y2={dir === "v" ? size : 0}
+          >
+            {stops.map(([o, col]) => (
+              <stop key={o} offset={o} stopColor={col} />
+            ))}
+          </linearGradient>
+        </defs>
+        {track && (
+          <circle
+            cx={c}
+            cy={c}
+            r={r}
+            fill="none"
+            stroke={track}
+            strokeWidth={stroke}
+            style={{ filter: "drop-shadow(0 1px 3px rgba(40,50,90,0.14))" }}
+          />
+        )}
+        <path d={d} fill="none" stroke={`url(#${id})`} strokeWidth={stroke} strokeLinecap="round" />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
+/** The "balanced" dial: a ring of ticks, purple to blue, with the last part left unfilled. */
+function TickDial({ size, filled, children }: { size: number; filled: number; children?: ReactNode }) {
+  const N = 52;
+  const c = size / 2;
+  const R = c - 2;
+  const lens = [10, 6, 8, 5, 9, 7];
+  const lerp = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
+  const done = Math.round(N * filled);
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} aria-hidden>
+        {Array.from({ length: N }, (_, i) => {
+          const a = ((205 + (i * 360) / N) * Math.PI) / 180;
+          const r1 = R - lens[i % lens.length];
+          const t = i / Math.max(1, done - 1);
+          const col =
+            i < done
+              ? `rgb(${lerp(155, 58, t)},${lerp(108, 140, t)},${lerp(240, 255, t)})`
+              : "#e3e6ef";
+          return (
+            <line
+              key={i}
+              x1={c + r1 * Math.sin(a)}
+              y1={c - r1 * Math.cos(a)}
+              x2={c + R * Math.sin(a)}
+              y2={c - R * Math.cos(a)}
+              stroke={col}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+            />
+          );
+        })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
     </div>
@@ -108,27 +179,35 @@ export function TrackingSection() {
             <p className="mt-1 text-3xl type-display">1,486 kcal</p>
             <div className="mt-4 flex items-start justify-between gap-1">
               {[
-                { v: "104g", l: "Protein", pct: 70, color: "var(--color-accent)" },
-                { v: "141g", l: "Carbs", pct: 60, color: GREEN },
-                { v: "47g", l: "Fat", pct: 45, color: VIOLET },
+                { v: "104g", l: "Protein", start: 225, sweep: 252, dir: "h" as const, ink: "#e8590c", stops: [[0, "#ffb866"], [1, "#f26a1b"]] as [number, string][] },
+                { v: "141g", l: "Carbs", start: 0, sweep: 216, dir: "v" as const, ink: "#2fa84f", stops: [[0.1, "#2fb344"], [0.95, "#b5e86a"]] as [number, string][] },
+                { v: "47g", l: "Fat", start: 0, sweep: 162, dir: "v" as const, ink: "#2b3a67", stops: [[0.05, "#6b5ce7"], [0.9, "#a9a8f2"]] as [number, string][] },
               ].map((m) => (
-                <div key={m.l} className="flex flex-col items-center gap-1">
-                  <Ring pct={m.pct} size={72} stroke={8} color={m.color}>
-                    <span className="text-xs type-button" style={{ color: m.color }}>
+                <div key={m.l} className="flex flex-col items-center gap-2">
+                  <ArcRing
+                    size={96}
+                    stroke={12}
+                    start={m.start}
+                    sweep={m.sweep}
+                    dir={m.dir}
+                    stops={m.stops}
+                    track="#f0f1f6"
+                  >
+                    <span className="text-[15px] type-button" style={{ color: m.ink }}>
                       {m.v}
                     </span>
-                  </Ring>
-                  <span className="text-[9px] uppercase tracking-wider text-text-neutral-400">
+                  </ArcRing>
+                  <span className="text-[10px] uppercase tracking-[0.12em] text-text-neutral-400">
                     {m.l}
                   </span>
                 </div>
               ))}
-              <Ring pct={82} size={72} stroke={6} color={VIOLET} dashed>
-                <span className="text-xl type-display">82</span>
-                <span className="text-[9px]" style={{ color: VIOLET }}>
+              <TickDial size={108} filled={0.82}>
+                <span className="text-[34px] leading-none type-display">82</span>
+                <span className="mt-1 text-xs" style={{ color: VIOLET }}>
                   balanced
                 </span>
-              </Ring>
+              </TickDial>
             </div>
           </div>
 
@@ -138,9 +217,16 @@ export function TrackingSection() {
               Estimate the energy you burn each day and see how your intake balances out over time.
             </p>
             <div className="mt-6 flex justify-center">
-              <Ring pct={56} size={150} stroke={18} color="#0a3d9b">
-                <span className="text-4xl type-display text-brand-navy">56%</span>
-              </Ring>
+              <ArcRing
+                size={170}
+                stroke={20}
+                start={285}
+                sweep={245}
+                stops={[[0.55, "#0a3d9b"], [0.95, "#b7cdfb"]]}
+                track="#eceef4"
+              >
+                <span className="text-[40px] type-display text-brand-navy">56%</span>
+              </ArcRing>
             </div>
           </div>
 
@@ -151,12 +237,18 @@ export function TrackingSection() {
               efficiently, manage hunger cues, and perform at its best.
             </p>
             <div className="mt-6 flex justify-center">
-              <Ring pct={73} size={150} stroke={18} color={BLUE}>
-                <span className="text-2xl type-display">1,450 ml</span>
-                <span className="text-xs" style={{ color: BLUE }}>
+              <ArcRing
+                size={170}
+                stroke={22}
+                start={225}
+                sweep={270}
+                stops={[[0, "#3b78ff"], [1, "#3b78ff"]]}
+              >
+                <span className="text-[24px] leading-tight type-display text-brand-navy">1,450 ml</span>
+                <span className="text-[13px]" style={{ color: BLUE }}>
                   73% complete
                 </span>
-              </Ring>
+              </ArcRing>
             </div>
           </div>
 
@@ -191,11 +283,19 @@ export function TrackingSection() {
 
           <div className={cn(CARD, "md:col-span-3")}>
             <div className="flex justify-center">
-              <Ring pct={72} size={150} stroke={14} color="var(--color-accent)">
+              <ArcRing
+                size={170}
+                stroke={20}
+                start={215}
+                sweep={265}
+                dir="h"
+                stops={[[0.1, "#ffb066"], [0.9, "#f26a1b"]]}
+                track="#f1f2f6"
+              >
                 <span className="text-4xl type-display" style={{ color: "var(--color-accent)" }}>
                   72<span className="text-xl">%</span>
                 </span>
-              </Ring>
+              </ArcRing>
             </div>
             <div className="mt-2 flex gap-5 text-xs text-text-neutral-500">
               <div>
@@ -278,16 +378,16 @@ export function TrackingSection() {
           <div className={cn(CARD, "md:col-span-5")}>
             <ul className="space-y-2">
               {LOGGED.map((m) => (
-                <li key={m.tag} className="rounded-2xl bg-navy-soft p-3.5">
+                <li key={m.tag} className="flex items-center gap-3 rounded-2xl bg-navy-soft px-4 py-3.5">
                   <span
                     className={cn(
-                      "inline-block rounded-full px-2.5 py-0.5 text-[10px] uppercase tracking-wider text-white",
+                      "inline-block shrink-0 rounded-full px-3 py-1.5 text-[10px] uppercase tracking-[0.12em] text-white",
                       m.tagClass,
                     )}
                   >
                     {m.tag}
                   </span>
-                  <p className="mt-2 text-sm type-item-title">{m.text}</p>
+                  <p className="min-w-0 text-[13px] type-item-title">{m.text}</p>
                 </li>
               ))}
             </ul>
