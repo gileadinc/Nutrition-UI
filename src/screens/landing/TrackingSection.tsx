@@ -118,7 +118,7 @@ function TickDial({ size, filled, children }: { size: number; filled: number; ch
 
 function Segments({
   filled,
-  total = 20,
+  total = 22,
   color,
 }: {
   filled: number;
@@ -126,12 +126,12 @@ function Segments({
   color: string;
 }) {
   return (
-    <div className="flex gap-0.5 rounded-xl bg-white p-1.5" aria-hidden>
+    <div className="flex gap-[3px] rounded-2xl bg-white/35 p-3" aria-hidden>
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
-          className="h-5 flex-1 rounded-sm"
-          style={{ background: i < filled ? color : "var(--color-navy-50)" }}
+          className="h-12 min-w-0 flex-1 rounded-full"
+          style={{ background: i < filled ? color : "#ecebe5" }}
         />
       ))}
     </div>
@@ -318,7 +318,7 @@ export function TrackingSection() {
             <p className="mt-2 text-5xl type-display">24.1</p>
             <p className="mt-3 text-sm type-meta">Within the healthy range</p>
             <div className="mt-2">
-              <Segments filled={14} color="#16c456" />
+              <Segments filled={15} color="#19c348" />
             </div>
             <div className="mt-2 flex justify-between text-xs text-teal-800">
               <span>−3.2 since start</span>
@@ -336,7 +336,7 @@ export function TrackingSection() {
             <p className="mt-2 text-5xl type-display">2,240</p>
             <p className="mt-3 text-sm type-meta">Estimated calories per day</p>
             <div className="mt-2">
-              <Segments filled={14} color="#0aa39e" />
+              <Segments filled={15} color="#00b6b0" />
             </div>
             <h3 className="mt-6 text-base type-button text-text-primary">TDEE calculator</h3>
             <p className="mt-1 text-sm type-meta text-text-secondary">
