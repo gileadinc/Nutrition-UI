@@ -83,11 +83,17 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      <div className="mx-auto flex max-w-[1512px] items-center gap-3 px-5 py-4 md:px-8">
-        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy md:hidden">
+      {/* Desktop: full width with percentage padding, like the design (logo about 2.8% from the edge,
+          69px tall at 1512px wide), so it stays close to the edge on wide screens. */}
+      <div className="flex items-center gap-3 px-5 py-4 md:px-[clamp(20px,2.8vw,72px)] md:py-[5px]">
+        <Link
+          to="/"
+          aria-label="ForkThis! home"
+          className="mr-auto text-brand-navy md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
+        >
           <Brand />
         </Link>
-        <BetaSignupButton className="ml-auto hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
+        <BetaSignupButton className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
           Sign up as beta tester <span aria-hidden>↗</span>
         </BetaSignupButton>
         <button
@@ -96,8 +102,9 @@ export function LandingHeader() {
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className={cn("flex size-10 flex-col items-center justify-center gap-1.5")}
+          className={cn("flex size-10 flex-col items-center justify-center gap-[5px]")}
         >
+          <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
         </button>

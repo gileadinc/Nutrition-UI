@@ -22,7 +22,7 @@ export function ContactForm() {
       onSubmit={onSubmit}
       className="rounded-[1.75rem] border border-border-divider bg-white p-6 shadow-raised md:p-10"
     >
-      <h3 className="text-xl type-display text-text-primary md:text-[22px]">Send us a note</h3>
+      <h3 className="text-xl type-display text-text-primary md:text-[22px]">Send us a Message</h3>
       <p className="mb-5 text-sm type-meta text-text-secondary">Takes less than a minute.</p>
       {sent ? (
         <p

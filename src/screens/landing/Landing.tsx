@@ -3,7 +3,6 @@ import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { Brand } from "./Brand";
 import { ContactForm } from "./ContactForm";
 import { BetaSignupButton } from "./BetaSignup";
 import { LandingHeader } from "./LandingHeader";
@@ -20,27 +19,56 @@ const IMG = "/img/landing";
 
 /** Social icons always render; they become links once a real href is filled in. */
 const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
-  { label: "Telegram", href: "", icon: <Icon name="shareMessage" size={20} /> },
-  { label: "Instagram", href: "", icon: <Icon name="shareInstagram" size={20} /> },
-  { label: "Facebook", href: "", icon: <span className="type-numeral">f</span> },
+  {
+    label: "Telegram",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden>
+        <path
+          fillRule="evenodd"
+          d="M20.7 4.3 3.4 11c-.7.3-.7.8-.1 1l4.4 1.4 1.7 5.2c.2.5.4.6.8.3l2.4-2 4.5 3.3c.8.5 1.4.2 1.6-.8l3-14.2c.3-1.2-.4-1.7-1.1-1.4ZM8.6 13l9-5.6c.4-.3.8-.1.5.2l-7.3 6.7-.3 3.1Z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Instagram",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.2" cy="6.8" r="0.9" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    label: "Facebook",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden>
+        <path d="M12 2a10 10 0 1 0 1.7 19.9v-7h-2.5V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 12 2Z" />
+      </svg>
+    ),
+  },
 ];
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden pb-14 pt-20 md:pb-28 md:pt-36">
+    <section className="relative overflow-hidden pb-14 pt-20 md:pb-52 md:pt-[18rem]">
       {/* Mobile: plates sit above the copy. Desktop: they flank the headline. */}
       <div aria-hidden className="relative h-72 md:static md:h-0">
         <AppImage
           src={`${IMG}/salad.webp`}
           alt=""
           priority
-          className="absolute -left-12 top-0 w-60 -scale-x-100 md:left-auto md:scale-x-100 md:right-0 md:top-[355px] md:w-[29vw] md:max-w-[480px]"
+          className="absolute -left-12 top-0 w-60 -scale-x-100 md:left-auto md:scale-x-100 md:right-0 md:top-[440px] md:w-[29vw] md:max-w-[480px]"
         />
         <AppImage
           src={`${IMG}/burger.webp`}
           alt=""
           priority
-          className="absolute -right-8 top-24 w-56 md:left-0 md:right-auto md:top-[330px] md:w-[25vw] md:max-w-[400px]"
+          className="absolute -right-8 top-24 w-56 md:left-0 md:right-auto md:top-[420px] md:w-[25vw] md:max-w-[400px]"
         />
       </div>
       <div
@@ -49,7 +77,6 @@ function Hero() {
           "relative flex flex-col items-start text-left md:items-center md:text-center",
         )}
       >
-        <AppImage src="/img/brand/ft-monogram" alt="" className="mb-6 hidden h-32 w-auto md:block" />
         <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy md:text-[clamp(56px,6.4vw,100px)] md:leading-[1.02]">
           <span className="type-body">Healthy can be </span>
           <strong className="type-numeral md:font-light">hard!</strong>
@@ -57,9 +84,11 @@ function Hero() {
             We’re here to make it easier.
           </span>
         </h1>
-        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:text-base">
-          Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/peptide
-          calendars, and helpful reminders to keep you on track toward your goals.
+        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:max-w-[min(44rem,90vw)] md:text-[clamp(16px,0.93vw,20px)] md:leading-[1.3]">
+          Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/
+          {/* Desktop: break after "GLP-1/" so it sets in two lines like the design. */}
+          <br className="hidden md:inline" />
+          peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
         <div className="mt-7 flex w-full flex-wrap items-center gap-6 md:w-auto md:justify-center">
           <BetaSignupButton
@@ -80,15 +109,45 @@ function Hero() {
   );
 }
 
-function BentoCard({ className, children }: { className?: string; children: ReactNode }) {
+const CREAM = "bg-[#fef5ec]";
+
+function FeatureCard({
+  lead,
+  leadClass,
+  body,
+  children,
+}: {
+  lead: string;
+  leadClass: string;
+  /** A string wraps naturally; an array is the design's exact desktop line breaks. */
+  body: string | string[];
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(
-        "relative min-h-[28rem] overflow-hidden rounded-[1.75rem] md:min-h-0",
-        className,
+        "relative flex min-h-[30rem] flex-col overflow-hidden rounded-[1.5rem] md:min-h-[40.5rem]",
+        CREAM,
       )}
     >
-      {children}
+      <div className="relative flex-1">{children}</div>
+      <div className="relative px-6 pb-7 pt-4 md:min-h-[10.5rem] md:px-5 md:pb-8">
+        <h3 className="text-[2.25rem] font-semibold leading-none tracking-[-0.045em] md:text-[2.5rem]">
+          <span className={leadClass}>{lead}</span>
+          <span className="text-[#101c3a]">This!</span>
+        </h3>
+        <p className="mt-3 text-base leading-[1.45] type-meta text-[#4a5063] md:text-[clamp(12px,0.95vw,16px)]">
+          {Array.isArray(body)
+            ? body.map((line, i) => (
+                <span key={i} className="md:whitespace-nowrap">
+                  {i > 0 && <br className="hidden md:inline" />}
+                  {i > 0 && " "}
+                  {line}
+                </span>
+              ))
+            : body}
+        </p>
+      </div>
     </div>
   );
 }
@@ -98,96 +157,40 @@ function Features() {
     <section id="features" className={cn(WRAP, "px-6 py-12 md:px-8 md:py-24")}>
       <div className="md:text-center">
         <h2 className={cn(H2, "tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
-          <span className="text-teal-500">ForkThis!</span>{" "}
+          <span className="text-accent-graphic">ForkThis!</span>{" "}
           <span className="font-medium text-black">makes healthy easier</span>
         </h2>
-        <p className={cn(SUB, "mt-5 md:mx-auto md:max-w-xl md:text-base")}>
-          Practical swaps, everyday recipes, low-pressure tracking, and free browsing — built for
-          real meals and real routines.
+        <p className={cn(SUB, "mt-5 md:mx-auto md:max-w-[46rem] md:text-base")}>
+          FREE: Explore healthy recipes, discover smarter restaurant picks, and create your free
+          profile to unlock everything ForkThis! has to offer.
         </p>
       </div>
-      <div className="mt-8 grid gap-4 md:mt-14 md:grid-cols-[472fr_781fr]">
-        <BentoCard className="min-h-0 bg-[#ff5e00] text-white md:h-[26.5rem]">
+      <div className="mt-8 grid gap-3 md:mt-14 md:grid-cols-3">
+        <FeatureCard
+          lead="Cook"
+          leadClass="text-[#e8590c]"
+          body="We make healthy cooking at home simple. Low calorie, high protein meals, step-by-step instructions, and downloadable shopping lists."
+        >
+          <AppImage src={`${IMG}/card-cook.webp`} alt="" className="mx-auto block w-full max-w-[28rem]" />
+        </FeatureCard>
+        <FeatureCard
+          lead="Hack"
+          leadClass="text-[#1d4ba3]"
+          body={["Stay on track even when you’re eating out: higher-", "protein, lower calorie menu hacks that still taste great!"]}
+        >
+          <AppImage src={`${IMG}/card-hack.webp`} alt="" className="mx-auto block w-full max-w-[28rem]" />
+        </FeatureCard>
+        <FeatureCard
+          lead="Track"
+          leadClass="text-[#14a39e]"
+          body={["Your goals. Your pace. Track your meals, protein,", "movement, and habits. This is about you."]}
+        >
           <AppImage
-            src={`${IMG}/order.webp`}
-            alt=""
-            className="relative ml-auto block w-full md:absolute md:right-0 md:top-0 md:w-[68%]"
+            src={`${IMG}/card-track.webp`}
+            alt="Food, weight, activity and goal tracking cards"
+            className="mx-auto block w-full max-w-[28rem]"
           />
-          <div className="relative px-6 pb-6 pt-5 md:absolute md:inset-x-0 md:bottom-0 md:px-8 md:pb-7 md:pt-0">
-            <h3 className="text-[2rem] font-medium tracking-[-0.05em] md:text-[2.75rem]">
-              OrderThis!
-            </h3>
-            <p className="mt-2 text-[11px] type-meta opacity-90 md:max-w-xs md:text-base">
-              Track your way — keep an eye on your meals, protein, habits. Choose what habits
-              matters to you!
-            </p>
-          </div>
-        </BentoCard>
-        <BentoCard className="aspect-[342/385] min-h-0 bg-[#fbf9f3] md:aspect-auto md:h-[26.5rem]">
-          <AppImage
-            src={`${IMG}/cook-m.webp`}
-            alt=""
-            className="absolute right-0 top-0 h-[82%] w-auto md:hidden"
-          />
-          <AppImage
-            src={`${IMG}/cook.webp`}
-            alt=""
-            className="absolute right-0 top-0 hidden h-full w-auto md:block"
-          />
-          <div className="absolute inset-x-0 bottom-0 p-6 md:max-w-[55%] md:p-8">
-            <h3 className="text-[2.5rem] type-display tracking-[-0.05em] text-[#14193a] md:text-[2.75rem]">
-              CookThis!
-            </h3>
-            <p className="mt-2 max-w-sm text-[11px] leading-[1.45] type-meta text-[#5a6180] md:text-base md:text-[#0b2a63]">
-              From meal-preps to family dinners, find low calorie, high protein recipes that work
-              for your real life the nutrition you need
-            </p>
-          </div>
-        </BentoCard>
-      </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-[889fr_363fr]">
-        <BentoCard className="aspect-[342/424] min-h-0 bg-[#00a9ae] md:aspect-auto md:h-[21.25rem] md:bg-[#7ccfd1]">
-          {/* Mobile: the design's tall crop (table scene at the bottom). */}
-          <AppImage
-            src={`${IMG}/track-m.webp`}
-            alt=""
-            className="absolute inset-0 size-full object-cover md:hidden"
-          />
-          {/* Desktop: the full photo from the design with the text painted out. */}
-          <AppImage
-            src={`${IMG}/track-bg.webp`}
-            alt=""
-            className="absolute inset-0 hidden size-full object-cover object-left md:block"
-          />
-          <div className="relative px-6 pb-6 pt-3 md:ml-[40%] md:p-0 md:pr-8 md:pt-7">
-            <h3 className="text-[2.5rem] type-display tracking-[-0.07em] text-[#0a1a24] md:text-[3rem] md:leading-[1.05] md:text-[#101c3a]">
-              TrackThis!
-            </h3>
-            <p className="mt-2 max-w-md text-[11px] leading-[1.5] type-meta text-[#0a1a24] md:mt-2 md:max-w-[29rem] md:text-[16px] md:leading-[1.25] md:text-[#56717f]">
-              ForkThis! allows you to customize your profile around your goals and allows you to
-              move at your own pace by tracking meals, movement, and the habits that matter most to
-              you!
-            </p>
-          </div>
-        </BentoCard>
-        <BentoCard className="h-[14rem] min-h-0 bg-text-primary text-white md:h-[21.25rem]">
-          <div
-            aria-hidden
-            className="absolute -right-[9rem] -top-[8.4rem] size-[17.5rem] rounded-full bg-[#ffe9dd] md:-right-12 md:-top-12 md:size-64 md:bg-[#ffe4d4]"
-          >
-            <div className="absolute inset-[14.5%] rounded-full bg-[#fdb68e] md:inset-[10%]">
-              <div className="absolute inset-[10%] rounded-full bg-[#f6823e] md:inset-[12%]">
-                <div className="absolute inset-[11.5%] rounded-full bg-[#c4570f] md:inset-[22%]" />
-              </div>
-            </div>
-          </div>
-          <div className="absolute inset-x-0 bottom-0 p-6 md:p-8">
-            <h3 className="text-[2rem] type-display tracking-tight md:text-4xl">Free</h3>
-            <p className="mt-2 max-w-[17rem] text-[11px] leading-[1.45] type-meta opacity-90 md:max-w-60 md:text-base md:opacity-80">
-              Free! make restaurant hacks* add no credit card required
-            </p>
-          </div>
-        </BentoCard>
+        </FeatureCard>
       </div>
     </section>
   );
@@ -237,7 +240,7 @@ function BrowseCard({
         src={image}
         alt=""
         className={cn(
-          "relative z-10 mt-1 md:-mt-[3.6rem]",
+          "relative z-10 mt-1 md:-mt-[calc(clamp(120px,12.5vw,190px)*0.17)]",
           mobileImage && "hidden md:block",
           imageClass,
         )}
@@ -267,18 +270,20 @@ function RecipesAndHacks() {
       <div className={cn(WRAP, "grid gap-20 md:grid-cols-2 md:gap-16")}>
         <BrowseCard
           word="Recipes"
-          wordClass="text-[#8798b4] md:text-[#b0bacf]"
+          wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
           image={`${IMG}/chili.webp`}
           imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
-          cardOffset="ml-3 mr-3 md:ml-[5%] md:mr-0"
+          cardOffset="ml-3 mr-3 md:-mt-[1.5vw] md:ml-[5%] md:mr-0"
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
           <h3 className="text-3xl type-body leading-[1.05] tracking-[-0.04em] text-text-primary md:text-[2.15rem]">
-            Explore hundreds of flavorful recipes for every kind of day
+            Elevate your favorite foods <br className="hidden md:inline" />
+            with a healthy twist
           </h3>
-          <p className="mt-3 text-base type-meta text-text-secondary">
-            From quick meals and family dinners to meal prep, comfort food, and healthier takes on
-            the foods you already love.
+          <p className="mt-3 text-base type-meta text-text-secondary md:whitespace-nowrap md:text-[clamp(11px,0.93vw,16px)]">
+            Unlike other meal plans, ForkThis! gives you hundreds of flavorful recipes{" "}
+            <br className="hidden md:inline" />
+            and endless options, so you never get bored.
           </p>
           <Link
             to="/recipes"
@@ -292,11 +297,11 @@ function RecipesAndHacks() {
         </BrowseCard>
         <BrowseCard
           word="Hacks"
-          wordClass="text-accent md:text-[#fbd0b8]"
+          wordClass="text-accent md:left-[2.65vw] md:text-[#fbd0b8]"
           image={`${IMG}/hacks-box.webp`}
           mobileImage={`${IMG}/hacks-m.webp`}
           mobileImageClass="-ml-[33px] -mt-9 w-[115vw] max-w-none"
-          imageClass="ml-3 w-[20rem] max-w-none md:-mt-20 md:ml-[2%] md:w-[84%]"
+          imageClass="ml-3 w-[20rem] max-w-none md:ml-[17%] md:w-[87.6%]"
           cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:mt-0"
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
@@ -351,47 +356,40 @@ function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?
 }
 
 const TEAM_COPY = [
-  "We created ForkTHIS! to make healthy living simpler, more realistic, and sustainable for everyone. By combining the best features of nutrition, fitness, and wellness resources into one easy-to-use platform, we're taking the guesswork out of building a healthier lifestyle.",
-  "ForkTHIS! was born from two unique perspectives: someone who has personally experienced significant weight loss and the challenges of maintaining long-term lifestyle changes, and a plastic surgeon who supports patients before, during, and after their weight-loss journeys.",
-  "Together, we recognized a gap. While countless resources exist for tracking calories, managing diets, and monitoring fitness, few provide the guidance and flexibility needed to support every stage of a person's health journey. We wanted to change that by creating a platform that meets people where they are, regardless of their experience, starting point, or goals.",
-  "Whether you're looking to eat better, move more, build healthier habits, lose weight, maintain your progress, or prepare for and recover from bariatric or body-contouring surgery, ForkTHIS! brings the tools you need together in one place.",
-  "From small everyday changes to major life transformations, our mission is to make healthy living easier to understand, personalize, and maintain—at every stage of life.",
+  "Our mission is to make wellness feel realistic, flexible, and sustainable. ForkTHIS! brings together food, movement, progress, habits, and everyday lifestyle tracking in one place, with tools designed to meet people wherever they are. ForkTHIS! was created from two perspectives that rarely come together in one wellness platform: someone who has personally lost the weight and lived through the realities of long-term lifestyle change, and a plastic surgeon who cares for patients before, during, and after weight loss.",
+  "Together, we saw the same gap. There were plenty of tools focused on dieting, calorie counting, rigid meal plans, or chasing a number on the scale, but far fewer designed to support the entire journey—from preparing for bariatric surgery or skin removal surgery, to active weight loss, recovery, maintenance, and simply building a healthier lifestyle.",
+  "But ForkTHIS! was never meant only for people going through major weight loss or surgery. It was also created for everyday people who simply want to eat better, move more, build healthier habits, or make more informed choices without completely overhauling their lives. Whether you’re trying to lose weight, preparing for surgery, recovering after surgery, maintaining your progress, improving your nutrition, becoming more active, or simply trying to make healthier choices day to day, ForkTHIS! is built to fit into real life.",
+  "From major transformations to small everyday changes- and every stage in between- ForkTHIS! is designed to make healthy living easier to understand, easier to personalize, and easier to stick with.",
 ];
 
 function Team() {
   return (
     <section
       id="team"
-      className="relative overflow-hidden py-14 md:min-h-[calc(190px+min(40vw,600px)*1.438)] md:pb-0 md:pt-48"
+      className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-12 md:min-h-[calc(150px+min(42vw,640px)*1.45)] md:rounded-t-[4rem] md:pb-14 md:pt-48"
     >
       <AppImage
-        src={`${IMG}/team-bowl.webp`}
-        alt="A grain bowl with avocado, edamame and chickpeas"
-        className="pointer-events-none absolute right-0 top-[190px] hidden w-[min(40vw,600px)] md:block"
+        src={`${IMG}/mission-ramen.webp`}
+        alt="A bowl of ramen with sliced pork, mushrooms, greens and a soft-boiled egg"
+        className="pointer-events-none absolute right-0 top-[150px] hidden w-[min(42vw,640px)] md:block"
       />
       <div className={cn(WRAP, "relative")}>
-        <div className="md:max-w-[62%]">
-          <Eyebrow n="04" label="The team" />
+        <div className="md:max-w-[58%]">
+          <Eyebrow n="04" label="Our mission" />
           <h2 className={cn(H2, "md:text-[clamp(44px,4.4vw,64px)] md:leading-[1.1]")}>
             Built by a doctor and someone who has lived it.
           </h2>
-          <div className="mt-6 space-y-5 text-base type-meta text-text-primary md:mt-8 md:space-y-6 md:text-base">
-            <p>{TEAM_COPY[0]}</p>
-            <div className="md:hidden">
-              <AppImage
-                src={`${IMG}/team-bowl.webp`}
-                alt=""
-                className="float-right -mr-6 ml-3 w-60"
-              />
-              <p>{TEAM_COPY[1]}</p>
-              <div className="clear-both" />
-            </div>
-            <p className="hidden md:block">{TEAM_COPY[1]}</p>
-            {TEAM_COPY.slice(2).map((p) => (
+          <AppImage
+            src={`${IMG}/mission-ramen-full.webp`}
+            alt=""
+            className="mx-auto mt-6 w-[78%] md:hidden"
+          />
+          <div className="mt-6 space-y-5 text-justify text-[15px] leading-[1.85] type-meta text-text-primary md:mt-8 md:space-y-8">
+            {TEAM_COPY.map((p) => (
               <p key={p}>{p}</p>
             ))}
           </div>
-          <p className="mt-10 border-t border-text-primary/60 pt-4 text-sm type-meta text-text-secondary md:max-w-[75%]">
+          <p className="mt-10 max-w-[28rem] text-sm italic type-meta text-text-primary">
             ForkThis! provides general nutrition information, not medical advice. For individual
             health needs, speak with a qualified member of your care team.
           </p>
@@ -435,7 +433,7 @@ function Contact() {
   return (
     <section
       id="contact"
-      className="relative z-10 px-3 pb-3 pt-6 md:-mt-10 md:px-6 md:pb-3 md:pt-0"
+      className="relative z-10 px-3 pb-3 pt-3 md:px-6 md:pb-3 md:pt-3"
     >
       <div className="mx-auto rounded-[1.75rem] bg-gradient-to-br from-[#e3f6f6] via-[#f4f7fc] to-[#f3f1fb] py-14 md:py-20">
         <div
@@ -451,9 +449,15 @@ function Contact() {
               <br />
               ForkThis! better.
             </h2>
-            <p className={cn(SUB, "mt-5 max-w-[21rem] md:text-base")}>
-              We&apos;re always looking for ways to improve the app. Let us know what would make
-              ForkThis! more useful to you.
+            <p
+              className={cn(
+                SUB,
+                "mt-5 max-w-[21rem] md:max-w-none md:whitespace-nowrap md:text-[clamp(12px,1vw,17px)]",
+              )}
+            >
+              Have a question, a restaurant you’d like us to add, or an idea for a new{" "}
+              <br className="hidden md:inline" />
+              recipe or tool? Tell us what would make ForkThis! more useful to you.
             </p>
             <ul className="mt-6 space-y-3">
               <InfoCard
@@ -480,38 +484,43 @@ function Contact() {
 }
 
 function Footer() {
-  const muted = "text-[#8d96b3]";
+  const muted = "text-[#8d99a5]";
   return (
-    <footer className="px-3 pb-3 md:px-6 md:pb-6">
-      <div className="mx-auto flex flex-col rounded-[1.75rem] bg-text-primary px-0 py-8 text-white md:min-h-[32rem] md:py-14">
-        <div
-          className={cn(WRAP, "flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:px-8")}
-        >
+    <footer className="px-3 pb-3 md:px-7 md:pb-7">
+      <div className="mx-auto flex flex-col rounded-[1.75rem] bg-[#1b3a6b] py-8 text-white md:min-h-[34rem] md:rounded-[2.25rem] md:py-12">
+        <div className="flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:pl-16 md:pr-24">
           <div>
-            <Brand reversed />
-            <p className={cn("mt-6 max-w-[22rem] text-base type-meta md:mt-8 md:text-base", muted)}>
+            <span className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f2762e] text-white md:size-11">
+                <Icon name="forkSpoon" size={22} />
+              </span>
+              <span className="text-[28px] font-light leading-none tracking-[-0.02em] md:text-[32px]">
+                ForkThis<span className="text-[#f2762e]">!</span>
+              </span>
+            </span>
+            <p className={cn("mt-6 max-w-[25rem] text-base type-meta md:mt-8 md:text-[17px]", muted)}>
               ForkThis! makes healthy living easier with recipes, restaurant hacks, and simple food,
-              movement, and habit tracking, all free, all at your pace.
+              movement, and habit tracking—all free, all at your pace.
             </p>
           </div>
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="order-1 md:order-2">
-              <h3 className="text-2xl type-body md:text-xl">Contact Us</h3>
-              <p className={cn("mt-3 text-sm type-meta md:mt-2 md:text-sm", muted)}>
-                +1 (999) 888-77-66
+              <h3 className="text-2xl type-body">Contact Us</h3>
+              <p className={cn("mt-3 text-sm type-meta md:mt-4 md:text-base", muted)}>
+                Questions or ideas?
               </p>
               <a
-                href="mailto:info@forkthis.com"
-                className={cn("block text-sm type-meta hover:text-white md:text-sm", muted)}
+                href="mailto:hello@forkthis.app"
+                className={cn("block text-sm type-meta hover:text-white md:text-base", muted)}
               >
-                info@forkthis.com
+                hello@forkthis.app
               </a>
             </div>
-            <div className="order-2 flex flex-col gap-8 md:order-1 md:flex-row md:items-center md:gap-12">
+            <div className="order-2 flex flex-col gap-5 md:order-1">
               <div className="flex gap-3 md:gap-2.5">
                 {SOCIALS.map((s) => {
                   const cls =
-                    "flex size-12 items-center justify-center rounded-full bg-white text-text-primary md:size-10";
+                    "flex size-12 items-center justify-center rounded-full bg-white text-[#101c3a] md:size-10";
                   return s.href ? (
                     <a key={s.label} href={s.href} aria-label={s.label} className={cls}>
                       {s.icon}
@@ -523,8 +532,8 @@ function Footer() {
                   );
                 })}
               </div>
-              <p className={cn("text-sm type-meta", muted)}>
-                © {new Date().getFullYear()} — Copyright All Rights reserved
+              <p className={cn("text-xs type-meta md:text-sm", muted)}>
+                © {new Date().getFullYear()} ForkThis! — All rights reserved.
               </p>
             </div>
           </div>
@@ -543,6 +552,7 @@ export function LandingPage() {
       <RecipesAndHacks />
       <TrackingSection />
       <Team />
+      <div aria-hidden className="h-[3px] bg-teal-500" />
       <Contact />
       <Footer />
     </main>
