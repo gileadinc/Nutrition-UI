@@ -83,8 +83,9 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      <div className="mx-auto flex max-w-[1512px] items-center gap-3 px-5 py-4 md:px-8">
-        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy">
+      <div className="mx-auto flex max-w-[1512px] items-center gap-3 px-5 py-4 md:px-[42px] md:py-[5px]">
+        {/* Desktop: logo is 69px tall (about 87 x 62 visible) and sits 42px in from the edge, per the design. */}
+        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy md:[&_img]:h-[69px]">
           <Brand />
         </Link>
         <BetaSignupButton className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">

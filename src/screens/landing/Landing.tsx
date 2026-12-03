@@ -56,9 +56,11 @@ function Hero() {
             We’re here to make it easier.
           </span>
         </h1>
-        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:text-base">
-          Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/peptide
-          calendars, and helpful reminders to keep you on track toward your goals.
+        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:max-w-[40rem] md:text-[14px] md:leading-[18px]">
+          Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/
+          {/* Desktop: break after "GLP-1/" so it sets in two lines like the design. */}
+          <br className="hidden md:inline" />
+          peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
         <div className="mt-7 flex w-full flex-wrap items-center gap-6 md:w-auto md:justify-center">
           <BetaSignupButton
