@@ -3,7 +3,6 @@ import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { Brand } from "./Brand";
 import { ContactForm } from "./ContactForm";
 import { BetaSignupButton } from "./BetaSignup";
 import { LandingHeader } from "./LandingHeader";
@@ -20,9 +19,38 @@ const IMG = "/img/landing";
 
 /** Social icons always render; they become links once a real href is filled in. */
 const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
-  { label: "Telegram", href: "", icon: <Icon name="shareMessage" size={20} /> },
-  { label: "Instagram", href: "", icon: <Icon name="shareInstagram" size={20} /> },
-  { label: "Facebook", href: "", icon: <span className="type-numeral">f</span> },
+  {
+    label: "Telegram",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden>
+        <path
+          fillRule="evenodd"
+          d="M20.7 4.3 3.4 11c-.7.3-.7.8-.1 1l4.4 1.4 1.7 5.2c.2.5.4.6.8.3l2.4-2 4.5 3.3c.8.5 1.4.2 1.6-.8l3-14.2c.3-1.2-.4-1.7-1.1-1.4ZM8.6 13l9-5.6c.4-.3.8-.1.5.2l-7.3 6.7-.3 3.1Z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Instagram",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.2" cy="6.8" r="0.9" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    label: "Facebook",
+    href: "",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden>
+        <path d="M12 2a10 10 0 1 0 1.7 19.9v-7h-2.5V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 12 2Z" />
+      </svg>
+    ),
+  },
 ];
 
 function Hero() {
@@ -456,38 +484,43 @@ function Contact() {
 }
 
 function Footer() {
-  const muted = "text-[#8d96b3]";
+  const muted = "text-[#8d99a5]";
   return (
-    <footer className="px-3 pb-3 md:px-6 md:pb-6">
-      <div className="mx-auto flex flex-col rounded-[1.75rem] bg-text-primary px-0 py-8 text-white md:min-h-[32rem] md:py-14">
-        <div
-          className={cn(WRAP, "flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:px-8")}
-        >
+    <footer className="px-3 pb-3 md:px-7 md:pb-7">
+      <div className="mx-auto flex flex-col rounded-[1.75rem] bg-[#1b3a6b] py-8 text-white md:min-h-[34rem] md:rounded-[2.25rem] md:py-12">
+        <div className="flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:pl-16 md:pr-24">
           <div>
-            <Brand reversed />
-            <p className={cn("mt-6 max-w-[22rem] text-base type-meta md:mt-8 md:text-base", muted)}>
+            <span className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f2762e] text-white md:size-11">
+                <Icon name="forkSpoon" size={22} />
+              </span>
+              <span className="text-[28px] font-light leading-none tracking-[-0.02em] md:text-[32px]">
+                ForkThis<span className="text-[#f2762e]">!</span>
+              </span>
+            </span>
+            <p className={cn("mt-6 max-w-[25rem] text-base type-meta md:mt-8 md:text-[17px]", muted)}>
               ForkThis! makes healthy living easier with recipes, restaurant hacks, and simple food,
               movement, and habit tracking—all free, all at your pace.
             </p>
           </div>
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="order-1 md:order-2">
-              <h3 className="text-2xl type-body md:text-xl">Contact Us</h3>
-              <p className={cn("mt-3 text-sm type-meta md:mt-2 md:text-sm", muted)}>
+              <h3 className="text-2xl type-body">Contact Us</h3>
+              <p className={cn("mt-3 text-sm type-meta md:mt-4 md:text-base", muted)}>
                 Questions or ideas?
               </p>
               <a
                 href="mailto:hello@forkthis.app"
-                className={cn("block text-sm type-meta hover:text-white md:text-sm", muted)}
+                className={cn("block text-sm type-meta hover:text-white md:text-base", muted)}
               >
                 hello@forkthis.app
               </a>
             </div>
-            <div className="order-2 flex flex-col gap-8 md:order-1 md:flex-row md:items-center md:gap-12">
+            <div className="order-2 flex flex-col gap-5 md:order-1">
               <div className="flex gap-3 md:gap-2.5">
                 {SOCIALS.map((s) => {
                   const cls =
-                    "flex size-12 items-center justify-center rounded-full bg-white text-text-primary md:size-10";
+                    "flex size-12 items-center justify-center rounded-full bg-white text-[#101c3a] md:size-10";
                   return s.href ? (
                     <a key={s.label} href={s.href} aria-label={s.label} className={cls}>
                       {s.icon}
@@ -499,7 +532,7 @@ function Footer() {
                   );
                 })}
               </div>
-              <p className={cn("text-sm type-meta", muted)}>
+              <p className={cn("text-xs type-meta md:text-sm", muted)}>
                 © {new Date().getFullYear()} ForkThis! — All rights reserved.
               </p>
             </div>
