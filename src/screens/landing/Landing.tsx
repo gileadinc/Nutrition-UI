@@ -212,7 +212,7 @@ function BrowseCard({
         src={image}
         alt=""
         className={cn(
-          "relative z-10 mt-1 md:-mt-[3.6rem]",
+          "relative z-10 mt-1 md:-mt-[calc(clamp(120px,12.5vw,190px)*0.17)]",
           mobileImage && "hidden md:block",
           imageClass,
         )}
@@ -242,9 +242,9 @@ function RecipesAndHacks() {
       <div className={cn(WRAP, "grid gap-20 md:grid-cols-2 md:gap-16")}>
         <BrowseCard
           word="Recipes"
-          wordClass="text-[#8798b4] md:text-[#b0bacf]"
+          wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
           image={`${IMG}/chili.webp`}
-          imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
+          imageClass="ml-3 w-[21rem] max-w-none md:mb-[1.4vw] md:ml-0 md:w-[98%]"
           cardOffset="ml-3 mr-3 md:ml-[5%] md:mr-0"
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
@@ -267,11 +267,11 @@ function RecipesAndHacks() {
         </BrowseCard>
         <BrowseCard
           word="Hacks"
-          wordClass="text-accent md:text-[#fbd0b8]"
+          wordClass="text-accent md:left-[2.65vw] md:text-[#fbd0b8]"
           image={`${IMG}/hacks-box.webp`}
           mobileImage={`${IMG}/hacks-m.webp`}
           mobileImageClass="-ml-[33px] -mt-9 w-[115vw] max-w-none"
-          imageClass="ml-3 w-[20rem] max-w-none md:-mt-20 md:ml-[2%] md:w-[84%]"
+          imageClass="ml-3 w-[20rem] max-w-none md:mb-[0.9vw] md:ml-[2%] md:w-[84%]"
           cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:mt-0"
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
