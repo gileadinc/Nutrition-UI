@@ -56,7 +56,7 @@ function Hero() {
             We’re here to make it easier.
           </span>
         </h1>
-        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:max-w-[40rem] md:text-[14px] md:leading-[18px]">
+        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:max-w-[min(44rem,90vw)] md:text-[clamp(16px,0.93vw,20px)] md:leading-[1.3]">
           Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/
           {/* Desktop: break after "GLP-1/" so it sets in two lines like the design. */}
           <br className="hidden md:inline" />
