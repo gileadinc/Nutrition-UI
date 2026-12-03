@@ -244,16 +244,18 @@ function RecipesAndHacks() {
           word="Recipes"
           wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
           image={`${IMG}/chili.webp`}
-          imageClass="ml-3 w-[21rem] max-w-none md:mb-[1.4vw] md:ml-0 md:w-[98%]"
-          cardOffset="ml-3 mr-3 md:ml-[5%] md:mr-0"
+          imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
+          cardOffset="ml-3 mr-3 md:-mt-[1.5vw] md:ml-[5%] md:mr-0"
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
           <h3 className="text-3xl type-body leading-[1.05] tracking-[-0.04em] text-text-primary md:text-[2.15rem]">
-            Elevate your favorite foods with a healthy twist
+            Elevate your favorite foods <br className="hidden md:inline" />
+            with a healthy twist
           </h3>
-          <p className="mt-3 text-base type-meta text-text-secondary">
-            Unlike other meal plans, ForkThis! gives you hundreds of flavorful recipes and endless
-            options, so you never get bored.
+          <p className="mt-3 text-base type-meta text-text-secondary md:whitespace-nowrap md:text-[clamp(11px,0.93vw,16px)]">
+            Unlike other meal plans, ForkThis! gives you hundreds of flavorful recipes{" "}
+            <br className="hidden md:inline" />
+            and endless options, so you never get bored.
           </p>
           <Link
             to="/recipes"
