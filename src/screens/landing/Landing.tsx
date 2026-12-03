@@ -421,9 +421,15 @@ function Contact() {
               <br />
               ForkThis! better.
             </h2>
-            <p className={cn(SUB, "mt-5 max-w-[21rem] md:max-w-[36rem] md:text-base")}>
-              Have a question, a restaurant you’d like us to add, or an idea for a new recipe or tool?
-              Tell us what would make ForkThis! more useful to you.
+            <p
+              className={cn(
+                SUB,
+                "mt-5 max-w-[21rem] md:max-w-none md:whitespace-nowrap md:text-[clamp(12px,1vw,17px)]",
+              )}
+            >
+              Have a question, a restaurant you’d like us to add, or an idea for a new{" "}
+              <br className="hidden md:inline" />
+              recipe or tool? Tell us what would make ForkThis! more useful to you.
             </p>
             <ul className="mt-6 space-y-3">
               <InfoCard
