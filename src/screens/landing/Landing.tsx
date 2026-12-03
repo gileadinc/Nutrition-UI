@@ -102,125 +102,12 @@ function FeatureCard({
       )}
     >
       <div className="relative flex-1">{children}</div>
-      <div className="relative px-6 pb-7 pt-4 md:px-5 md:pb-8">
+      <div className="relative px-6 pb-7 pt-4 md:min-h-[10.5rem] md:px-5 md:pb-8">
         <h3 className="text-[2.25rem] font-semibold leading-none tracking-[-0.045em] md:text-[2.5rem]">
           <span className={leadClass}>{lead}</span>
           <span className="text-[#101c3a]">This!</span>
         </h3>
         <p className="mt-3 max-w-[30rem] text-base leading-[1.45] type-meta text-[#4a5063]">{body}</p>
-      </div>
-    </div>
-  );
-}
-
-/** Four small progress cards, tilted like the design's TrackThis! illustration. */
-function TrackWidgets() {
-  const WIDGET = "absolute rounded-[1.4rem] shadow-[0_8px_24px_rgba(120,60,20,0.14)]";
-  return (
-    <div aria-hidden className="relative mx-auto mt-6 h-[19rem] w-full max-w-[28rem] md:h-[22rem]">
-      <div className={cn(WIDGET, "left-[1%] top-[6%] w-[52%] -rotate-[6deg] bg-[#fff7ee] p-3.5")}>
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ff9a1f] text-white">
-            <Icon name="forkSpoon" size={20} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-[#3b2a1b]">Food</p>
-            <p className="text-xl font-semibold leading-none text-[#3b2a1b]">1,250</p>
-            <p className="text-[9px] text-[#8a7560]">of 2,000 kcal</p>
-          </div>
-          <svg viewBox="0 0 36 36" className="ml-auto size-11 shrink-0 -rotate-90">
-            <circle cx="18" cy="18" r="14" fill="none" stroke="#fde9cc" strokeWidth="5" />
-            <circle
-              cx="18"
-              cy="18"
-              r="14"
-              fill="none"
-              stroke="#ff9a1f"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray="88"
-              strokeDashoffset="33"
-            />
-          </svg>
-        </div>
-      </div>
-      <div className={cn(WIDGET, "right-[0%] top-[2%] w-[47%] rotate-[5deg] bg-[#fff7ee] p-3.5")}>
-        <div className="flex items-center gap-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#18c15c] text-white">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="5" y="4" width="14" height="16" rx="3" />
-              <path d="M9 9h6" strokeLinecap="round" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold text-[#3b2a1b]">Weight</p>
-            <p className="text-lg font-semibold leading-none text-[#3b2a1b]">72.5 kg</p>
-          </div>
-        </div>
-        <div className="mt-1.5 flex items-end justify-between gap-2">
-          <p className="text-[9px] text-[#8a7560]">-1.5 kg this month</p>
-          <svg viewBox="0 0 48 22" className="h-6 w-12 shrink-0" fill="none">
-            <path d="M1 3 C10 4 14 12 24 12 S40 14 47 19" stroke="#18c15c" strokeWidth="2" strokeLinecap="round" />
-            <path d="M1 3 C10 4 14 12 24 12 S40 14 47 19 V22 H1Z" fill="#18c15c" opacity="0.15" />
-          </svg>
-        </div>
-      </div>
-      <div
-        className={cn(
-          WIDGET,
-          "left-[0%] top-[38%] w-[68%] -rotate-[5deg] bg-gradient-to-br from-[#16794a] to-[#0b5233] p-4 text-white",
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#c9f24a] text-[#0b5233]">
-            <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="14" cy="4.5" r="1.8" />
-              <path d="M9 21l3-6 3 1.5V21M12 15l-1.5-4.5L8 12l-2.5 3M10.5 10.5l3-1.5 2.5 3 3 .5" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-sm font-semibold">Activity</p>
-            <p className="text-2xl font-semibold leading-none">8,320</p>
-            <p className="mt-0.5 text-[10px] opacity-80">of 10,000 steps</p>
-          </div>
-        </div>
-        <div className="mt-3 flex items-end gap-1">
-          {["#a7e23a", "#a7e23a", "#b5ea3a", "#c9f24a", "#dcf53f", "#f1ef2d"].map((c, i) => (
-            <span key={i} className="flex-1 rounded-full" style={{ background: c, height: 8 + i * 3 }} />
-          ))}
-        </div>
-      </div>
-      <div className={cn(WIDGET, "bottom-[4%] right-[0%] w-[39%] rotate-[6deg] bg-[#fff7ee] p-3.5")}>
-        <div className="flex items-center gap-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ff4b3e] text-white">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="8" />
-              <circle cx="12" cy="12" r="4" />
-              <circle cx="12" cy="12" r="0.8" fill="currentColor" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold text-[#3b2a1b]">Track</p>
-            <p className="text-[9px] text-[#8a7560]">3 of 4 goals</p>
-          </div>
-        </div>
-        <div className="mt-2.5 flex gap-1.5">
-          {[true, true, true, false].map((done, i) => (
-            <span
-              key={i}
-              className={cn(
-                "grid size-5 place-items-center rounded-full border-2 border-[#ff4b3e] text-white",
-                done && "bg-[#ff4b3e]",
-              )}
-            >
-              {done && (
-                <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2.5 6.5l2.2 2.2 4.8-5" />
-                </svg>
-              )}
-            </span>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -259,7 +146,11 @@ function Features() {
           leadClass="text-[#14a39e]"
           body="Your goals. Your pace. Track your meals, protein, movement, and habits. This is about you."
         >
-          <TrackWidgets />
+          <AppImage
+            src={`${IMG}/card-track.webp`}
+            alt="Food, weight, activity and goal tracking cards"
+            className="mx-auto block w-full max-w-[28rem]"
+          />
         </FeatureCard>
       </div>
     </section>
