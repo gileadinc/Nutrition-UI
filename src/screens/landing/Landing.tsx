@@ -271,7 +271,7 @@ function RecipesAndHacks() {
           image={`${IMG}/hacks-box.webp`}
           mobileImage={`${IMG}/hacks-m.webp`}
           mobileImageClass="-ml-[33px] -mt-9 w-[115vw] max-w-none"
-          imageClass="ml-3 w-[20rem] max-w-none md:mb-[0.9vw] md:ml-[2%] md:w-[84%]"
+          imageClass="ml-3 w-[20rem] max-w-none md:ml-[17%] md:w-[87.6%]"
           cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:mt-0"
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
