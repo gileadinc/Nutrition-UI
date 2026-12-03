@@ -84,10 +84,10 @@ export function LandingHeader() {
   return (
     <header className="absolute inset-x-0 top-0 z-30">
       <div className="mx-auto flex max-w-[1512px] items-center gap-3 px-5 py-4 md:px-8">
-        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy md:hidden">
+        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy">
           <Brand />
         </Link>
-        <BetaSignupButton className="ml-auto hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
+        <BetaSignupButton className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
           Sign up as beta tester <span aria-hidden>↗</span>
         </BetaSignupButton>
         <button
@@ -96,8 +96,9 @@ export function LandingHeader() {
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className={cn("flex size-10 flex-col items-center justify-center gap-1.5")}
+          className={cn("flex size-10 flex-col items-center justify-center gap-[5px]")}
         >
+          <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
         </button>

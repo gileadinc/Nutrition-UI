@@ -95,9 +95,14 @@ export function TrackingSection() {
         <h2 className="mx-auto max-w-2xl px-3 text-center text-[34px] md:px-0 type-body leading-[1.15] tracking-tight md:text-[52px]">
           <strong className="type-display">ForkThis!</strong> keeps you on track, all in one place.
         </h2>
-        <div className="mt-10 grid gap-3 rounded-[2rem] bg-white/70 p-2 md:mt-14 md:grid-cols-12 md:p-3">
+        <div className="mt-10 grid gap-3 rounded-[2rem] bg-white/20 p-2 md:mt-14 md:grid-cols-12 md:p-3">
           <div className={cn(CARD, "md:col-span-6")}>
-            <p className={LABEL}>Today&apos;s food</p>
+            <h3 className={TITLE}>Protein &amp; macro tracker</h3>
+            <p className={cn(BODY, "mt-1 max-w-md text-xs")}>
+              Log meals by photo, barcode, or search and see protein, carbs, and fat fill up as you
+              go.
+            </p>
+            <p className={cn(LABEL, "mt-8")}>Today&apos;s food</p>
             <p className="mt-1 text-3xl type-display">1,486 kcal</p>
             <div className="mt-4 flex items-start justify-between gap-1">
               {[
@@ -107,7 +112,9 @@ export function TrackingSection() {
               ].map((m) => (
                 <div key={m.l} className="flex flex-col items-center gap-1">
                   <Ring pct={m.pct} size={72} stroke={8} color={m.color}>
-                    <span className="text-xs type-button">{m.v}</span>
+                    <span className="text-xs type-button" style={{ color: m.color }}>
+                      {m.v}
+                    </span>
                   </Ring>
                   <span className="text-[9px] uppercase tracking-wider text-text-neutral-400">
                     {m.l}
@@ -116,55 +123,38 @@ export function TrackingSection() {
               ))}
               <Ring pct={82} size={72} stroke={6} color={VIOLET} dashed>
                 <span className="text-xl type-display">82</span>
-                <span className="text-[9px] text-text-neutral-400">balanced</span>
+                <span className="text-[9px]" style={{ color: VIOLET }}>
+                  balanced
+                </span>
               </Ring>
             </div>
-            <h3 className={cn(TITLE, "mt-4")}>Protein &amp; macro tracker</h3>
-            <p className={cn(BODY, "mt-1")}>
-              Log meals by photo, barcode, or search and see protein, carbs, and fat fill up as you
-              go.
+          </div>
+
+          <div className={cn(CARD, "md:col-span-3")}>
+            <h3 className={TITLE}>Your Goals For the Day</h3>
+            <p className={cn(BODY, "mt-1 text-xs")}>
+              Estimate the energy you burn each day and see how your intake balances out over time.
             </p>
-          </div>
-
-          <div
-            className={cn(CARD, "flex items-center gap-5 md:flex-col md:items-start md:col-span-3")}
-          >
-            <Ring pct={56} size={140} stroke={18} color={VIOLET}>
-              <span className="text-3xl type-display" style={{ color: VIOLET }}>
-                56%
-              </span>
-            </Ring>
-            <div>
-              <h3 className={TITLE}>calorie goal for today</h3>
-              <p className={cn(BODY, "mt-2")}>
-                Estimate the energy you burn each day and see how your intake balances out over
-                time.
-              </p>
+            <div className="mt-6 flex justify-center">
+              <Ring pct={56} size={150} stroke={18} color="#0a3d9b">
+                <span className="text-4xl type-display text-brand-navy">56%</span>
+              </Ring>
             </div>
           </div>
 
-          <div
-            className={cn(CARD, "flex items-center gap-5 md:flex-col md:items-start md:col-span-3")}
-          >
-            <div className="shrink-0 text-center">
-              <p className="text-2xl type-display">1,450 ml</p>
-              <p className="text-xs" style={{ color: BLUE }}>
-                73% complete
-              </p>
-              <div className="mt-3">
-                <Ring pct={73} size={110} stroke={14} color={BLUE} dashed>
-                  <span className="flex size-10 items-center justify-center rounded-full bg-white text-lg shadow-card">
-                    +
-                  </span>
-                </Ring>
-              </div>
-            </div>
-            <div>
-              <h3 className={TITLE}>Water intake</h3>
-              <p className={cn(BODY, "mt-2")}>
-                Staying hydrated supports healthy weight loss by helping your body function
-                efficiently, manage hunger cues, and perform at its best.
-              </p>
+          <div className={cn(CARD, "md:col-span-3")}>
+            <h3 className={TITLE}>Water intake</h3>
+            <p className={cn(BODY, "mt-1 text-xs")}>
+              Staying hydrated supports healthy weight loss by helping your body function
+              efficiently, manage hunger cues, and perform at its best.
+            </p>
+            <div className="mt-6 flex justify-center">
+              <Ring pct={73} size={150} stroke={18} color={BLUE}>
+                <span className="text-2xl type-display">1,450 ml</span>
+                <span className="text-xs" style={{ color: BLUE }}>
+                  73% complete
+                </span>
+              </Ring>
             </div>
           </div>
 
@@ -183,8 +173,8 @@ export function TrackingSection() {
                   key={i}
                   className={cn(
                     "mx-auto flex h-8 w-9 items-center justify-center rounded-full",
-                    i < 2 && "bg-navy-100 text-text-neutral-500",
-                    d === 10 && i >= 2 && "bg-accent-soft text-accent-ink type-button",
+                    i === 0 && "bg-navy-100 text-text-neutral-500",
+                    (i === 1 || (i >= 2 && d >= 10 && d <= 12)) && "bg-accent-graphic text-white type-button",
                   )}
                 >
                   {d}
@@ -197,30 +187,28 @@ export function TrackingSection() {
             </p>
           </div>
 
-          <div
-            className={cn(CARD, "flex items-center gap-5 md:flex-col md:items-start md:col-span-3")}
-          >
-            <Ring pct={72} size={120} stroke={14} color="var(--color-accent)">
-              <span className="text-3xl type-display">
-                72<span className="text-lg">%</span>
-              </span>
-            </Ring>
-            <div>
-              <h3 className={TITLE}>Movement goals</h3>
-              <p className="mt-1 text-sm type-meta text-text-secondary">
-                Set a goal and track your daily progress.
-              </p>
-              <div className="mt-3 flex gap-5 text-sm text-text-neutral-500">
-                <div>
-                  Duration
-                  <p className="text-base type-button text-accent">36m</p>
-                </div>
-                <div>
-                  Energy
-                  <p className="text-base type-button text-accent">312 kcal</p>
-                </div>
+          <div className={cn(CARD, "md:col-span-3")}>
+            <div className="flex justify-center">
+              <Ring pct={72} size={150} stroke={14} color="var(--color-accent)">
+                <span className="text-4xl type-display" style={{ color: "var(--color-accent)" }}>
+                  72<span className="text-xl">%</span>
+                </span>
+              </Ring>
+            </div>
+            <div className="mt-2 flex gap-5 text-xs text-text-neutral-500">
+              <div>
+                Duration
+                <p className="text-lg type-button text-accent">36m</p>
+              </div>
+              <div>
+                Energy
+                <p className="text-lg type-button text-accent">
+                  312 <span className="text-xs">kcal</span>
+                </p>
               </div>
             </div>
+            <h3 className={cn(TITLE, "mt-4")}>Movement goals</h3>
+            <p className={cn(BODY, "mt-1 text-xs")}>Set a goal and track your daily progress.</p>
           </div>
 
           <div className="rounded-3xl bg-gradient-to-b from-[#0ecf47] via-[#5fdc8b] to-[#e3f8ea] p-5 text-white md:col-span-3">
@@ -241,17 +229,17 @@ export function TrackingSection() {
             </p>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-b from-[#ff7a00] via-[#ffa34d] to-[#fde5cf] p-5 text-white md:col-span-3">
+          <div className="rounded-3xl bg-gradient-to-b from-[#0aa39e] via-[#4ce6d8] to-[#e6fffb] p-5 text-white md:col-span-3">
             <p className="text-sm type-meta">Daily energy expenditure</p>
             <p className="mt-2 text-5xl type-display">2,240</p>
             <p className="mt-3 text-sm type-meta">Estimated calories per day</p>
             <div className="mt-2">
-              <Segments filled={14} color="#a8742f" />
+              <Segments filled={14} color="#0aa39e" />
             </div>
             <h3 className="mt-6 text-base type-button text-text-primary">TDEE calculator</h3>
             <p className="mt-1 text-sm type-meta text-text-secondary">
-              A TDEE calculator estimates your Total Daily Energy Expenditure — the approximate
-              number of calories your body burns each day based on factors like your age, height,
+              A TDEE calculator estimates your Total Daily Energy Expenditure- the approximate
+              number of calories, your body burns each day based on factors like your age, height,
               weight, sex, and activity level.
             </p>
           </div>
@@ -259,7 +247,7 @@ export function TrackingSection() {
           <div className={cn(CARD, "md:col-span-7")}>
             <p className={LABEL}>Calories by meal</p>
             <p className="mt-2 text-4xl type-display">
-              1,194 <span className="text-xs type-meta text-text-neutral-500">kcal avg/day</span>
+              1,194 <span className="text-xs type-meta text-text-neutral-500">kcal <span className="text-[10px]">avg/day</span></span>
             </p>
             <div className="mt-3 flex gap-1" aria-hidden>
               {MEALS.map((m) => (
