@@ -92,8 +92,10 @@ export function TrackingSection() {
       className="rounded-t-[3rem] bg-gradient-to-b from-[#1b3a6b] via-[#1d5a86] to-teal-500 pb-24 pt-14 text-white md:rounded-t-[4rem] md:pt-24"
     >
       <div className="mx-auto w-full max-w-[1272px] px-2 md:px-8 xl:w-[84vw] xl:max-w-[2000px] xl:px-0">
-        <h2 className="mx-auto max-w-2xl px-3 text-center text-[34px] md:px-0 type-body leading-[1.15] tracking-tight md:text-[52px]">
-          <strong className="type-display">ForkThis!</strong> keeps you on track, all in one place.
+        <h2 className="mx-auto max-w-2xl px-3 text-center text-[34px] md:max-w-none md:px-0 type-body leading-[1.15] tracking-tight md:text-[clamp(48px,5.8vw,112px)] md:leading-[1.18]">
+          <strong className="type-display">ForkThis!</strong> keeps you on{" "}
+          <br className="hidden md:inline" />
+          track, all in one place.
         </h2>
         <div className="mt-10 grid gap-3 rounded-[2rem] bg-white/20 p-2 md:mt-14 md:grid-cols-12 md:p-3">
           <div className={cn(CARD, "md:col-span-6")}>
