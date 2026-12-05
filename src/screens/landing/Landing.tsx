@@ -287,6 +287,7 @@ function RecipesAndHacks() {
           </p>
           <Link
             to="/recipes"
+            data-track="browse_recipes"
             className={cn(
               CTA,
               "mt-5 h-12 w-full bg-primary pr-5 text-white hover:bg-primary-hover md:mt-8 md:h-16",
@@ -329,6 +330,7 @@ function RecipesAndHacks() {
           </ol>
           <Link
             to="/fast-hacks"
+            data-track="order_this"
             className={cn(
               CTA,
               "mt-5 h-[52px] w-full bg-[#ff6200] pr-5 text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold",

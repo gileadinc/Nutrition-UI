@@ -9,9 +9,11 @@ import { cn } from "@/lib/utils";
 import {
   DailyChart,
   EmptyNote,
+  GeoCredit,
   Loaded,
   Panel,
   PeriodPicker,
+  BarList,
   ChangeText,
   countryLabel,
   loggedLabel,
@@ -25,29 +27,6 @@ import {
 } from "./analyticsUi";
 import { LiveTotals } from "./liveAnalytics";
 import { BTN_DARK, CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
-
-/** Horizontal bars with a count and share, for lists that are too long for a donut. */
-function BarList({ rows }: { rows: { label: string; value: number; share: number }[] }) {
-  if (!rows.length) return <EmptyNote>Nothing recorded in this period.</EmptyNote>;
-  const max = Math.max(...rows.map((r) => r.value), 1);
-  return (
-    <ul className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
-      {rows.map((r) => (
-        <li key={r.label}>
-          <div className="flex justify-between gap-2">
-            <span className="truncate text-text-primary">{r.label}</span>
-            <span className="tabular-nums text-text-secondary">
-              {num(r.value)} · {Math.round(r.share)}%
-            </span>
-          </div>
-          <div className="mt-1 h-1.5 rounded-full bg-navy-soft">
-            <div className="h-full rounded-full bg-accent-graphic" style={{ width: `${(r.value / max) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function todayIso() {
   const d = new Date();
@@ -200,6 +179,7 @@ export function PeopleScreen() {
             <>
               <BarList rows={d.items.slice(0, 10).map((i) => ({ label: countryLabel(i.country), value: i.people, share: i.share }))} />
               <p className="mt-4 border-t border-border-divider pt-3 text-[11px] text-text-secondary">Countries of people active during this period.</p>
+              <GeoCredit className="mt-1" />
             </>
           )}
         </Panel>

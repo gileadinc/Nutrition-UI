@@ -48,6 +48,7 @@ export const ROUTES = {
   adminLogin: "/admin/login",
   adminContent: "/admin/content",
   adminPeople: "/admin/people",
+  adminTraffic: "/admin/traffic",
   adminCatalogue: "/admin/catalogue",
   adminCatalogueNew: (kind: string) => `/admin/catalogue/${kind}/new`,
   adminCatalogueItem: (kind: string, id: string) => `/admin/catalogue/${kind}/${encodeURIComponent(id)}`,

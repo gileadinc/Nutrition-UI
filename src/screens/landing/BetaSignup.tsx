@@ -155,7 +155,7 @@ export function BetaSignupButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+      <button type="button" data-track="sign_up_beta" onClick={() => setOpen(true)} className={className}>
         {children}
       </button>
       {open && (

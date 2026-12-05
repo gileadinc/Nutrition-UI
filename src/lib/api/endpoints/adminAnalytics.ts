@@ -69,6 +69,8 @@ export interface Countries {
   period: Period;
   totalPeople: number;
   items: { country: string; people: number; visits: number; share: number; change: Change }[];
+  /** Credit the free location database's licence requires wherever countries or cities are shown. */
+  attribution?: string;
 }
 export const peopleCountries = (r?: AnalyticsRange) => get<Countries>("people/countries", r);
 
@@ -197,3 +199,75 @@ export interface EmptySearches {
   topTerms: { term: string; count: number; lastSearchedAt: string; scopes: string[] }[];
 }
 export const emptySearches = (r?: AnalyticsRange & { limit?: number }) => get<EmptySearches>("search/empty", r);
+
+/* ---------------- Traffic ---------------- */
+
+export type ChannelKey = "organic_search" | "social" | "paid" | "email" | "referral" | "direct";
+export interface Channels {
+  period: Period;
+  totalVisits: number;
+  items: {
+    channel: ChannelKey;
+    label: string;
+    visits: number;
+    people: number;
+    share: number;
+    change: Change;
+    topSources: { source: string; visits: number }[];
+  }[];
+}
+export const peopleChannels = (r?: AnalyticsRange) => get<Channels>("people/channels", r);
+
+export interface Cities {
+  period: Period;
+  totalPeople: number;
+  totalCities: number;
+  items: {
+    city: string;
+    region: string | null;
+    country: string | null;
+    people: number;
+    visits: number;
+    share: number;
+    change: Change;
+  }[];
+  attribution?: string;
+}
+export const peopleCities = (r?: AnalyticsRange & { limit?: number; country?: string }) => get<Cities>("people/cities", r);
+
+export interface PageViews {
+  period: Period;
+  pageViews: Change;
+  uniquePages: number;
+  items: { path: string; views: number; people: number; share: number; averageTimeSeconds: number | null; change: Change }[];
+}
+export const pageViews = (r?: AnalyticsRange & { limit?: number }) => get<PageViews>("pages", r);
+
+export interface Clicks {
+  period: Period;
+  totalClicks: Change;
+  people: number;
+  items: {
+    label: string;
+    clicks: number;
+    people: number;
+    share: number;
+    change: Change;
+    topPages: { path: string; clicks: number }[];
+  }[];
+}
+export const clickStats = (r?: AnalyticsRange & { limit?: number; path?: string }) => get<Clicks>("clicks", r);
+
+export interface Sessions {
+  period: Period;
+  sessions: Change;
+  averageSessionSeconds: Change;
+  medianSessionSeconds: Change;
+  pagesPerSession: Change;
+  /** Percent of visits that lasted 10s+, viewed 2+ pages or had a click. */
+  engagementRate: Change;
+  bounceRate: Change;
+  daily: { date: string; sessions: number; averageSessionSeconds: number; pageViews: number }[];
+  byPlatform: { platform: string; sessions: number; averageSessionSeconds: number }[];
+}
+export const sessionStats = (r?: AnalyticsRange) => get<Sessions>("sessions", r);
