@@ -15,6 +15,7 @@ import { macroCheck, requirements, type Requirement } from "./checks";
 import { buildPayload, contentType, itemName, toFormValues, type ContentType, type FieldDef, type FormValues } from "./contentTypes";
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
 import { linkPlaceholder, placeholderFor, useLibrary, type LibraryImage } from "./imageLibrary";
+import { NutritionCalculator } from "./NutritionCalculator";
 import { ImagePickerDialog, UploadDialog } from "./ImageDialogs";
 import { CATEGORIES, useAdminSettings } from "./settingsStore";
 import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
@@ -311,6 +312,16 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
               })}
             </div>
             {current.id === "nutrition" && <MacroWarning values={values} />}
+            {current.id === "nutrition" && type.kind === "recipes" && (
+              <NutritionCalculator
+                ingredients={values.ingredients ?? ""}
+                servings={values.servings ?? ""}
+                onApply={(m) => {
+                  setValues((v) => ({ ...v, calories: String(m.calories), protein: String(m.protein), carbs: String(m.carbs), fat: String(m.fat) }));
+                  toast.success("Nutrition filled in from the ingredients");
+                }}
+              />
+            )}
           </section>
 
           <div className="flex items-center justify-between gap-3 border-t border-border-divider pt-3">

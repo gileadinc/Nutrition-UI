@@ -3,8 +3,8 @@ import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { Brand } from "./Brand";
 import { ContactForm } from "./ContactForm";
-import { BetaSignupButton } from "./BetaSignup";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
 
@@ -55,20 +55,20 @@ const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden pb-14 pt-20 md:pb-52 md:pt-[18rem]">
+    <section className="relative overflow-hidden pb-14 pt-20 md:pb-52 md:pt-[7rem]">
       {/* Mobile: plates sit above the copy. Desktop: they flank the headline. */}
       <div aria-hidden className="relative h-72 md:static md:h-0">
         <AppImage
           src={`${IMG}/salad.webp`}
           alt=""
           priority
-          className="absolute -left-12 top-0 w-60 -scale-x-100 md:left-auto md:scale-x-100 md:right-0 md:top-[440px] md:w-[29vw] md:max-w-[480px]"
+          className="absolute -left-12 top-0 w-60 -scale-x-100 md:left-auto md:scale-x-100 md:right-0 md:top-[264px] md:w-[29vw] md:max-w-[480px]"
         />
         <AppImage
           src={`${IMG}/burger.webp`}
           alt=""
           priority
-          className="absolute -right-8 top-24 w-56 md:left-0 md:right-auto md:top-[420px] md:w-[25vw] md:max-w-[400px]"
+          className="absolute -right-8 top-24 w-56 md:left-0 md:right-auto md:top-[244px] md:w-[25vw] md:max-w-[400px]"
         />
       </div>
       <div
@@ -77,6 +77,13 @@ function Hero() {
           "relative flex flex-col items-start text-left md:items-center md:text-center",
         )}
       >
+        <Link
+          to="/"
+          aria-label="ForkThis! home"
+          className="mb-6 self-center text-brand-navy md:mb-10 md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
+        >
+          <Brand />
+        </Link>
         <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy md:text-[clamp(56px,6.4vw,100px)] md:leading-[1.02]">
           <span className="type-body">Healthy can be </span>
           <strong className="type-numeral md:font-light">hard!</strong>
@@ -91,18 +98,38 @@ function Hero() {
           peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
         <div className="mt-7 flex w-full flex-wrap items-center gap-6 md:w-auto md:justify-center">
-          <BetaSignupButton
+          <Link
+            to="/signup"
+            data-track="sign_up"
             className={cn(
               CTA,
               "w-full bg-primary text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base md:font-normal",
             )}
           >
-            Sign up as beta tester <span aria-hidden>↗</span>
-          </BetaSignupButton>
+            Sign up for free <span aria-hidden>↗</span>
+          </Link>
+          <Link
+            to="/signin"
+            data-track="log_in"
+            className="text-base type-item-title text-text-primary hover:underline"
+          >
+            Log in
+          </Link>
+          <Link
+            to="/guest"
+            data-track="continue_guest"
+            className="hidden text-base type-item-title text-text-primary hover:underline md:inline"
+          >
+            Continue as guest
+          </Link>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
           It&apos;s all free.
-          <br className="md:hidden" /> Join the beta to be among the first to try ForkThis!
+          <br className="md:hidden" /> Create an account to track your progress, or{" "}
+          <Link to="/guest" className="underline md:no-underline">
+            continue as a guest
+          </Link>
+          .
         </p>
       </div>
     </section>
@@ -492,14 +519,7 @@ function Footer() {
       <div className="mx-auto flex flex-col rounded-[1.75rem] bg-[#1b3a6b] py-8 text-white md:min-h-[34rem] md:rounded-[2.25rem] md:py-12">
         <div className="flex flex-1 flex-col justify-between gap-10 px-6 md:gap-12 md:pl-16 md:pr-24">
           <div>
-            <span className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f2762e] text-white md:size-11">
-                <Icon name="forkSpoon" size={22} />
-              </span>
-              <span className="text-[28px] font-light leading-none tracking-[-0.02em] md:text-[32px]">
-                ForkThis<span className="text-[#f2762e]">!</span>
-              </span>
-            </span>
+            <Brand reversed />
             <p className={cn("mt-6 max-w-[25rem] text-base type-meta md:mt-8 md:text-[17px]", muted)}>
               ForkThis! makes healthy living easier with recipes, restaurant hacks, and simple food,
               movement, and habit tracking—all free, all at your pace.

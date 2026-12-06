@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BetaSignupButton } from "./BetaSignup";
-import { Brand } from "./Brand";
 
 const NAV = [
   { label: "How it works", href: "#features" },
@@ -83,19 +81,22 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      {/* Desktop: full width with percentage padding, like the design (logo about 2.8% from the edge,
-          69px tall at 1512px wide), so it stays close to the edge on wide screens. */}
-      <div className="flex items-center gap-3 px-5 py-4 md:px-[clamp(20px,2.8vw,72px)] md:py-[5px]">
+      {/* The logo now sits in the hero, above the headline; the header only holds the actions. */}
+      <div className="flex items-center justify-end gap-3 px-5 py-4 md:px-[clamp(20px,2.8vw,72px)] md:py-[5px]">
         <Link
-          to="/"
-          aria-label="ForkThis! home"
-          className="mr-auto text-brand-navy md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
+          to="/signin"
+          data-track="log_in"
+          className="hidden px-3 py-3.5 text-sm font-normal text-brand-navy hover:underline md:inline-flex"
         >
-          <Brand />
+          Log in
         </Link>
-        <BetaSignupButton className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
-          Sign up as beta tester <span aria-hidden>↗</span>
-        </BetaSignupButton>
+        <Link
+          to="/signup"
+          data-track="sign_up"
+          className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex"
+        >
+          Sign up free <span aria-hidden>↗</span>
+        </Link>
         <button
           type="button"
           aria-label="Open navigation"

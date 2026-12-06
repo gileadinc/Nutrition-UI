@@ -31,6 +31,15 @@ export * as profileApi from "./endpoints/profile";
 export * as fitnessApi from "./endpoints/fitness";
 export * as foodsApi from "./endpoints/foods";
 export * as analyticsApi from "./endpoints/analytics";
+export * as nutritionApi from "./endpoints/nutrition";
+export * as adminImagesApi from "./endpoints/adminImages";
+export type {
+  Macros,
+  NutritionResult,
+  NutritionIngredientInput,
+  FoodSearchItem,
+} from "./endpoints/nutrition";
+export type { ImagePreview, ImageAssetType, ImageEntityType } from "./endpoints/adminImages";
 export * as customRecipesApi from "./endpoints/customRecipes";
 export type { BodyLog, BodyLogInput, WeighIn, Workout } from "./endpoints/fitness";
 export type { Food } from "./endpoints/foods";
