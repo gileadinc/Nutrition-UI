@@ -9,6 +9,7 @@ export {
 export type { AuthSession, SignInTokens } from "./session";
 export { useSession } from "./useSession";
 export { isAdmin } from "./claims";
+export { postSignInPath } from "./landing";
 export {
   getGuestSessionId,
   setGuestSessionId,
