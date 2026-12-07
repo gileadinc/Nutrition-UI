@@ -55,55 +55,55 @@ const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden pb-14 pt-20 md:pb-52 md:pt-[7rem]">
+    <section className="relative overflow-hidden pb-14 pt-20 lg:pb-52 lg:pt-[7rem]">
       {/* Mobile: plates sit above the copy. Desktop: they flank the headline. */}
-      <div aria-hidden className="relative h-72 md:static md:h-0">
+      <div aria-hidden className="relative h-72 lg:static lg:h-0">
         <AppImage
           src={`${IMG}/salad.webp`}
           alt=""
           priority
-          className="absolute -left-12 top-0 w-60 -scale-x-100 md:left-auto md:scale-x-100 md:right-0 md:top-[264px] md:w-[29vw] md:max-w-[480px]"
+          className="absolute -left-12 top-0 w-60 -scale-x-100 lg:left-auto lg:scale-x-100 lg:right-0 lg:top-[264px] lg:w-[29vw] lg:max-w-[480px]"
         />
         <AppImage
           src={`${IMG}/burger.webp`}
           alt=""
           priority
-          className="absolute -right-8 top-24 w-56 md:left-0 md:right-auto md:top-[244px] md:w-[25vw] md:max-w-[400px]"
+          className="absolute -right-8 top-24 w-56 lg:left-0 lg:right-auto lg:top-[244px] lg:w-[25vw] lg:max-w-[400px]"
         />
       </div>
       <div
         className={cn(
           WRAP,
-          "relative flex flex-col items-start text-left md:items-center md:text-center",
+          "relative flex flex-col items-start text-left lg:items-center lg:text-center",
         )}
       >
         <Link
           to="/"
           aria-label="ForkThis! home"
-          className="mb-6 self-center text-brand-navy md:mb-10 md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
+          className="mb-6 self-center text-brand-navy lg:mb-10 lg:[&_img]:h-[clamp(52px,4.56vw,92px)]"
         >
           <Brand />
         </Link>
-        <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy md:text-[clamp(56px,6.4vw,100px)] md:leading-[1.02]">
+        <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy lg:text-[clamp(56px,6.4vw,100px)] lg:leading-[1.02]">
           <span className="type-body">Healthy can be </span>
-          <strong className="type-numeral md:font-light">hard!</strong>
-          <span className="mt-1 block text-[34px] type-body md:text-[clamp(44px,5.2vw,84px)]">
+          <strong className="type-numeral lg:font-light">hard!</strong>
+          <span className="mt-1 block text-[34px] type-body lg:text-[clamp(44px,5.2vw,84px)]">
             We’re here to make it easier.
           </span>
         </h1>
-        <p className="mt-6 max-w-md text-base type-meta text-text-secondary md:mt-14 md:max-w-[min(44rem,90vw)] md:text-[clamp(16px,0.93vw,20px)] md:leading-[1.3]">
+        <p className="mt-6 max-w-md text-base type-meta text-text-secondary lg:mt-14 lg:max-w-[40vw] xl:max-w-[min(44rem,90vw)] lg:text-[clamp(16px,0.93vw,20px)] lg:leading-[1.3]">
           Simple macro tracking, healthy recipes, fast food hacks, movement goals, GLP-1/
           {/* Desktop: break after "GLP-1/" so it sets in two lines like the design. */}
-          <br className="hidden md:inline" />
+          <br className="hidden lg:inline" />
           peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
-        <div className="mt-7 flex w-full flex-col items-stretch gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center md:justify-center md:gap-6">
+        <div className="mt-7 flex w-full flex-col items-stretch gap-3 lg:w-auto lg:flex-row lg:flex-wrap lg:items-center lg:justify-center lg:gap-6">
           <Link
             to="/signup"
             data-track="sign_up"
             className={cn(
               CTA,
-              "w-full bg-primary text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base md:font-normal",
+              "w-full bg-primary text-white hover:bg-primary-hover lg:h-14 lg:w-auto lg:justify-center lg:gap-5 lg:px-10 lg:text-base lg:font-normal",
             )}
           >
             Sign up for free <span aria-hidden>↗</span>
@@ -111,22 +111,22 @@ function Hero() {
           <Link
             to="/signin"
             data-track="log_in"
-            className="inline-flex h-14 w-full items-center justify-center rounded-full border border-brand-navy text-base type-item-title text-brand-navy transition-colors hover:bg-brand-navy/5 md:h-auto md:w-auto md:rounded-none md:border-0 md:text-text-primary md:hover:bg-transparent md:hover:underline"
+            className="inline-flex h-14 w-full items-center justify-center rounded-full border border-brand-navy text-base type-item-title text-brand-navy transition-colors hover:bg-brand-navy/5 lg:h-auto lg:w-auto lg:rounded-none lg:border-0 lg:text-text-primary lg:hover:bg-transparent lg:hover:underline"
           >
             Log in
           </Link>
           <Link
             to="/guest"
             data-track="continue_guest"
-            className="hidden text-base type-item-title text-text-primary hover:underline md:inline"
+            className="hidden text-base type-item-title text-text-primary hover:underline lg:inline"
           >
             Continue as guest
           </Link>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
           It&apos;s all free.
-          <br className="md:hidden" /> Create an account to track your progress, or{" "}
-          <Link to="/guest" className="underline md:no-underline">
+          <br className="lg:hidden" /> Create an account to track your progress, or{" "}
+          <Link to="/guest" className="underline lg:no-underline">
             continue as a guest
           </Link>
           .
