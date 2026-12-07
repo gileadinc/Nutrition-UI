@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
-import { adminImagesApi, getErrorMessage, type AdminContentKind, type ImageEntityType, type ImageModel } from "@/lib/api";
+import { adminImagesApi, getErrorMessage, type AdminContentKind, type ImageEntityType, type ImageModel, type ImagePreview } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link, useSearchParams } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
@@ -160,9 +160,35 @@ function CreateTab({
   const settings = useAdminSettings();
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customPrompt, setCustomPrompt] = useState("");
+  const [modelKey, setModelKey] = useState("");
+  const [models, setModels] = useState<ImageModel[]>([]);
+  const [refData, setRefData] = useState<{ name: string; uri: string } | null>(null);
+  const [refUrl, setRefUrl] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const targetEntry = catalogue.find((e) => `${e.kind}:${e.item.id}` === target) ?? null;
+  const isReal = !!(targetEntry && REAL_ENTITY[targetEntry.kind]);
+
+  // The model list is only needed once a real item is chosen.
+  useEffect(() => {
+    if (!isReal || models.length) return;
+    let cancelled = false;
+    adminImagesApi.getConfig().then((r) => !cancelled && setModels(r.models)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isReal, models.length]);
+
+  function pickReference(file: File | undefined) {
+    if (!file) return setRefData(null);
+    if (!file.type.startsWith("image/")) return toast.error("Choose an image file");
+    if (file.size > 10 * 1024 * 1024) return toast.error("The reference photo must be under 10 MB");
+    const reader = new FileReader();
+    reader.onload = () => setRefData({ name: file.name, uri: String(reader.result) });
+    reader.onerror = () => toast.error("Couldn’t read that file");
+    reader.readAsDataURL(file);
+  }
 
   const dish = dishInput ?? targetEntry?.name ?? "";
   const components = componentsInput ?? (targetEntry ? listOf(targetEntry.item.ingredients).slice(0, 5).join(", ") : "");
@@ -185,7 +211,14 @@ function CreateTab({
     setError(null);
     setGenerating(true);
     try {
-      const res = await adminImagesApi.preview({ entityId: entry.item.id, entityType: spec.entityType, assetType: spec.assetType });
+      const res = await adminImagesApi.preview({
+        entityId: entry.item.id,
+        entityType: spec.entityType,
+        assetType: spec.assetType,
+        ...(customPrompt.trim() && { customPrompt: customPrompt.trim() }),
+        ...(modelKey && { modelKey }),
+        ...(refData ? { referenceImageBase64: refData.uri } : refUrl.trim() ? { referenceImageUrl: refUrl.trim() } : {}),
+      });
       const src = res.urls?.hero ?? res.urls?.feed;
       if (!src || !res.stagingKeys) throw new Error("The image service returned no image. Try again.");
       setOptions([
@@ -321,6 +354,42 @@ function CreateTab({
               Main components <span className="font-normal text-text-secondary">(optional)</span>
             </label>
             <input id="components" value={components} onChange={(e) => setComponents(e.target.value)} placeholder="What is on the plate, with honest quantities" className={cn(FIELD, "mt-1")} />
+            {targetEntry && REAL_ENTITY[targetEntry.kind] && (
+              <>
+                <label htmlFor="custom-prompt" className="mt-3 block text-xs font-semibold text-text-primary">
+                  Custom prompt <span className="font-normal text-text-secondary">(optional — replaces the house-style prompt)</span>
+                </label>
+                <textarea id="custom-prompt" rows={3} value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} placeholder="Leave empty to use the standard prompt" className={cn(FIELD, "mt-1")} />
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="gen-model" className="block text-xs font-semibold text-text-primary">Model <span className="font-normal text-text-secondary">(this image only)</span></label>
+                    <select id="gen-model" value={modelKey} onChange={(e) => setModelKey(e.target.value)} className={cn(FIELD, "mt-1")}>
+                      <option value="">Studio default</option>
+                      {models.map((m) => (
+                        <option key={m.key} value={m.key} disabled={m.configured === false}>
+                          {(m.label ?? m.key) + (m.configured === false ? " (not set up yet)" : "")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="ref-file" className="block text-xs font-semibold text-text-primary">Reference photo <span className="font-normal text-text-secondary">(optional, max 10 MB)</span></label>
+                    <input id="ref-file" type="file" accept="image/*" onChange={(e) => { pickReference(e.target.files?.[0]); if (e.target.files?.[0]) setRefUrl(""); }} className="mt-1 block w-full text-xs file:mr-2 file:rounded-full file:border-0 file:bg-navy-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold" />
+                    {!refData && (
+                      <input aria-label="Reference photo link" value={refUrl} onChange={(e) => setRefUrl(e.target.value)} placeholder="…or paste an https:// link" className={cn(FIELD, "mt-1.5 h-8 text-xs")} />
+                    )}
+                    {refData && (
+                      <p className="mt-1.5 flex items-center gap-2 text-[11px] text-text-secondary">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+                        <img src={refData.uri} alt="" className="size-8 rounded object-cover" />
+                        <span className="min-w-0 truncate">{refData.name}</span>
+                        <button type="button" onClick={() => setRefData(null)} className="ml-auto text-brand-navy underline">Remove</button>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border-divider pt-4">
               <label className="flex items-center gap-1.5 text-xs text-text-secondary">
                 For
@@ -408,6 +477,10 @@ function CreateTab({
             dish={dish}
             vessel={vessel}
             target={targetEntry}
+            onRefined={(o) => {
+              setOptions((prev) => [...prev, { ...o, index: prev.length + 1 }]);
+              setPicked({ ...o, index: options.length + 1 });
+            }}
             onClose={() => setPicked(null)}
           />
         )}
@@ -443,18 +516,48 @@ function PickedPanel({
   dish,
   vessel,
   target,
+  onRefined,
   onClose,
 }: {
   option: Option;
   dish: string;
   vessel: Vessel;
   target: CatalogueEntry | null;
+  onRefined: (o: Option) => void;
   onClose: () => void;
 }) {
   const [checks, setChecks] = useState([false, false, false]);
   const [alt, setAlt] = useState(dish);
   const confirm = IMAGE_CHECKS.filter((c) => ["Recipe fidelity", "Portion integrity", "Artifact check"].includes(c.title));
   const ready = checks.every(Boolean) && alt.trim().length > 0;
+
+  const [refinement, setRefinement] = useState("");
+  const [refining, setRefining] = useState(false);
+  async function refine() {
+    const real = option.real;
+    const source = real?.stagingKeys.hero ?? real?.stagingKeys.feed;
+    if (!real || !source || !refinement.trim() || refining) return;
+    setRefining(true);
+    try {
+      const spec = REAL_ENTITY[target?.kind ?? "recipes"];
+      const res = await adminImagesApi.preview({
+        entityId: real.entityId,
+        entityType: real.entityType,
+        assetType: spec?.assetType ?? "dish_hero",
+        sourceStagingKey: source,
+        customPrompt: refinement.trim(),
+        editStrength: 0.65,
+      });
+      const src = res.urls?.hero ?? res.urls?.feed;
+      if (!src || !res.stagingKeys) throw new Error("The image service returned no image. Try again.");
+      setRefinement("");
+      onRefined({ src, run: option.run, index: 0, real: { ...real, stagingKeys: res.stagingKeys, qaProof: res.urls?.qa_proof, model: res.usedModelKey } });
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setRefining(false);
+    }
+  }
 
   const [publishing, setPublishing] = useState(false);
   async function publish() {
@@ -498,6 +601,15 @@ function PickedPanel({
           <img src={option.real.qaProof} alt="Image with the safe-zone overlay drawn on top" className="mt-2 aspect-[4/3] w-full rounded-xl object-cover" />
           <p className="mt-1 text-[11px] text-text-secondary">Check nothing important is cropped or covered by the app’s icons.{option.real.model ? ` Model: ${option.real.model}.` : ""}</p>
         </details>
+      )}
+      {option.real && (
+        <div>
+          <label htmlFor="refine" className="text-xs font-semibold text-text-primary">Adjust this image</label>
+          <textarea id="refine" rows={2} value={refinement} onChange={(e) => setRefinement(e.target.value)} placeholder="e.g. Keep the same plate and angle, add fresh blueberries on top" className={cn(FIELD, "mt-1")} />
+          <button type="button" disabled={!refinement.trim() || refining} onClick={() => void refine()} className={cn(BTN_LIGHT, "mt-2")}>
+            {refining ? "Adjusting…" : "Apply change"}
+          </button>
+        </div>
       )}
       <div>
         <p className="text-xs font-semibold text-text-primary">Where it will be cropped</p>
@@ -566,6 +678,31 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
   const { cat, list } = needs;
   const shown = list.filter((e) => filter === "all" || (filter === "live" ? e.live : e.required));
   const pg = usePagination(shown, filter);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [batch, setBatch] = useState<BatchResult[] | null>(null);
+  const [running, setRunning] = useState(false);
+  const keyOf = (e: CatalogueEntry) => `${e.kind}:${e.item.id}`;
+  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= 10 ? p : [...p, k]));
+
+  async function runBatch() {
+    const chosen = list.filter((e) => picked.includes(keyOf(e)) && REAL_ENTITY[e.kind]);
+    if (!chosen.length || running) return;
+    setRunning(true);
+    setBatch(null);
+    try {
+      const res = await adminImagesApi.generateBatch(
+        chosen.map((e) => ({ entityId: e.item.id, entityType: REAL_ENTITY[e.kind]!.entityType, assetType: REAL_ENTITY[e.kind]!.assetType })),
+      );
+      const rows = parseBatch(res);
+      setBatch(chosen.map((e, i) => ({ entry: e, ...(rows[i] ?? { error: "No result returned for this item." }) })));
+      setPicked([]);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setRunning(false);
+    }
+  }
+
   if (cat.error) return <p role="alert" className="text-sm text-error-ink">{cat.error}</p>;
   if (!cat.data) return <Loading />;
   return (
@@ -591,12 +728,27 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
         <Chip on={filter === "live"} onClick={() => setFilter("live")} count={list.filter((e) => e.live).length}>Live</Chip>
         <Chip on={filter === "required"} onClick={() => setFilter("required")} count={list.filter((e) => e.required).length}>Required</Chip>
       </div>
+      {picked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-navy-100 px-4 py-2.5 text-xs text-text-secondary">
+          <span><b className="text-text-primary">{picked.length}</b> selected (up to 10)</span>
+          <button type="button" onClick={() => setPicked([])} className="underline">Clear</button>
+          <button type="button" disabled={running} onClick={() => void runBatch()} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
+            {running ? <Spinner size={13} className="border-white/30 border-t-white" /> : <Icon name="sparkles" size={13} />}
+            {running ? "Generating… this can take a few minutes" : `Generate ${picked.length} image${picked.length > 1 ? "s" : ""}`}
+          </button>
+        </div>
+      )}
       {shown.length === 0 ? (
         <div className={cn(CARD, "text-center text-sm text-text-secondary")}>Everything here has a picture.</div>
       ) : (
         <ul className={cn(CARD, "divide-y divide-border-divider p-0")}>
           {pg.pageItems.map((e) => (
             <li key={`${e.kind}:${e.item.id}`} className="flex flex-wrap items-center gap-4 px-4 py-3">
+              {REAL_ENTITY[e.kind] ? (
+                <input type="checkbox" aria-label={`Select ${e.name} for batch`} checked={picked.includes(keyOf(e))} onChange={() => toggle(keyOf(e))} disabled={!picked.includes(keyOf(e)) && picked.length >= 10} />
+              ) : (
+                <span className="w-[13px]" aria-hidden />
+              )}
               {e.placeholder ? (
                 <AppImage src={e.placeholder.src} alt="" className="h-14 w-20 rounded-lg object-cover" />
               ) : (
@@ -626,7 +778,80 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
         </ul>
       )}
       <Pagination p={pg} label="items" />
+      {batch && <BatchReview rows={batch} onClose={() => setBatch(null)} />}
     </>
+  );
+}
+
+interface BatchResult {
+  entry: CatalogueEntry;
+  preview?: ImagePreview;
+  error?: string;
+}
+
+/** The batch response shape isn't documented, so accept an array or a `results`/`items` list of previews or `{ error }` rows. */
+function parseBatch(res: unknown): { preview?: ImagePreview; error?: string }[] {
+  const r = res as Record<string, unknown> | unknown[] | null;
+  const arr = Array.isArray(r) ? r : Array.isArray(r?.results) ? r.results : Array.isArray(r?.items) ? r.items : [];
+  return (arr as Record<string, unknown>[]).map((row) => {
+    const inner = (row?.result ?? row?.preview ?? row) as ImagePreview & { error?: unknown };
+    if (row?.error || inner?.error) return { error: String(row?.error ?? inner?.error) };
+    return inner?.stagingKeys ? { preview: inner } : { error: "The image service returned no image." };
+  });
+}
+
+function BatchReview({ rows, onClose }: { rows: BatchResult[]; onClose: () => void }) {
+  const [done, setDone] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  async function approve(r: BatchResult) {
+    const spec = REAL_ENTITY[r.entry.kind];
+    if (!spec || !r.preview?.stagingKeys) return;
+    setBusy(r.entry.item.id);
+    try {
+      await adminImagesApi.approve([{ entityType: spec.entityType, entityId: r.entry.item.id, stagingKeys: r.preview.stagingKeys }]);
+      setDone((d) => [...d, r.entry.item.id]);
+      toast.success(`Published ${r.entry.name}`);
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section className={CARD} aria-label="Batch results">
+      <div className="flex items-center justify-between">
+        <p className="text-[15px] type-display text-brand-navy">Batch results</p>
+        <button type="button" onClick={onClose} aria-label="Close" className="grid size-7 place-items-center rounded-lg hover:bg-navy-soft">
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      <p className="mt-0.5 text-xs text-text-secondary">Look at each image before publishing it. Nothing goes live until you approve it.</p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((r) => {
+          const src = r.preview?.urls?.hero ?? r.preview?.urls?.feed;
+          const id = r.entry.item.id;
+          return (
+            <li key={id} className="rounded-xl border border-border-default bg-white p-2">
+              {src ? (
+                // eslint-disable-next-line @next/next/no-img-element -- expiring S3 link
+                <img src={src} alt={r.entry.name} className="aspect-[4/3] w-full rounded-lg object-cover" />
+              ) : (
+                <p role="alert" className="grid aspect-[4/3] place-items-center rounded-lg bg-navy-100 p-3 text-center text-xs text-error-ink">{r.error ?? "No image"}</p>
+              )}
+              <p className="mt-2 truncate text-[13px] font-semibold text-text-primary">{r.entry.name}</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <Link to={`${ROUTES.adminStudio}?tab=create&for=${r.entry.kind}:${id}`} className="text-xs type-button text-brand-navy">Retry in Create</Link>
+                {src && (
+                  <button type="button" disabled={done.includes(id) || busy === id} onClick={() => void approve(r)} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
+                    {done.includes(id) ? "Published" : busy === id ? "Publishing…" : "Approve & publish"}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -724,6 +949,26 @@ function ModelCard() {
   const [fallback, setFallback] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  async function reset() {
+    if (!window.confirm("Reset the image models to the studio defaults?")) return;
+    setResetting(true);
+    try {
+      const res = await adminImagesApi.resetConfig();
+      const a = res.config?.activeModelKey ?? "";
+      const f = res.config?.fallbackModelKey ?? "";
+      if (res.models) setModels(res.models);
+      setSaved({ active: a, fallback: f });
+      setActive(a);
+      setFallback(f);
+      toast.success("Image models reset to defaults");
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setResetting(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -798,7 +1043,10 @@ function ModelCard() {
               <p className="mt-1 text-[11px] text-text-secondary">Used automatically if the main model can’t make the image.</p>
             </div>
           </div>
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => void reset()} disabled={resetting || saving} className={BTN_LIGHT}>
+              {resetting ? "Resetting…" : "Reset to defaults"}
+            </button>
             <button type="button" onClick={save} disabled={!dirty || !active || !fallback || saving} className={BTN_DARK}>
               {saving ? "Saving…" : "Save"}
             </button>

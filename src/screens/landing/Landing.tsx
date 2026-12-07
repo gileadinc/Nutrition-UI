@@ -97,7 +97,7 @@ function Hero() {
           <br className="hidden md:inline" />
           peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
-        <div className="mt-7 flex w-full flex-wrap items-center gap-6 md:w-auto md:justify-center">
+        <div className="mt-7 flex w-full flex-col items-stretch gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center md:justify-center md:gap-6">
           <Link
             to="/signup"
             data-track="sign_up"
@@ -111,7 +111,7 @@ function Hero() {
           <Link
             to="/signin"
             data-track="log_in"
-            className="text-base type-item-title text-text-primary hover:underline"
+            className="inline-flex h-14 w-full items-center justify-center rounded-full border border-brand-navy text-base type-item-title text-brand-navy transition-colors hover:bg-brand-navy/5 md:h-auto md:w-auto md:rounded-none md:border-0 md:text-text-primary md:hover:bg-transparent md:hover:underline"
           >
             Log in
           </Link>
