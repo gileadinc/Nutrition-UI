@@ -62,13 +62,13 @@ function Hero() {
           src={`${IMG}/salad.webp`}
           alt=""
           priority
-          className="absolute -left-12 top-0 w-60 -scale-x-100 lg:left-auto lg:scale-x-100 lg:right-0 lg:top-[264px] lg:w-[29vw] lg:max-w-[480px]"
+          className="absolute -left-12 top-0 w-60 -scale-x-100 lg:left-auto lg:scale-x-100 lg:right-0 lg:top-[min(34vw,460px)] lg:w-[29vw] lg:max-w-[480px]"
         />
         <AppImage
           src={`${IMG}/burger.webp`}
           alt=""
           priority
-          className="absolute -right-8 top-24 w-56 lg:left-0 lg:right-auto lg:top-[244px] lg:w-[25vw] lg:max-w-[400px]"
+          className="absolute -right-8 top-24 w-56 lg:left-0 lg:right-auto lg:top-[min(33vw,450px)] lg:w-[25vw] lg:max-w-[400px]"
         />
       </div>
       <div
