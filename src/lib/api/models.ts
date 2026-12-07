@@ -276,13 +276,28 @@ export interface HomeGuidance {
   showTrackingGuidance: boolean;
 }
 
+/** One entry of `recentlyViewed` on the home feed, newest first. Only recorded for signed-in users. */
+export interface RecentlyViewedItem {
+  contentKind: string;
+  contentId: string;
+  viewCount: number;
+  lastViewedAt: string;
+}
+
 export interface HomeFeed {
   greeting: string;
   goal: string | null;
   todayProgress: DailySummary;
+  recentlyViewed?: RecentlyViewedItem[];
   recommendations: {
     recipes: Recipe[];
     restaurants?: Restaurant[];
+    /** AI-picked fast hacks. Items picked by the AI carry a reason, e.g. "Based on items you recently viewed". */
+    fastHacks?: FastHack[];
+    /** "ai" when the AI made the picks, "rules" for the rule-based fallback. */
+    source?: "ai" | "rules";
+    /** AI summary of the picks (strategy etc.); shape is backend-defined. */
+    summary?: unknown;
     [key: string]: unknown;
   };
   guidance?: HomeGuidance;

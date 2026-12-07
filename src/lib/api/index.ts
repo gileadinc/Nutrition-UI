@@ -52,7 +52,11 @@ export type {
   CollectionDetailParams,
 } from "./endpoints/collections";
 export type { UpsertRatingInput } from "./endpoints/ratings";
-export type { AccountPrompt, FeatureGate } from "./endpoints/discovery";
+export type {
+  AccountPrompt,
+  DiscoverySearchResult,
+  FeatureGate,
+} from "./endpoints/discovery";
 export type {
   FirstTimeState,
   MealRecommendation,
