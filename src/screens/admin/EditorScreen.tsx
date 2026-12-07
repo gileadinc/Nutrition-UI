@@ -250,7 +250,7 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-semibold text-brand-navy">{s.label}</span>
                       <span className="block truncate text-[10px] text-text-secondary">
-                        Step {i + 1} · {left ? `${left} to finish` : "Complete"}
+                        Step {i + 1}
                       </span>
                     </span>
                   </button>
@@ -412,12 +412,21 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
 function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: AdminItem) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  // Wait for a pause in typing, and don't search until there is at least one character.
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const searching = open && term.length >= 1;
+  // Only the top 100 matches are fetched, not the whole catalogue.
   const list = useApiResource(
-    () => fetchAllPages((page) => adminApi.list(type.kind, { page, limit: 100 })),
-    [type.kind],
-    { enabled: open },
+    () => adminApi.list(type.kind, { search: term, page: 1, limit: 100 }),
+    [type.kind, term],
+    { enabled: searching },
   );
-  const shown = (list.data?.items ?? []).filter((i) => itemName(type, i).toLowerCase().includes(q.toLowerCase()));
+  const needle = term.toLowerCase();
+  const shown = (list.data?.items ?? []).filter((i) => itemName(type, i).toLowerCase().includes(needle)).slice(0, 100);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-border-default p-3 text-left hover:bg-navy-soft">
@@ -429,19 +438,22 @@ function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: Admi
           <input
             type="search"
             aria-label="Search"
-            placeholder="Search…"
+            placeholder={`Search ${type.singular}s…`}
+            autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className={FIELD}
           />
           <ul className="mt-3 max-h-80 divide-y divide-border-divider overflow-y-auto">
-            {!list.data && !list.error && (
+            {!searching && <p className="px-2 py-3 text-sm text-text-secondary">Type at least one character to search.</p>}
+            {searching && !list.data && !list.error && (
               <li>
                 <Loading compact />
               </li>
             )}
-            {list.error && <p className="text-sm text-error-ink">{list.error}</p>}
-            {shown.map((i) => (
+            {searching && list.data && shown.length === 0 && <p className="px-2 py-3 text-sm text-text-secondary">No matches.</p>}
+            {searching && list.error && <p className="text-sm text-error-ink">{list.error}</p>}
+            {searching && shown.map((i) => (
               <li key={i.id}>
                 <button
                   type="button"
