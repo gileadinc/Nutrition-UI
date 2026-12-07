@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
-import { adminImagesApi, getErrorMessage, type AdminContentKind, type ImageEntityType } from "@/lib/api";
+import { adminImagesApi, getErrorMessage, type AdminContentKind, type ImageEntityType, type ImageModel } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link, useSearchParams } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
@@ -716,6 +716,99 @@ Depth of field: gentle; the whole dish is sharp and only the background softly r
 Constraints: exactly one dish and one vessel; honest portion sizing; physically plausible food; no text or numerals.
 Avoid: hands, faces, people, logos, brand marks, cutlery in action, scattered ingredients, stacked props, garnish drama, steam, black slate, marble, dark moody boards, extreme macro, dramatic low angle, shallow bokeh, flash, rim light, hard highlights, hyper-glossy AI sheen, or watermark.`;
 
+/** Which AI model makes the images. One setting for the whole studio, not per image. */
+function ModelCard() {
+  const [models, setModels] = useState<ImageModel[] | null>(null);
+  const [saved, setSaved] = useState({ active: "", fallback: "" });
+  const [active, setActive] = useState("");
+  const [fallback, setFallback] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminImagesApi
+      .getConfig()
+      .then((res) => {
+        if (cancelled) return;
+        const a = res.config.activeModelKey ?? "";
+        const f = res.config.fallbackModelKey ?? "";
+        setModels(res.models);
+        setSaved({ active: a, fallback: f });
+        setActive(a);
+        setFallback(f);
+      })
+      .catch((e) => !cancelled && setLoadError(getErrorMessage(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const dirty = active !== saved.active || fallback !== saved.fallback;
+
+  async function save() {
+    setSaving(true);
+    try {
+      const res = await adminImagesApi.updateConfig({ activeModelKey: active, fallbackModelKey: fallback });
+      const a = res.config?.activeModelKey ?? active;
+      const f = res.config?.fallbackModelKey ?? fallback;
+      setSaved({ active: a, fallback: f });
+      setActive(a);
+      setFallback(f);
+      toast.success("Image model updated");
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const options = (models ?? []).map((m) => (
+    <option key={m.key} value={m.key} disabled={m.configured === false && m.key !== active && m.key !== fallback}>
+      {(m.label ?? m.key) + (m.configured === false ? " (not set up yet)" : "")}
+    </option>
+  ));
+  const describe = (key: string) => models?.find((m) => m.key === key)?.description;
+
+  return (
+    <div className={CARD}>
+      <p className="text-[15px] type-display text-brand-navy">Image model</p>
+      <p className="mt-0.5 text-xs text-text-secondary">The AI model that makes every new image. This applies to the whole studio, not to a single image.</p>
+      {loadError ? (
+        <p role="alert" className="mt-3 text-xs text-error-red">Couldn’t load the models. {loadError}</p>
+      ) : !models ? (
+        <Loading compact label="Loading models" />
+      ) : (
+        <>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="model-active" className="block text-xs font-semibold text-text-primary">Main model</label>
+              <select id="model-active" value={active} onChange={(e) => setActive(e.target.value)} className={cn(FIELD, "mt-1")}>
+                {!active && <option value="">Choose a model</option>}
+                {options}
+              </select>
+              {describe(active) && <p className="mt-1 text-[11px] text-text-secondary">{describe(active)}</p>}
+            </div>
+            <div>
+              <label htmlFor="model-fallback" className="block text-xs font-semibold text-text-primary">Backup model</label>
+              <select id="model-fallback" value={fallback} onChange={(e) => setFallback(e.target.value)} className={cn(FIELD, "mt-1")}>
+                {!fallback && <option value="">Choose a model</option>}
+                {options}
+              </select>
+              <p className="mt-1 text-[11px] text-text-secondary">Used automatically if the main model can’t make the image.</p>
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button type="button" onClick={save} disabled={!dirty || !active || !fallback || saving} className={BTN_DARK}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function StyleTab() {
   const settings = useAdminSettings();
   return (
@@ -724,6 +817,7 @@ function StyleTab() {
         <p className="text-[17px] type-display text-brand-navy">The ForkThis image style</p>
         <p className="mt-1 max-w-xl text-xs text-text-secondary">Honest portions, natural light and a consistent setting. Review every image before it is used.</p>
       </div>
+      <ModelCard />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <div className={CARD}>

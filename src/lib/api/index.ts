@@ -39,7 +39,7 @@ export type {
   NutritionIngredientInput,
   FoodSearchItem,
 } from "./endpoints/nutrition";
-export type { ImagePreview, ImageAssetType, ImageEntityType } from "./endpoints/adminImages";
+export type { ImagePreview, ImageAssetType, ImageEntityType, ImageModel } from "./endpoints/adminImages";
 export * as customRecipesApi from "./endpoints/customRecipes";
 export type { BodyLog, BodyLogInput, WeighIn, Workout } from "./endpoints/fitness";
 export type { Food } from "./endpoints/foods";
