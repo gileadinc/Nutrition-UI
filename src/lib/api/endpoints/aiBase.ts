@@ -1,14 +1,26 @@
 /**
- * The image-studio and nutrition-calculator endpoints live on a separate AWS dev deployment from
- * the rest of the API. Set `NEXT_PUBLIC_AI_API_BASE_URL` to point at it (with or without a trailing
- * `/api`); when unset they use the dev deployment below.
+ * The image studio and the nutrition calculator live on a separate AWS dev deployment from the rest
+ * of the API. Each has its own base URL so they can be pointed at different services:
  *
- * Returns an absolute URL the shared client passes through untouched.
+ *   image studio  → NEXT_PUBLIC_IMAGE_API_BASE_URL     (e.g. …/dev/api/admin/images/preview)
+ *   nutrition     → NEXT_PUBLIC_NUTRITION_API_BASE_URL (e.g. …/dev/api/nutrition/recipe)
+ *
+ * Either may be given with or without a trailing `/api`. `NEXT_PUBLIC_AI_API_BASE_URL` still works as
+ * a shared fallback for both. Both default to the dev deployment below.
  */
-const DEFAULT_AI_API_BASE_URL = "https://xzowo99ws3.execute-api.us-east-1.amazonaws.com/dev";
+const DEV = "https://xzowo99ws3.execute-api.us-east-1.amazonaws.com/dev";
 
-export function aiUrl(path: string): string {
-  const base = (process.env.NEXT_PUBLIC_AI_API_BASE_URL?.trim() || DEFAULT_AI_API_BASE_URL).replace(/\/+$/, "");
-  const root = base.replace(/\/api$/, "");
+function join(base: string, path: string): string {
+  const root = base.trim().replace(/\/+$/, "").replace(/\/api$/, "");
   return `${root}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/** Image studio endpoints (`/api/admin/images/*`). */
+export function imageUrl(path: string): string {
+  return join(process.env.NEXT_PUBLIC_IMAGE_API_BASE_URL || process.env.NEXT_PUBLIC_AI_API_BASE_URL || DEV, path);
+}
+
+/** Nutrition calculator endpoints (`/api/nutrition/*`). */
+export function nutritionUrl(path: string): string {
+  return join(process.env.NEXT_PUBLIC_NUTRITION_API_BASE_URL || process.env.NEXT_PUBLIC_AI_API_BASE_URL || DEV, path);
 }

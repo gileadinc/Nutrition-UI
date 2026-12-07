@@ -1,6 +1,6 @@
 import { authHeader } from "@/lib/auth/session";
 import { apiClient } from "../client";
-import { aiUrl } from "./aiBase";
+import { imageUrl } from "./aiBase";
 
 /** AI image studio (`/api/admin/images/*`). Admin accounts only. Flow: preview → review → approve. */
 
@@ -68,28 +68,28 @@ export interface ApproveItem {
 export interface BatchItem extends Omit<PreviewRequest, "dryRun"> {}
 
 export function resetConfig() {
-  return apiClient.post<ImageStudioConfig>(aiUrl("/api/admin/images/config/reset"), {}, { headers: authHeader() });
+  return apiClient.post<ImageStudioConfig>(imageUrl("/api/admin/images/config/reset"), {}, { headers: authHeader() });
 }
 
 /** 1–10 items, each with the same options as `preview`. */
 export function generateBatch(items: BatchItem[]) {
-  return apiClient.post<unknown>(aiUrl("/api/admin/images/generate-batch"), { items }, {
+  return apiClient.post<unknown>(imageUrl("/api/admin/images/generate-batch"), { items }, {
     headers: authHeader(),
     timeoutMs: 300000,
   });
 }
 
 export function getConfig() {
-  return apiClient.get<ImageStudioConfig>(aiUrl("/api/admin/images/config"), { headers: authHeader() });
+  return apiClient.get<ImageStudioConfig>(imageUrl("/api/admin/images/config"), { headers: authHeader() });
 }
 
 export function updateConfig(body: { activeModelKey?: string; fallbackModelKey?: string }) {
-  return apiClient.put<ImageStudioConfig>(aiUrl("/api/admin/images/config"), body, { headers: authHeader() });
+  return apiClient.put<ImageStudioConfig>(imageUrl("/api/admin/images/config"), body, { headers: authHeader() });
 }
 
 /** Image generation can take a while; a dry run returns quickly and costs nothing. */
 export function preview(body: PreviewRequest) {
-  return apiClient.post<ImagePreview>(aiUrl("/api/admin/images/preview"), body, {
+  return apiClient.post<ImagePreview>(imageUrl("/api/admin/images/preview"), body, {
     headers: authHeader(),
     timeoutMs: body.dryRun ? 30000 : body.referenceImageBase64 || body.referenceImageUrl || body.sourceStagingKey ? 180000 : 120000,
   });
@@ -97,7 +97,7 @@ export function preview(body: PreviewRequest) {
 
 /** Copies the staged crops to permanent storage and updates the catalogue record's image. */
 export function approve(items: ApproveItem[]) {
-  return apiClient.post<unknown>(aiUrl("/api/admin/images/approve"), { items }, {
+  return apiClient.post<unknown>(imageUrl("/api/admin/images/approve"), { items }, {
     headers: authHeader(),
     timeoutMs: 60000,
   });

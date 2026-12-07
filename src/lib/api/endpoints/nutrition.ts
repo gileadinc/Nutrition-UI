@@ -1,6 +1,6 @@
 import { authHeader } from "@/lib/auth/session";
 import { apiClient } from "../client";
-import { aiUrl } from "./aiBase";
+import { nutritionUrl } from "./aiBase";
 
 /** Recipe nutrition calculator (USDA + Open Food Facts). All calls need a Bearer token. */
 
@@ -85,7 +85,7 @@ export interface FoodSearchItem {
 }
 
 export function calculateRecipe(input: NutritionRecipeInput) {
-  return apiClient.post<NutritionResult>(aiUrl("/api/nutrition/recipe"), input, {
+  return apiClient.post<NutritionResult>(nutritionUrl("/api/nutrition/recipe"), input, {
     headers: authHeader(),
     timeoutMs: 45000,
   });
@@ -93,7 +93,7 @@ export function calculateRecipe(input: NutritionRecipeInput) {
 
 export function searchIngredients(q: string, limit = 10, live = true) {
   const query = `q=${encodeURIComponent(q)}&limit=${limit}&live=${live}`;
-  return apiClient.get<{ items: FoodSearchItem[] }>(aiUrl(`/api/nutrition/ingredients/search?${query}`), {
+  return apiClient.get<{ items: FoodSearchItem[] }>(nutritionUrl(`/api/nutrition/ingredients/search?${query}`), {
     headers: authHeader(),
     timeoutMs: 30000,
   });
@@ -102,11 +102,11 @@ export function searchIngredients(q: string, limit = 10, live = true) {
 /** Nutrition for an existing recipe, plus the calories / protein currently stated on it. */
 export function recipeNutrition(recipeId: string) {
   return apiClient.get<NutritionResult & { statedCalories?: number | null; statedProtein?: number | null }>(
-    aiUrl(`/api/recipes/${encodeURIComponent(recipeId)}/nutrition`),
+    nutritionUrl(`/api/recipes/${encodeURIComponent(recipeId)}/nutrition`),
     { headers: authHeader(), timeoutMs: 45000 },
   );
 }
 
 export function sources() {
-  return apiClient.get<unknown>(aiUrl("/api/nutrition/sources"), { headers: authHeader() });
+  return apiClient.get<unknown>(nutritionUrl("/api/nutrition/sources"), { headers: authHeader() });
 }
