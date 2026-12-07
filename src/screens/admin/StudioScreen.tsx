@@ -8,8 +8,9 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link, useSearchParams } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { entries, statusOf, useCatalogue, type CatalogueEntry } from "./catalogue";
+import { entries, listOf, statusOf, useCatalogue, type CatalogueEntry } from "./catalogue";
 import { IMAGE_CHECKS } from "./checks";
+import { withRecipeContext } from "./imagePrompt";
 import { UploadDialog } from "./ImageDialogs";
 import {
   placeholderFor,
@@ -192,7 +193,14 @@ function CreateTab({
         entityId: entry.item.id,
         entityType: spec.entityType,
         assetType: spec.assetType,
-        ...(customPrompt.trim() && { customPrompt: customPrompt.trim() }),
+        ...(customPrompt.trim() && {
+          customPrompt: withRecipeContext(customPrompt, {
+            title: entry.name,
+            description: typeof entry.item.description === "string" ? entry.item.description : undefined,
+            category: typeof entry.item.category === "string" ? entry.item.category : undefined,
+            ingredients: listOf(entry.item.ingredients),
+          }),
+        }),
         ...(modelKey && { modelKey }),
         ...(refData ? { referenceImageBase64: refData.uri } : refUrl.trim() ? { referenceImageUrl: refUrl.trim() } : {}),
       });

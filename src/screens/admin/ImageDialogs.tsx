@@ -8,6 +8,7 @@ import { useSession } from "@/lib/auth";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { addImage, fileToDataUrl, useLibrary, usedBy, type LibraryImage } from "./imageLibrary";
+import { withRecipeContext, type RecipeContext } from "./imagePrompt";
 import { BTN_DARK, BTN_LIGHT, FIELD, Spinner } from "./ui";
 
 /** Choose an image from the browser library. */
@@ -69,6 +70,12 @@ export function ImagePickerDialog({
   );
 }
 
+/** A default prompt for an unsaved draft, which has no catalogue record for the service to build one from. */
+function draftPrompt(draft?: RecipeContext): string {
+  const withs = (draft?.ingredients ?? []).slice(0, 5).join(", ");
+  return `Natural editorial food photograph of ${draft?.title.trim() || "a dish"}${withs ? `, made with ${withs}` : ""}. One honest single-serving portion on a matte warm-white ceramic plate, pale wood or warm linen surface, soft daylight from the upper left, native 4:3 framing with room to spare. No people, hands, text, logos or numerals.`;
+}
+
 /** Catalogue kinds the image service can generate and publish for. */
 export const GENERATABLE: Partial<Record<AdminContentKind, { entityType: "recipe" | "fast_hack"; assetType: "dish_hero" | "fast_hack" }>> = {
   recipes: { entityType: "recipe", assetType: "dish_hero" },
@@ -79,16 +86,25 @@ export const GENERATABLE: Partial<Record<AdminContentKind, { entityType: "recipe
  * Generate an image for a saved catalogue item with the image service, review it, and publish it.
  * Publishing updates the item's image; the new hosted URL is handed back so the form shows it.
  */
+export type GeneratedDraftImage = { src: string; keys: { hero?: string; feed?: string; cook_banner?: string } };
+
 export function GenerateImageDialog({
   kind,
   itemId,
+  draft,
   onClose,
   onPublished,
+  onUseDraft,
 }: {
   kind: AdminContentKind;
-  itemId: string;
+  /** null for a draft that hasn't been saved yet. */
+  itemId: string | null;
+  /** The recipe as currently filled in on the form; sent with the request so the prompt knows the dish. */
+  draft?: RecipeContext;
   onClose: () => void;
   onPublished: (url: string) => void;
+  /** Unsaved drafts: keep the result and publish it when the draft is saved. */
+  onUseDraft?: (img: GeneratedDraftImage) => void;
 }) {
   const spec = GENERATABLE[kind];
   const [models, setModels] = useState<ImageModel[]>([]);
@@ -109,6 +125,16 @@ export function GenerateImageDialog({
 
   if (!spec) return null;
 
+  /** What goes in `customPrompt`: the editor's text plus the recipe's details; an edit sends only the instruction. */
+  function customPromptFor(): string {
+    const text = prompt.trim();
+    const editing = !!(result && text && (result.keys.hero ?? result.keys.feed));
+    if (editing) return text;
+    if (!draft) return text;
+    if (text) return withRecipeContext(text, draft);
+    return itemId ? "" : draftPrompt(draft);
+  }
+
   async function generate() {
     if (!spec || busy) return;
     setBusy("generate");
@@ -116,10 +142,10 @@ export function GenerateImageDialog({
     setChecked(false);
     try {
       const res = await adminImagesApi.preview({
-        entityId: itemId,
+        ...(itemId ? { entityId: itemId } : { title: draft?.title }),
         entityType: spec.entityType,
         assetType: spec.assetType,
-        ...(prompt.trim() && { customPrompt: prompt.trim() }),
+        ...(customPromptFor() && { customPrompt: customPromptFor() }),
         ...(modelKey && { modelKey }),
         // Re-prompting after a result edits that image instead of starting over.
         ...(result && prompt.trim() && (result.keys.hero ?? result.keys.feed) && { sourceStagingKey: result.keys.hero ?? result.keys.feed, editStrength: 0.65 }),
@@ -136,6 +162,10 @@ export function GenerateImageDialog({
 
   async function publish() {
     if (!spec || !result || busy) return;
+    if (!itemId) {
+      onUseDraft?.({ src: result.src, keys: result.keys });
+      return;
+    }
     setBusy("publish");
     setError(null);
     try {
@@ -153,7 +183,11 @@ export function GenerateImageDialog({
 
   return (
     <Dialog title="Generate an image" onClose={onClose} className="max-w-2xl">
-      <p className="text-sm text-text-secondary">Made by the image service in the house style from this item’s details. Nothing is published until you approve it.</p>
+      <p className="text-sm text-text-secondary">
+        {itemId
+          ? "Made by the image service in the house style from this item’s details. Nothing is published until you approve it."
+          : "Made by the image service from the title and ingredients you’ve entered so far. It’s published when you save the draft."}
+      </p>
       <label htmlFor="gen-prompt" className="mt-4 block text-xs font-semibold text-text-primary">
         {result ? "Change this image" : "Custom prompt"} <span className="font-normal text-text-secondary">{result ? "(describe what to change)" : "(optional — replaces the standard prompt)"}</span>
       </label>
@@ -211,12 +245,12 @@ export function GenerateImageDialog({
         <button type="button" onClick={onClose} className={BTN_LIGHT}>
           Cancel
         </button>
-        <button type="button" onClick={() => void generate()} disabled={!!busy} className={BTN_LIGHT}>
+        <button type="button" onClick={() => void generate()} disabled={!!busy || (!itemId && !draft?.title.trim())} title={!itemId && !draft?.title.trim() ? "Add a title on the Basics step first" : undefined} className={BTN_LIGHT}>
           <Icon name="sparkles" size={14} /> {result ? (prompt.trim() ? "Apply change" : "Generate again") : "Generate"}
         </button>
         {result && (
           <button type="button" onClick={() => void publish()} disabled={!checked || !!busy} className={BTN_DARK}>
-            {busy === "publish" ? "Publishing…" : "Approve & publish"}
+            {busy === "publish" ? "Publishing…" : itemId ? "Approve & publish" : "Use this image"}
           </button>
         )}
       </div>

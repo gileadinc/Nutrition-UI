@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
-import { adminApi, getErrorMessage, type AdminContentKind, type AdminItem, type NutritionResult } from "@/lib/api";
+import { adminApi, adminImagesApi, getErrorMessage, type AdminContentKind, type AdminItem, type NutritionResult } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link, useNavigate } from "@/lib/nav";
@@ -16,7 +16,8 @@ import { buildPayload, contentType, itemName, toFormValues, type ContentType, ty
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
 import { linkPlaceholder, placeholderFor, useLibrary, type LibraryImage } from "./imageLibrary";
 import { NutritionCalculator } from "./NutritionCalculator";
-import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog } from "./ImageDialogs";
+import type { RecipeContext } from "./imagePrompt";
+import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog, type GeneratedDraftImage } from "./ImageDialogs";
 import { CATEGORIES, useAdminSettings } from "./settingsStore";
 import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
 
@@ -66,6 +67,8 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   const [error, setError] = useState<string | null>(null);
   /** A library image chosen before the item exists; linked once it is created. */
   const [pendingImage, setPendingImage] = useState<LibraryImage | null>(null);
+  /** An AI image generated for an unsaved draft; published once the draft is created. */
+  const [pendingGenerated, setPendingGenerated] = useState<GeneratedDraftImage | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -73,9 +76,9 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   const restaurants = useRestaurants(needsRestaurants);
 
   const placeholder = item ? placeholderFor(library, type.kind, item.id) : pendingImage;
-  const reqs = requirements(type.kind, values, settings, !!placeholder);
+  const reqs = requirements(type.kind, values, settings, !!placeholder || !!pendingGenerated);
   const missing = reqs.filter((r) => !r.met);
-  const dirty = type.fields.some(({ key }) => values[key] !== initial[key]) || (!item && !!pendingImage);
+  const dirty = type.fields.some(({ key }) => values[key] !== initial[key]) || (!item && (!!pendingImage || !!pendingGenerated));
   const status = item ? String(item.status ?? "DRAFT").toUpperCase() : "DRAFT";
   const name = values[type.nameKey]?.trim() || "Untitled";
 
@@ -112,6 +115,14 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
     }
     const created = await adminApi.create(type.kind, { ...payload, status: "DRAFT" });
     if (pendingImage) linkPlaceholder(type.kind, created.id, pendingImage.id);
+    const spec = GENERATABLE[type.kind];
+    if (pendingGenerated && spec) {
+      try {
+        await adminImagesApi.approve([{ entityType: spec.entityType, entityId: created.id, stagingKeys: pendingGenerated.keys }]);
+      } catch (err) {
+        toast.error(`Draft saved, but the generated image couldn’t be published: ${getErrorMessage(err)}`);
+      }
+    }
     return created.id;
   }
 
@@ -310,6 +321,9 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
                     }
                     studioLink={item ? `${ROUTES.adminStudio}?for=${type.kind}:${item.id}` : null}
                     itemId={item?.id ?? null}
+                    generatedPreview={key === "imageUrl" ? pendingGenerated?.src : undefined}
+                    draft={{ title: values[type.nameKey] ?? "", description: values.description, category: values.category, ingredients: (values.ingredients ?? "").split("\n").map((l) => l.trim()).filter(Boolean) }}
+                    onDraftImage={setPendingGenerated}
                   />
                 );
               })}
@@ -375,13 +389,13 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
           </p>
           <PreviewCard type={type} values={values} placeholder={placeholder} />
           {reqs.length > 0 && <Checklist reqs={reqs} onJump={jumpTo} />}
-          {"imageUrl" in values && !values.imageUrl && !placeholder && (
+          {"imageUrl" in values && !values.imageUrl && !placeholder && !pendingGenerated && (
             <div className={CARD}>
               <p className="text-[13px] font-semibold text-text-primary">Need a picture?</p>
               <p className="mt-1 text-xs text-text-secondary">
                 {item
                   ? `Open the Studio with “${name}” already filled in.`
-                  : "Save a draft first, then generate four options for it in the Studio."}
+                  : GENERATABLE[type.kind] ? "Use Generate on the Image step. It works before you save." : "Save a draft first, then generate options for it in the Studio."}
               </p>
               {item ? (
                 <Link to={`${ROUTES.adminStudio}?for=${type.kind}:${item.id}`} className={cn(BTN_LIGHT, "mt-3 h-8 text-xs")}>
@@ -503,6 +517,9 @@ interface FieldInputProps {
   onPlaceholder: (img: LibraryImage | null) => void;
   studioLink: string | null;
   itemId: string | null;
+  generatedPreview?: string;
+  draft: RecipeContext;
+  onDraftImage: (img: GeneratedDraftImage) => void;
 }
 
 function FieldInput(p: FieldInputProps) {
@@ -737,13 +754,16 @@ function ImageField({
   onPlaceholder,
   studioLink,
   itemId,
+  generatedPreview,
+  draft,
+  onDraftImage,
   kind,
   houseStyle,
   inputRef,
 }: FieldInputProps & { id: string }) {
   const [dialog, setDialog] = useState<"library" | "upload" | "generate" | null>(null);
-  const canGenerate = !!itemId && !!GENERATABLE[kind];
-  const shown = value || placeholderImage?.src;
+  const canGenerate = !!GENERATABLE[kind];
+  const shown = value || generatedPreview || placeholderImage?.src;
   return (
     <div className="flex flex-col gap-3">
       {shown ? (
@@ -751,10 +771,10 @@ function ImageField({
           <AppImage src={shown} alt="" className="h-40 w-56 rounded-lg bg-brand-warm-gray object-cover" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="font-semibold text-text-primary">
-              {value ? "Hosted image" : placeholderImage?.source === "generated" ? "Simulated placeholder" : "Uploaded placeholder"}
+              {value ? "Hosted image" : generatedPreview ? "Generated image" : placeholderImage?.source === "generated" ? "Simulated placeholder" : "Uploaded placeholder"}
             </p>
             <p className="mt-0.5 break-all text-text-secondary">
-              {value || `${placeholderImage?.title} · stored in this browser only — replace with a hosted image URL before publishing.`}
+              {value || (generatedPreview ? "Published to the catalogue when you save this draft." : `${placeholderImage?.title} · stored in this browser only — replace with a hosted image URL before publishing.`)}
             </p>
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={() => setDialog("library")} className={cn(BTN_LIGHT, "h-7 text-xs")}>
@@ -829,15 +849,18 @@ function ImageField({
           }}
           onUpload={() => setDialog("upload")}
           onGenerate={canGenerate ? () => setDialog("generate") : undefined}
-          generateDisabled={
-            canGenerate ? undefined : !GENERATABLE[kind] ? "AI generation is available for recipes and fast hacks." : "Save this draft first, then you can generate an image for it."
-          }
+          generateDisabled={canGenerate ? undefined : "AI generation is available for recipes and fast hacks."}
         />
       )}
-      {dialog === "generate" && itemId && (
+      {dialog === "generate" && canGenerate && (
         <GenerateImageDialog
           kind={kind}
           itemId={itemId}
+          draft={draft}
+          onUseDraft={(img) => {
+            onDraftImage(img);
+            setDialog(null);
+          }}
           onClose={() => setDialog(null)}
           onPublished={(url) => {
             if (url) onChange(url);
