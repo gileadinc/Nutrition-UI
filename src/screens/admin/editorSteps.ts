@@ -35,8 +35,6 @@ export const EDITOR_STEPS: Record<AdminContentKind, EditorStep[]> = {
       intro: "What people see first in the app.",
       fields: ["title", "category", "description", "goalTags"],
     },
-    IMAGE,
-    NUTRITION,
     {
       id: "recipe",
       label: "Recipe",
@@ -44,6 +42,8 @@ export const EDITOR_STEPS: Record<AdminContentKind, EditorStep[]> = {
       intro: "How long it takes and how to make it.",
       fields: ["prepTimeMinutes", "servings", "ingredients", "steps"],
     },
+    NUTRITION,
+    IMAGE,
   ],
   "fast-hacks": [
     {
