@@ -16,7 +16,7 @@ import { buildPayload, contentType, itemName, toFormValues, type ContentType, ty
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
 import { linkPlaceholder, placeholderFor, useLibrary, type LibraryImage } from "./imageLibrary";
 import { NutritionCalculator } from "./NutritionCalculator";
-import { ImagePickerDialog, UploadDialog } from "./ImageDialogs";
+import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog } from "./ImageDialogs";
 import { CATEGORIES, useAdminSettings } from "./settingsStore";
 import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
 
@@ -307,6 +307,7 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
                       item ? linkPlaceholder(type.kind, item.id, img?.id ?? null) : setPendingImage(img)
                     }
                     studioLink={item ? `${ROUTES.adminStudio}?for=${type.kind}:${item.id}` : null}
+                    itemId={item?.id ?? null}
                   />
                 );
               })}
@@ -497,6 +498,7 @@ interface FieldInputProps {
   placeholderImage: LibraryImage | null;
   onPlaceholder: (img: LibraryImage | null) => void;
   studioLink: string | null;
+  itemId: string | null;
 }
 
 function FieldInput(p: FieldInputProps) {
@@ -730,10 +732,13 @@ function ImageField({
   placeholderImage,
   onPlaceholder,
   studioLink,
+  itemId,
+  kind,
   houseStyle,
   inputRef,
 }: FieldInputProps & { id: string }) {
-  const [dialog, setDialog] = useState<"library" | "upload" | null>(null);
+  const [dialog, setDialog] = useState<"library" | "upload" | "generate" | null>(null);
+  const canGenerate = !!itemId && !!GENERATABLE[kind];
   const shown = value || placeholderImage?.src;
   return (
     <div className="flex flex-col gap-3">
@@ -763,7 +768,13 @@ function ImageField({
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-dashed border-border-default p-3">
-          {studioLink ? (
+          {canGenerate ? (
+            <button type="button" onClick={() => setDialog("generate")} className="flex flex-col items-center gap-1 rounded-lg p-3 hover:bg-navy-soft">
+              <Icon name="sparkles" size={18} className="text-text-secondary" />
+              <span className="text-xs font-semibold text-text-primary">Generate</span>
+              <span className="text-[10px] text-text-secondary">In the house style</span>
+            </button>
+          ) : studioLink ? (
             <Link to={studioLink} className="flex flex-col items-center gap-1 rounded-lg p-3 text-center hover:bg-navy-soft">
               <Icon name="sparkles" size={18} className="text-text-secondary" />
               <span className="text-xs font-semibold text-text-primary">Generate</span>
@@ -813,6 +824,18 @@ function ImageField({
             setDialog(null);
           }}
           onUpload={() => setDialog("upload")}
+          onGenerate={canGenerate ? () => setDialog("generate") : undefined}
+        />
+      )}
+      {dialog === "generate" && itemId && (
+        <GenerateImageDialog
+          kind={kind}
+          itemId={itemId}
+          onClose={() => setDialog(null)}
+          onPublished={(url) => {
+            if (url) onChange(url);
+            setDialog(null);
+          }}
         />
       )}
       {dialog === "upload" && (

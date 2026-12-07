@@ -1,22 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
+import { adminApi, adminImagesApi, getErrorMessage, type AdminContentKind, type ImageModel } from "@/lib/api";
 import { useSession } from "@/lib/auth";
+import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { addImage, fileToDataUrl, useLibrary, usedBy, type LibraryImage } from "./imageLibrary";
-import { BTN_DARK, BTN_LIGHT, FIELD } from "./ui";
+import { BTN_DARK, BTN_LIGHT, FIELD, Spinner } from "./ui";
 
 /** Choose an image from the browser library. */
 export function ImagePickerDialog({
   onClose,
   onPick,
   onUpload,
+  onGenerate,
 }: {
   onClose: () => void;
   onPick: (img: LibraryImage) => void;
   onUpload: () => void;
+  /** Present when the image can be generated for this item. */
+  onGenerate?: () => void;
 }) {
   const library = useLibrary();
   const { images } = library;
@@ -47,9 +52,169 @@ export function ImagePickerDialog({
         <button type="button" onClick={onClose} className={BTN_LIGHT}>
           Cancel
         </button>
+        {onGenerate && (
+          <button type="button" onClick={onGenerate} className={BTN_LIGHT}>
+            <Icon name="sparkles" size={14} /> Generate with AI
+          </button>
+        )}
         <button type="button" onClick={onUpload} className={BTN_DARK}>
           Upload an image
         </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Catalogue kinds the image service can generate and publish for. */
+export const GENERATABLE: Partial<Record<AdminContentKind, { entityType: "recipe" | "fast_hack"; assetType: "dish_hero" | "fast_hack" }>> = {
+  recipes: { entityType: "recipe", assetType: "dish_hero" },
+  "fast-hacks": { entityType: "fast_hack", assetType: "fast_hack" },
+};
+
+/**
+ * Generate an image for a saved catalogue item with the image service, review it, and publish it.
+ * Publishing updates the item's image; the new hosted URL is handed back so the form shows it.
+ */
+export function GenerateImageDialog({
+  kind,
+  itemId,
+  onClose,
+  onPublished,
+}: {
+  kind: AdminContentKind;
+  itemId: string;
+  onClose: () => void;
+  onPublished: (url: string) => void;
+}) {
+  const spec = GENERATABLE[kind];
+  const [models, setModels] = useState<ImageModel[]>([]);
+  const [modelKey, setModelKey] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [result, setResult] = useState<{ src: string; qa?: string; keys: { hero?: string; feed?: string; cook_banner?: string }; model?: string } | null>(null);
+  const [busy, setBusy] = useState<"generate" | "publish" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminImagesApi.getConfig().then((r) => !cancelled && setModels(r.models)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!spec) return null;
+
+  async function generate() {
+    if (!spec || busy) return;
+    setBusy("generate");
+    setError(null);
+    setChecked(false);
+    try {
+      const res = await adminImagesApi.preview({
+        entityId: itemId,
+        entityType: spec.entityType,
+        assetType: spec.assetType,
+        ...(prompt.trim() && { customPrompt: prompt.trim() }),
+        ...(modelKey && { modelKey }),
+        // Re-prompting after a result edits that image instead of starting over.
+        ...(result && prompt.trim() && (result.keys.hero ?? result.keys.feed) && { sourceStagingKey: result.keys.hero ?? result.keys.feed, editStrength: 0.65 }),
+      });
+      const src = res.urls?.hero ?? res.urls?.feed;
+      if (!src || !res.stagingKeys) throw new Error("The image service returned no image. Try again.");
+      setResult({ src, qa: res.urls?.qa_proof, keys: res.stagingKeys, model: res.usedModelKey });
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function publish() {
+    if (!spec || !result || busy) return;
+    setBusy("publish");
+    setError(null);
+    try {
+      await adminImagesApi.approve([{ entityType: spec.entityType, entityId: itemId, stagingKeys: result.keys }]);
+      // Approving updates the record itself; read the new hosted URL back for the form.
+      const fresh = await adminApi.get(kind, itemId).catch(() => null);
+      const url = typeof fresh?.imageUrl === "string" ? fresh.imageUrl : "";
+      toast.success("Image published");
+      onPublished(url);
+    } catch (e) {
+      setError(getErrorMessage(e));
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Dialog title="Generate an image" onClose={onClose} className="max-w-2xl">
+      <p className="text-sm text-text-secondary">Made by the image service in the house style from this item’s details. Nothing is published until you approve it.</p>
+      <label htmlFor="gen-prompt" className="mt-4 block text-xs font-semibold text-text-primary">
+        {result ? "Change this image" : "Custom prompt"} <span className="font-normal text-text-secondary">{result ? "(describe what to change)" : "(optional — replaces the standard prompt)"}</span>
+      </label>
+      <textarea
+        id="gen-prompt"
+        rows={2}
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        placeholder={result ? "e.g. Keep the same plate and angle, add fresh blueberries on top" : "Leave empty to use the standard prompt"}
+        className={cn(FIELD, "mt-1")}
+      />
+      <label htmlFor="gen-model-select" className="mt-3 block text-xs font-semibold text-text-primary">
+        Model <span className="font-normal text-text-secondary">(this image only)</span>
+      </label>
+      <select id="gen-model-select" value={modelKey} onChange={(e) => setModelKey(e.target.value)} className={cn(FIELD, "mt-1")}>
+        <option value="">Studio default</option>
+        {models.map((m) => (
+          <option key={m.key} value={m.key} disabled={m.configured === false}>
+            {(m.label ?? m.key) + (m.configured === false ? " (not set up yet)" : "")}
+          </option>
+        ))}
+      </select>
+
+      {busy === "generate" && (
+        <div role="status" className="mt-4 grid aspect-[4/3] place-items-center rounded-xl bg-navy-100 motion-safe:animate-pulse">
+          <span className="flex flex-col items-center gap-2 text-xs text-text-secondary">
+            <Spinner size={22} /> Generating — this can take up to a minute…
+          </span>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl border border-border-default bg-white px-4 py-2.5 text-xs text-error-ink">
+          {error}
+        </p>
+      )}
+      {result && busy !== "generate" && (
+        <div className="mt-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- expiring S3 link */}
+          <img src={result.src} alt="Generated option" className="aspect-[4/3] w-full rounded-xl object-cover" />
+          {result.model && <p className="mt-1 text-[11px] text-text-secondary">Model: {result.model}</p>}
+          {result.qa && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs font-semibold text-text-primary">QA proof (safe zones)</summary>
+              {/* eslint-disable-next-line @next/next/no-img-element -- expiring S3 link */}
+              <img src={result.qa} alt="Image with the safe-zone overlay drawn on top" className="mt-2 aspect-[4/3] w-full rounded-xl object-cover" />
+            </details>
+          )}
+          <label className="mt-3 flex items-start gap-2 text-xs text-text-secondary">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5" />
+            <span>I’ve checked it for recipe fidelity, portion integrity and visual artifacts.</span>
+          </label>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onClose} className={BTN_LIGHT}>
+          Cancel
+        </button>
+        <button type="button" onClick={() => void generate()} disabled={!!busy} className={BTN_LIGHT}>
+          <Icon name="sparkles" size={14} /> {result ? (prompt.trim() ? "Apply change" : "Generate again") : "Generate"}
+        </button>
+        {result && (
+          <button type="button" onClick={() => void publish()} disabled={!checked || !!busy} className={BTN_DARK}>
+            {busy === "publish" ? "Publishing…" : "Approve & publish"}
+          </button>
+        )}
       </div>
     </Dialog>
   );

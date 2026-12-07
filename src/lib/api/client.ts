@@ -206,7 +206,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     });
   }
 
-  if (payload && payload.success === true) {
+  // `{ success: true, data }` is unwrapped. Some services (the image/nutrition API) put the fields
+  // next to `success` with no `data` key, so those are returned whole.
+  if (payload && payload.success === true && "data" in payload) {
     return payload.data;
   }
 
