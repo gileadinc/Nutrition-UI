@@ -17,7 +17,12 @@ export function NutritionCalculator({
   ingredients,
   servings,
   onApply,
+  saved,
+  onSaved,
 }: {
+  /** The last calculation, kept by the editor so it survives moving between steps. */
+  saved: NutritionResult | null;
+  onSaved: (result: NutritionResult | null) => void;
   /** One ingredient per line, as stored by the editor. */
   ingredients: string;
   servings: string;
@@ -25,7 +30,8 @@ export function NutritionCalculator({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<NutritionResult | null>(null);
+  const result = saved;
+  const setResult = onSaved;
   const [showRows, setShowRows] = useState(false);
 
   const lines = ingredients.split("\n").map((l) => l.trim()).filter(Boolean);

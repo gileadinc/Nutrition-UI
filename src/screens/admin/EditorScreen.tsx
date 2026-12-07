@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
-import { adminApi, getErrorMessage, type AdminContentKind, type AdminItem } from "@/lib/api";
+import { adminApi, getErrorMessage, type AdminContentKind, type AdminItem, type NutritionResult } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link, useNavigate } from "@/lib/nav";
@@ -60,6 +60,8 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   });
   const [values, setValues] = useState(initial);
   const [step, setStep] = useState(0);
+  // Kept here (not in the calculator) so it survives Back / Next between steps.
+  const [nutritionResult, setNutritionResult] = useState<NutritionResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A library image chosen before the item exists; linked once it is created. */
@@ -315,6 +317,8 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
             {current.id === "nutrition" && <MacroWarning values={values} />}
             {current.id === "nutrition" && type.kind === "recipes" && (
               <NutritionCalculator
+                saved={nutritionResult}
+                onSaved={setNutritionResult}
                 ingredients={values.ingredients ?? ""}
                 servings={values.servings ?? ""}
                 onApply={(m) => {
@@ -825,6 +829,9 @@ function ImageField({
           }}
           onUpload={() => setDialog("upload")}
           onGenerate={canGenerate ? () => setDialog("generate") : undefined}
+          generateDisabled={
+            canGenerate ? undefined : !GENERATABLE[kind] ? "AI generation is available for recipes and fast hacks." : "Save this draft first, then you can generate an image for it."
+          }
         />
       )}
       {dialog === "generate" && itemId && (

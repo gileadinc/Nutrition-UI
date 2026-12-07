@@ -16,19 +16,22 @@ export function ImagePickerDialog({
   onPick,
   onUpload,
   onGenerate,
+  generateDisabled,
 }: {
   onClose: () => void;
   onPick: (img: LibraryImage) => void;
   onUpload: () => void;
   /** Present when the image can be generated for this item. */
   onGenerate?: () => void;
+  /** Why generating isn't available yet (e.g. the item isn't saved). Shows a disabled button with this as its hint. */
+  generateDisabled?: string;
 }) {
   const library = useLibrary();
   const { images } = library;
   return (
     <Dialog title="Choose from the library" onClose={onClose} className="max-w-2xl">
       {images.length === 0 ? (
-        <p className="text-sm text-text-secondary">The library is empty. Upload an image or generate one in the Studio.</p>
+        <p className="text-sm text-text-secondary">The library is empty. {onGenerate ? "Generate an image with AI, or upload one." : "Upload an image."}</p>
       ) : (
         <ul className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
           {images.map((img) => (
@@ -48,12 +51,13 @@ export function ImagePickerDialog({
       <p className="mt-3 text-[11px] text-text-secondary">
         Library images are stored in this browser only and used as placeholders — the app only shows a hosted image URL.
       </p>
+      {!onGenerate && generateDisabled && <p className="mt-2 text-[11px] text-text-secondary">{generateDisabled}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={BTN_LIGHT}>
           Cancel
         </button>
-        {onGenerate && (
-          <button type="button" onClick={onGenerate} className={BTN_LIGHT}>
+        {(onGenerate || generateDisabled) && (
+          <button type="button" onClick={onGenerate} disabled={!onGenerate} title={generateDisabled} className={BTN_LIGHT}>
             <Icon name="sparkles" size={14} /> Generate with AI
           </button>
         )}
