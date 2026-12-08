@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { Brand } from "./Brand";
 
 const NAV = [
   { label: "How it works", href: "#features" },
@@ -81,22 +82,18 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      {/* The logo now sits in the hero, above the headline; the header only holds the actions. */}
-      <div className="flex items-center justify-end gap-3 px-5 py-4 md:px-[clamp(20px,2.8vw,72px)] md:py-[5px]">
-        <Link
-          to="/signin"
-          data-track="log_in"
-          className="hidden px-3 py-3.5 text-sm font-normal text-brand-navy hover:underline md:inline-flex"
-        >
-          Log in
+      {/* Mobile: logo sits in the header. Desktop: it sits in the hero above the headline. */}
+      <div className="flex items-center justify-between gap-3 px-5 py-4 lg:justify-end lg:px-[clamp(20px,2.8vw,72px)] lg:py-[5px]">
+        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy lg:hidden [&_img]:h-11">
+          <Brand />
         </Link>
-        <Link
-          to="/signup"
-          data-track="sign_up"
-          className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex"
+        <a
+          href="#contact"
+          data-track="join_beta"
+          className="inline-flex items-center rounded-full bg-brand-navy px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm"
         >
-          Sign up free <span aria-hidden>↗</span>
-        </Link>
+          Join the beta
+        </a>
         <button
           type="button"
           aria-label="Open navigation"

@@ -22,14 +22,14 @@ export function ContactForm() {
       onSubmit={onSubmit}
       className="rounded-[1.75rem] border border-border-divider bg-white p-6 shadow-raised md:p-10"
     >
-      <h3 className="text-xl type-display text-text-primary md:text-[22px]">Send us a Message</h3>
-      <p className="mb-5 text-sm type-meta text-text-secondary">Takes less than a minute.</p>
+      <h3 className="text-xl type-display text-text-primary md:text-[22px]">Become a beta tester</h3>
+      <p className="mb-5 text-sm type-meta text-text-secondary">Tell us what you’d like to test. Form preview only.</p>
       {sent ? (
         <p
           role="status"
           className="rounded-2xl bg-positive p-4 text-sm type-item-title text-positive-ink"
         >
-          Thanks — your note was received in this preview. Nothing was sent or stored.
+          Thanks — your application was received in this preview. Nothing was sent or stored.
         </p>
       ) : (
         <div className="space-y-4">
@@ -64,7 +64,7 @@ export function ContactForm() {
           </div>
           <div>
             <label htmlFor="c-message" className={LABEL}>
-              Message
+              Why would you like to test ForkThis?
               <span>
                 {message.length}/{MAX}
               </span>
@@ -77,7 +77,7 @@ export function ContactForm() {
               maxLength={MAX}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Tell us what would make ForkThis! more useful…"
+              placeholder="What would you like to try or help us improve?"
               className={`${FIELD} min-h-28 max-h-52 resize-y`}
             />
           </div>
@@ -85,7 +85,7 @@ export function ContactForm() {
             type="submit"
             className="flex h-13 w-full items-center justify-between rounded-full bg-text-primary py-1.5 pl-6 pr-1.5 text-sm type-button text-white transition-opacity hover:opacity-90"
           >
-            Send message
+            Apply for the beta
             <span
               aria-hidden
               className="flex size-10 items-center justify-center rounded-full bg-accent"
