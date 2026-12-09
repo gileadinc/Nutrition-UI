@@ -210,11 +210,131 @@ const HACKS = [
 
 const BETA_CTA = "mt-6 h-12 px-6 text-sm md:h-12 md:justify-between md:gap-8";
 
+/** Laptop/desktop (lg and up) keeps the original offset-card layout; the newer design below is for iPad and mobile only. */
+function BrowseCard({
+  word,
+  wordClass,
+  image,
+  imageClass,
+  cardClass,
+  cardOffset,
+  children,
+}: {
+  word: string;
+  wordClass: string;
+  image: string;
+  imageClass: string;
+  cardClass: string;
+  cardOffset: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative min-w-0">
+      <p
+        aria-hidden
+        className={cn(
+          "relative z-0 text-center text-[92px] leading-[0.82] tracking-[-0.06em] type-numeral md:text-[clamp(120px,12.5vw,190px)]",
+          wordClass,
+        )}
+      >
+        {word}
+      </p>
+      <AppImage
+        src={image}
+        alt=""
+        className={cn("relative z-10 mt-1 md:-mt-[calc(clamp(120px,12.5vw,190px)*0.17)]", imageClass)}
+      />
+      <div
+        className={cn(
+          "relative z-20 -mt-10 rounded-[1.75rem] border bg-white p-5 md:mt-0 md:p-8",
+          cardOffset,
+          cardClass,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function RecipesAndHacks() {
   return (
     <section id="recipes" className="overflow-hidden py-10 md:py-20">
-      <div className={cn(WRAP, "space-y-16 md:space-y-24")}>
-        {/* Recipes: photo left, copy right on desktop. */}
+      <div className={cn(WRAP, "hidden gap-20 md:grid-cols-2 md:gap-16 lg:grid")}>
+        <BrowseCard
+          word="Recipes"
+          wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
+          image={`${IMG}/chili.webp`}
+          imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
+          cardOffset="ml-3 mr-3 md:-mt-[1.5vw] md:ml-[5%] md:mr-0"
+          cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
+        >
+          <h3 className="text-3xl type-body leading-[1.05] tracking-[-0.04em] text-text-primary md:text-[2.15rem]">
+            Elevate your favorite foods <br className="hidden md:inline" />
+            with a healthy twist
+          </h3>
+          <p className="mt-3 text-base type-meta text-text-secondary md:whitespace-nowrap md:text-[clamp(11px,0.93vw,16px)]">
+            Unlike other meal plans, ForkThis! gives you hundreds of flavorful recipes{" "}
+            <br className="hidden md:inline" />
+            and endless options, so you never get bored.
+          </p>
+          <Link
+            to="/recipes"
+            data-track="browse_recipes"
+            className={cn(
+              CTA,
+              "mt-5 h-12 w-full bg-primary pr-5 text-white hover:bg-primary-hover md:mt-8 md:h-16",
+            )}
+          >
+            Browse recipes <span aria-hidden>↗</span>
+          </Link>
+        </BrowseCard>
+        <BrowseCard
+          word="Hacks"
+          wordClass="text-accent md:left-[2.65vw] md:text-[#fbd0b8]"
+          image={`${IMG}/hacks-box.webp`}
+          imageClass="ml-3 w-[20rem] max-w-none md:ml-[17%] md:w-[87.6%]"
+          cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:mt-0"
+          cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
+        >
+          <h3 className="text-[2rem] type-body leading-[1.02] tracking-[-0.05em] text-text-primary md:text-[2.25rem] md:leading-[1.05] md:tracking-[-0.04em]">
+            Same cravings.
+            <br className="md:hidden" /> <span className="text-accent-graphic">A better fit.</span>
+          </h3>
+          <p className="mt-3 text-[14px] leading-[1.3] type-meta text-text-secondary md:text-base md:leading-normal">
+            ForkThis! has hundreds of fast-food and restaurant hacks with low calorie,
+            protein-focused orders to help you stay on track.
+          </p>
+          <p className="mt-4 flex items-center gap-2 border-b border-border-divider pb-2 text-xs uppercase tracking-[0.04em] text-text-primary md:mt-5 md:pb-3 md:tracking-[0.14em] md:text-text-secondary">
+            <Icon name="forkSpoon" size={14} className="hidden text-accent md:block" />
+            OrderThis! at Chick-fil-A
+          </p>
+          <ol className="divide-y divide-border-divider text-[12.5px] type-meta text-text-primary md:text-base">
+            {HACKS.map((hack, i) => (
+              <li key={hack} className="flex items-center gap-2.5 py-2.5 md:gap-3 md:py-3">
+                <span className="text-[22px] font-light text-accent md:text-2xl">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                {hack}
+              </li>
+            ))}
+          </ol>
+          <Link
+            to="/fast-hacks"
+            data-track="order_this"
+            className={cn(
+              CTA,
+              "mt-5 h-[52px] w-full bg-[#ff6200] pr-5 text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold",
+            )}
+          >
+            Order This! <span aria-hidden>↗</span>
+          </Link>
+        </BrowseCard>
+      </div>
+
+      {/* iPad and mobile only (below lg). */}
+      <div className={cn(WRAP, "space-y-16 md:space-y-24 lg:hidden")}>
+        {/* Recipes: photo left, copy right on iPad. */}
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
           <AppImage src={`${IMG}/chili.webp`} alt="" className="mx-auto w-[88%] md:w-full md:max-w-[34rem]" />
           <div>
@@ -233,7 +353,7 @@ function RecipesAndHacks() {
             </a>
           </div>
         </div>
-        {/* Hacks: copy left, photo right on desktop; photo first on mobile. */}
+        {/* Hacks: copy left, photo right on iPad; photo first on mobile. */}
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
           <AppImage src={`${IMG}/hacks-m.webp`} alt="" className="-mx-5 w-[calc(100%+2.5rem)] max-w-none md:hidden" />
           <div className="md:order-1">
