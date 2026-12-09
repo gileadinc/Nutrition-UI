@@ -107,28 +107,10 @@ function Hero() {
           >
             Sign up as beta tester <span aria-hidden>↗</span>
           </BetaSignupButton>
-          <Link
-            to="/signin"
-            data-track="log_in"
-            className="inline-flex h-14 w-full items-center justify-center rounded-full border border-brand-navy text-base type-item-title text-brand-navy transition-colors hover:bg-brand-navy/5 md:h-auto md:w-auto md:rounded-none md:border-0 md:text-text-primary md:hover:bg-transparent md:hover:underline"
-          >
-            Log in
-          </Link>
-          <Link
-            to="/guest"
-            data-track="continue_guest"
-            className="hidden text-base type-item-title text-text-primary hover:underline md:inline"
-          >
-            Continue as guest
-          </Link>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
           It&apos;s all free.
-          <br className="md:hidden" /> Create an account to track your progress, or{" "}
-          <Link to="/guest" className="underline md:no-underline">
-            continue as a guest
-          </Link>
-          .
+          <br className="md:hidden" /> Join the beta to be among the first to try ForkThis!
         </p>
         {/* Phones: the salad sits under the buttons, bleeding off the right edge. */}
         <AppImage src={`${IMG}/salad.webp`} alt="" className="-mr-5 mt-8 ml-auto w-[80%] max-w-none self-end md:hidden" />
