@@ -31,10 +31,19 @@ export * as profileApi from "./endpoints/profile";
 export * as fitnessApi from "./endpoints/fitness";
 export * as foodsApi from "./endpoints/foods";
 export * as analyticsApi from "./endpoints/analytics";
+export * as nutritionApi from "./endpoints/nutrition";
+export * as adminImagesApi from "./endpoints/adminImages";
+export type {
+  Macros,
+  NutritionResult,
+  NutritionIngredientInput,
+  FoodSearchItem,
+} from "./endpoints/nutrition";
+export type { ImagePreview, ImageAssetType, ImageEntityType, ImageModel } from "./endpoints/adminImages";
 export * as customRecipesApi from "./endpoints/customRecipes";
 export type { BodyLog, BodyLogInput, WeighIn, Workout } from "./endpoints/fitness";
 export type { Food } from "./endpoints/foods";
-export type { CustomRecipeInput, RecipeReviewStatus, ServerCustomRecipe } from "./endpoints/customRecipes";
+export type { CustomRecipeInput, CustomRecipeIngredientInput, RecipeReviewStatus, ServerCustomRecipe } from "./endpoints/customRecipes";
 export * as onboardingApi from "./endpoints/onboarding";
 export * as ageGateApi from "./endpoints/ageGate";
 export type {
@@ -43,7 +52,11 @@ export type {
   CollectionDetailParams,
 } from "./endpoints/collections";
 export type { UpsertRatingInput } from "./endpoints/ratings";
-export type { AccountPrompt, FeatureGate } from "./endpoints/discovery";
+export type {
+  AccountPrompt,
+  DiscoverySearchResult,
+  FeatureGate,
+} from "./endpoints/discovery";
 export type {
   FirstTimeState,
   MealRecommendation,

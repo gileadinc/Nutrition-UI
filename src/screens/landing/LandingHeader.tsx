@@ -83,17 +83,12 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      {/* Desktop: full width with percentage padding, like the design (logo about 2.8% from the edge,
-          69px tall at 1512px wide), so it stays close to the edge on wide screens. */}
-      <div className="flex items-center gap-3 px-5 py-4 md:px-[clamp(20px,2.8vw,72px)] md:py-[5px]">
-        <Link
-          to="/"
-          aria-label="ForkThis! home"
-          className="mr-auto text-brand-navy md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
-        >
+      {/* The logo sits in the header at every size; desktop also repeats it, larger, in the hero. */}
+      <div className="flex items-center justify-between gap-3 px-5 py-4 lg:justify-end lg:px-[clamp(20px,2.8vw,72px)] lg:py-[5px]">
+        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy [&_img]:h-11 lg:[&_img]:h-[clamp(40px,3.2vw,60px)]">
           <Brand />
         </Link>
-        <BetaSignupButton className="hidden items-center gap-4 rounded-full bg-primary px-8 py-3.5 text-sm font-normal text-white transition-opacity hover:opacity-90 md:inline-flex">
+        <BetaSignupButton className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm">
           Sign up as beta tester <span aria-hidden>↗</span>
         </BetaSignupButton>
         <button

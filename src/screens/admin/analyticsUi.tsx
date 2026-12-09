@@ -77,6 +77,50 @@ export function countryLabel(code: string): string {
   }
 }
 
+/** Horizontal bars with a count and share, for lists that are too long for a donut. */
+export function BarList({ rows }: { rows: { label: string; value: number; share: number }[] }) {
+  if (!rows.length) return <EmptyNote>Nothing recorded in this period.</EmptyNote>;
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <ul className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+      {rows.map((r) => (
+        <li key={r.label}>
+          <div className="flex justify-between gap-2">
+            <span className="truncate text-text-primary">{r.label}</span>
+            <span className="tabular-nums text-text-secondary">
+              {num(r.value)} · {Math.round(r.share)}%
+            </span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-navy-soft">
+            <div className="h-full rounded-full bg-accent-graphic" style={{ width: `${(r.value / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "3m 5s" from seconds. */
+export function duration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "–";
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${s % 60}s`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+/** The credit the location database's licence requires wherever countries or cities are shown. */
+export function GeoCredit({ className }: { className?: string }) {
+  return (
+    <p className={cn("text-[11px] text-text-secondary", className)}>
+      <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="underline">
+        IP Geolocation by DB-IP
+      </a>
+    </p>
+  );
+}
+
 export const shortDate = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 

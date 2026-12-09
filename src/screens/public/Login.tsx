@@ -6,7 +6,7 @@ import { OnboardingDesktopFrame } from "@/components/Onboarding";
 import { Logo } from "@/components/Shell/Logo";
 import { AppTextField, AppleLogo, GoogleLogo } from "@/components/TextField";
 import { authApi, getErrorMessage } from "@/lib/api";
-import { APPLE_SIGN_IN_ENABLED } from "@/lib/auth";
+import { APPLE_SIGN_IN_ENABLED, postSignInPath } from "@/lib/auth";
 import { Link, useNavigate, useSearchParam } from "@/lib/nav";
 import { isValidEmail } from "@/lib/nutrition";
 import { completeSignIn, syncOnboardingToProfile } from "@/lib/store";
@@ -55,7 +55,7 @@ export function LoginScreen() {
         return;
       }
       void syncOnboardingToProfile();
-      navigate(next ?? "/home");
+      navigate(postSignInPath(next));
     } catch (err) {
       setPasswordError(getErrorMessage(err));
       setBusy(false);

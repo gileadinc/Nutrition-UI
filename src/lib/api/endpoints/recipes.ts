@@ -1,3 +1,4 @@
+import { authHeader } from "@/lib/auth";
 import { apiClient } from "../client";
 import type { Paginated, Recipe } from "../models";
 import { toQuery, type ListParams } from "./query";
@@ -12,7 +13,10 @@ export function listRecipes(params?: RecipeListParams): Promise<Paginated<Recipe
 }
 
 export function getRecipe(recipeId: string): Promise<Recipe> {
-  return apiClient.get<Recipe>(`/api/recipes/${encodeURIComponent(recipeId)}`);
+  // The bearer token is what lets the backend record this as a "recently viewed" item.
+  return apiClient.get<Recipe>(`/api/recipes/${encodeURIComponent(recipeId)}`, {
+    headers: authHeader(),
+  });
 }
 
 export function getSimilarRecipes(recipeId: string, limit = 4): Promise<Recipe[]> {

@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import { adminImagesApi } from "@/lib/api";
+import { useApiResource } from "@/lib/hooks";
+import { ROUTES } from "@/lib/constants/routes";
+import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type RuleKey } from "./settingsStore";
 import { BTN_LIGHT, CARD, Chip, EmptyNote, FIELD } from "./ui";
@@ -141,8 +145,7 @@ export function SettingsScreen() {
             </div>
             <div className="mt-5 border-t border-border-divider pt-4">
               <p className="text-[13px] font-semibold text-text-primary">Image model</p>
-              <p className="mt-0.5 text-sm text-text-primary">Not configured — generation is simulated</p>
-              <p className="text-[11px] text-text-secondary">Set when a real image provider is connected to the API.</p>
+              <ImageModelSummary />
             </div>
           </section>
 
@@ -161,5 +164,28 @@ export function SettingsScreen() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The model the image service is actually using, read from its config. */
+function ImageModelSummary() {
+  const cfg = useApiResource(() => adminImagesApi.getConfig(), []);
+  if (cfg.error) return <p role="alert" className="mt-0.5 text-sm text-error-ink">Couldn’t load the image model. {cfg.error}</p>;
+  if (!cfg.data) return <p className="mt-0.5 text-sm text-text-secondary">Loading…</p>;
+  const label = (key?: string) => cfg.data?.models.find((m) => m.key === key)?.label ?? key ?? "—";
+  const { activeModelKey, fallbackModelKey } = cfg.data.config;
+  return (
+    <>
+      <p className="mt-0.5 text-sm text-text-primary">
+        {label(activeModelKey)} <span className="text-text-secondary">· backup {label(fallbackModelKey)}</span>
+      </p>
+      <p className="text-[11px] text-text-secondary">
+        Change it on the Studio’s{" "}
+        <Link to={`${ROUTES.adminStudio}?tab=style`} className="underline">
+          Style tab
+        </Link>
+        .
+      </p>
+    </>
   );
 }

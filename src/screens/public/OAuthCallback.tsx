@@ -5,7 +5,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { OnboardingFrame } from "@/components/Onboarding";
 import { authApi, getErrorMessage } from "@/lib/api";
-import { consumePendingSocialSignIn } from "@/lib/auth";
+import { consumePendingSocialSignIn, postSignInPath } from "@/lib/auth";
 import { useNavigate, useSearchParams } from "@/lib/nav";
 import { completeSignIn, syncOnboardingToProfile } from "@/lib/store";
 import { safeNext } from "./Login";
@@ -41,7 +41,7 @@ export function OAuthCallbackScreen() {
         const res = await authApi.exchangeOAuthCode({ code, redirectUri: pending.redirectUri });
         if (!(await completeSignIn(res))) throw new Error("The provider didn't return a session.");
         void syncOnboardingToProfile();
-        navigate(safeNext(pending.next) ?? "/home", { replace: true });
+        navigate(postSignInPath(safeNext(pending.next)), { replace: true });
       } catch (err) {
         setError(getErrorMessage(err));
       }

@@ -222,8 +222,14 @@ export function SearchScreen() {
     hacks: Hit[];
     recipes: Hit[];
     error: string | null;
-  }>({ forQuery: "", hacks: [], recipes: [], error: null });
-  const { coords } = useUserLocation();
+    /** The query needs a location ("near me") and none was sent. */
+    locationRequired: boolean;
+    /** The backend's own words for "nothing matched". */
+    message: string | null;
+  }>({ forQuery: "", hacks: [], recipes: [], error: null, locationRequired: false, message: null });
+  const { coords, request: requestLocation } = useUserLocation();
+  const latitude = coords?.latitude;
+  const longitude = coords?.longitude;
   const hacksRes = useAllFastHacks(nearParams(coords));
   const recipesRes = useAllRecipes();
 
@@ -235,10 +241,19 @@ export function SearchScreen() {
       .searchDiscovery({
         query: debouncedTerms,
         limit: 30,
-        type: scope === "recipes" ? "recipe" : scope === "hacks" ? "menu_item" : undefined,
+        scope,
+        latitude,
+        longitude,
       })
       .then((res) => {
-        if (!off) setState({ forQuery: debouncedTerms + scope, ...toHits(res.items), error: null });
+        if (!off)
+          setState({
+            forQuery: debouncedTerms + scope,
+            ...toHits(res.items),
+            error: null,
+            locationRequired: res.locationRequired === true,
+            message: res.fallback?.message ?? res.extractedFilters?.fallbackMessage ?? null,
+          });
       })
       .catch((err) => {
         if (!off)
@@ -247,12 +262,14 @@ export function SearchScreen() {
             hacks: [],
             recipes: [],
             error: getErrorMessage(err),
+            locationRequired: false,
+            message: null,
           });
       });
     return () => {
       off = true;
     };
-  }, [debouncedTerms, scope]);
+  }, [debouncedTerms, scope, latitude, longitude]);
 
   // The catalogue: used when the query has no free-text words ("high protein") and for "Fits your day".
   const catalogue = useMemo(
@@ -422,11 +439,23 @@ export function SearchScreen() {
               />
             </span>
             <p className="mt-2 text-sm type-section-title text-text-primary">
-              Nothing matched “{q}”
+              {byText && state.locationRequired ? "Where are you?" : <>Nothing matched “{q}”</>}
             </p>
             <p className="mt-1 text-[13px] type-meta text-text-secondary">
-              Try a shorter phrase, or browse the full catalogues.
+              {byText && state.locationRequired
+                ? "This search is about places near you. Share your location and we’ll look nearby."
+                : (byText && state.message) ||
+                  "Try a shorter phrase, or browse the full catalogues."}
             </p>
+            {byText && state.locationRequired && (
+              <button
+                type="button"
+                onClick={requestLocation}
+                className="tap-24 mt-3 text-[13px] type-button text-primary"
+              >
+                Use my location
+              </button>
+            )}
             <div className="mt-4 flex justify-center gap-3">
               <Link to="/fast-hacks" className="tap-24 text-[13px] type-button text-primary">
                 Browse Fast Hacks

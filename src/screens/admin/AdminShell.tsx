@@ -52,6 +52,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: "Overview", icon: "home", to: ROUTES.admin },
       { label: "People", icon: "person", to: ROUTES.adminPeople },
+      { label: "Traffic", icon: "chartIncrease", to: ROUTES.adminTraffic },
       { label: "Content", icon: "chartBar", to: ROUTES.adminContent },
     ],
   },

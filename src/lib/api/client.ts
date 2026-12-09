@@ -5,6 +5,58 @@ import type { ApiEnvelope } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 15000;
 
+/** Reads a human message from whatever error shape a service returns (`message`, `error`, `detail`, `errors`). */
+function bodyMessage(body: unknown): string | null {
+  if (typeof body === "string") return body.trim() || null;
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  for (const key of ["message", "error", "detail", "errorMessage", "error_description"]) {
+    const v = b[key];
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (v && typeof v === "object") {
+      const nested = bodyMessage(v);
+      if (nested) return nested;
+    }
+  }
+  if (Array.isArray(b.errors)) {
+    const parts = b.errors.map((e) => bodyMessage(e)).filter(Boolean);
+    if (parts.length) return parts.join(" ");
+  }
+  return null;
+}
+
+/** The server's own message when it sent one, otherwise a plain-language message for the status code. */
+function statusMessage(status: number, body: unknown): string {
+  const fromServer = bodyMessage(body);
+  if (fromServer && !/^(forbidden|unauthorized|internal server error|bad request|not found)$/i.test(fromServer)) return fromServer;
+  switch (status) {
+    case 400:
+      return fromServer ? `The request wasn’t valid: ${fromServer}.` : "The request wasn’t valid. Check what you entered and try again.";
+    case 401:
+      return "Your session has expired or isn’t allowed to do this. Sign in again.";
+    case 403:
+      return "You don’t have permission to do this.";
+    case 404:
+      return "That wasn’t found. It may have been moved or deleted.";
+    case 408:
+      return "The request timed out. Please try again.";
+    case 413:
+      return "That file is too large to upload.";
+    case 422:
+      return "Some of the details aren’t valid. Check them and try again.";
+    case 429:
+      return "Too many requests right now. Wait a moment and try again.";
+    case 502:
+    case 503:
+    case 504:
+      return "The service is temporarily unavailable. Try again in a moment.";
+    default:
+      return status >= 500
+        ? "The server hit an error. Try again, and tell us if it keeps happening."
+        : `Request failed (status ${status}).`;
+  }
+}
+
 export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   timeoutMs?: number;
@@ -137,25 +189,26 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // Backend error envelope: { success: false, message, statusCode, details? }.
     // Older mock responses used a nested { error: { code, message, details } }.
     const legacy = payload.error;
-    throw new ApiError(
-      legacy?.message ?? payload.message ?? `Request failed with status ${response.status}.`,
-      {
-        kind: "api",
-        status: payload.statusCode ?? response.status,
-        code: legacy?.code,
-        details: legacy?.details ?? payload.details,
-      },
-    );
-  }
-
-  if (!response.ok) {
-    throw new ApiError(`Request failed with status ${response.status}.`, {
+    throw new ApiError(legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
       kind: "api",
-      status: response.status,
+      status: payload.statusCode ?? response.status,
+      code: legacy?.code,
+      details: legacy?.details ?? payload.details,
     });
   }
 
-  if (payload && payload.success === true) {
+  if (!response.ok) {
+    // Other services (e.g. the AWS image/nutrition deployment) don't use the envelope above.
+    throw new ApiError(statusMessage(response.status, payload), {
+      kind: "api",
+      status: response.status,
+      details: payload,
+    });
+  }
+
+  // `{ success: true, data }` is unwrapped. Some services (the image/nutrition API) put the fields
+  // next to `success` with no `data` key, so those are returned whole.
+  if (payload && payload.success === true && "data" in payload) {
     return payload.data;
   }
 
