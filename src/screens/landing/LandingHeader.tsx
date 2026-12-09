@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { BetaSignupButton } from "./BetaSignup";
 import { Brand } from "./Brand";
 
 const NAV = [
@@ -94,13 +95,9 @@ export function LandingHeader() {
         >
           Log in
         </Link>
-        <Link
-          to="/signup"
-          data-track="sign_up"
-          className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm"
-        >
-          Sign up free <span aria-hidden>↗</span>
-        </Link>
+        <BetaSignupButton className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm">
+          Sign up as beta tester <span aria-hidden>↗</span>
+        </BetaSignupButton>
         <button
           type="button"
           aria-label="Open navigation"

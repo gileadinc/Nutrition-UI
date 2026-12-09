@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
+import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
@@ -98,16 +99,14 @@ function Hero() {
           peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
         <div className="mt-7 flex w-full flex-col items-stretch gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center md:justify-center md:gap-6">
-          <Link
-            to="/signup"
-            data-track="sign_up"
+          <BetaSignupButton
             className={cn(
               CTA,
               "w-full bg-primary text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base md:font-normal",
             )}
           >
-            Sign up for free <span aria-hidden>↗</span>
-          </Link>
+            Sign up as beta tester <span aria-hidden>↗</span>
+          </BetaSignupButton>
           <Link
             to="/signin"
             data-track="log_in"
