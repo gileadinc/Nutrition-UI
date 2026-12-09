@@ -82,18 +82,25 @@ export function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      {/* Mobile: logo sits in the header. Desktop: it sits in the hero above the headline. */}
+      {/* The logo sits in the header at every size; desktop also repeats it, larger, in the hero. */}
       <div className="flex items-center justify-between gap-3 px-5 py-4 lg:justify-end lg:px-[clamp(20px,2.8vw,72px)] lg:py-[5px]">
-        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy lg:hidden [&_img]:h-11">
+        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy [&_img]:h-11 lg:[&_img]:h-[clamp(40px,3.2vw,60px)]">
           <Brand />
         </Link>
-        <a
-          href="#contact"
-          data-track="join_beta"
-          className="inline-flex items-center rounded-full bg-brand-navy px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm"
+        <Link
+          to="/signin"
+          data-track="log_in"
+          className="hidden px-3 py-3.5 text-sm font-normal text-brand-navy hover:underline md:inline-flex"
         >
-          Join the beta
-        </a>
+          Log in
+        </Link>
+        <Link
+          to="/signup"
+          data-track="sign_up"
+          className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm"
+        >
+          Sign up free <span aria-hidden>↗</span>
+        </Link>
         <button
           type="button"
           aria-label="Open navigation"
