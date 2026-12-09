@@ -203,7 +203,8 @@ export function TrackingSection() {
         </h2>
         <div className="relative mt-10 md:mt-14">
           <div className="mx-0 overflow-x-auto px-1 pb-6 [scrollbar-width:none] md:mx-0 md:overflow-visible md:p-0">
-          <div className="grid w-[740px] grid-cols-12 gap-3 rounded-[2rem] bg-white p-3 shadow-[0_24px_80px_-28px_rgba(27,58,107,0.4)] [zoom:0.72] md:w-auto md:[zoom:1]">
+          <div className="flex w-max items-stretch gap-3 rounded-[2rem] bg-white p-3 shadow-[0_24px_80px_-28px_rgba(27,58,107,0.4)] [zoom:0.72] md:block md:w-auto md:items-start md:[zoom:1]">
+            <div className="grid w-[716px] grid-cols-12 gap-3 md:w-auto">
             {/* Protein & macros: rings, the balance dial and today's total. */}
             <div className={cn(CARD, "col-span-8")}>
               <h3 className={TITLE}>Protein &amp; macro tracker</h3>
@@ -299,6 +300,9 @@ export function TrackingSection() {
               </div>
             </div>
 
+            </div>
+            {/* Last column of the sideways scroll on a phone: Medication + Movement on row 1, Calories + Breakfast on row 2. On iPad/desktop it is the original bottom row. */}
+            <div className="grid w-[480px] grid-cols-6 gap-3 md:content-start md:mt-3 md:w-auto md:grid-cols-12">
             <div className={cn(CARD, "col-span-3")}>
               <h3 className={TITLE}>Medication tracker</h3>
               <p className={cn(BODY, "mt-1 text-xs")}>
@@ -397,10 +401,11 @@ export function TrackingSection() {
                 </ul>
               </div>
             </div>
+            </div>
           </div>
           </div>
-          {/* The design fades the panel out at the bottom. */}
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 rounded-b-[2rem] bg-gradient-to-t from-white via-white/85 to-transparent" />
+          {/* The design fades the panel out at the bottom (iPad and desktop; on a phone the second page is a screen of its own). */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/4 md:block rounded-b-[2rem] bg-gradient-to-t from-white via-white/85 to-transparent" />
         </div>
       </div>
     </section>

@@ -24,11 +24,13 @@ import {
   unitsFor,
   useCustomRecipe,
   type CustomRecipe,
+  applyNutritionResults,
+  toNutritionInput,
   type IngredientUnit,
   type Macros,
   type RecipeIngredient,
 } from "@/lib/store/customRecipes";
-import { fitnessApi, foodsApi } from "@/lib/api";
+import { fitnessApi, foodsApi, getErrorMessage, isApiError, nutritionApi, type NutritionResult } from "@/lib/api";
 import { useApiResource, useDebouncedValue } from "@/lib/hooks";
 import { toast, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -129,6 +131,9 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const [pasteText, setPasteText] = useState("");
   const [review, setReview] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [calc, setCalc] = useState<NutritionResult | null>(null);
+  const [calcBusy, setCalcBusy] = useState(false);
+  const [calcError, setCalcError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const titleId = "custom-recipe-editor-title";
 
@@ -148,6 +153,35 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
     setDraft((d) => ({ ...d, ingredients: d.ingredients.filter((x) => x.id !== id) }));
 
   const nutrition = useMemo(() => recipeNutrition(draft), [draft]);
+
+  async function calculate() {
+    if (calcBusy || draft.ingredients.length === 0) return;
+    setCalcBusy(true);
+    setCalcError(null);
+    try {
+      const res = await nutritionApi.calculateIngredients(draft.ingredients.map(toNutritionInput));
+      setCalc(res);
+      setDraft((d) => ({ ...d, ingredients: applyNutritionResults(d.ingredients, res.ingredients) }));
+    } catch (e) {
+      setCalc(null);
+      const status = isApiError(e) ? e.status : undefined;
+      setCalcError(
+        status === 401
+          ? "Please sign in again to calculate nutrition."
+          : status === 404
+            ? "The nutrition service couldn’t be reached. Try again in a moment."
+            : status === 422
+              ? `Some ingredients couldn’t be read. ${getErrorMessage(e)}`
+              : getErrorMessage(e),
+      );
+    } finally {
+      setCalcBusy(false);
+    }
+  }
+  const calcEstimated = calc?.ingredients.some((r) => r.gramsEstimated);
+  const calcRequired = calc?.attributions.filter((a) => a.required) ?? [];
+  const calcNotCounted = calc && !calc.complete ? (calc.unmatched.length > 0 ? calc.unmatched : calc.notCounted) : [];
+  const aiNames = draft.ingredients.filter((i) => i.calc?.aiEstimated).map((i) => i.calc?.matchName ?? i.name);
   const problems = useMemo(() => recipeProblems(draft), [draft]);
   const err = (k: keyof typeof PROBLEM_TEXT) =>
     tried && problems.includes(k) ? PROBLEM_TEXT[k] : undefined;
@@ -469,6 +503,54 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                 still save.
               </Notice>
             )}
+            <div className="flex flex-col gap-2 rounded-xl bg-navy-soft p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-onb-meta type-meta text-text-secondary">
+                  Look up each ingredient in the nutrition database (USDA and Open Food Facts).
+                </p>
+                <SecondaryButton
+                  label={calcBusy ? "Calculating…" : calc ? "Recalculate" : "Calculate nutrition"}
+                  onPress={() => void calculate()}
+                />
+              </div>
+              {calcError && (
+                <p role="alert" className="text-onb-meta type-meta text-error-ink">
+                  {calcError}
+                </p>
+              )}
+              {calcNotCounted.length > 0 && (
+                <p className="text-onb-meta type-button text-accent-ink">Not counted: {calcNotCounted.join(", ")}</p>
+              )}
+              {calcEstimated && <p className="text-onb-meta type-meta text-text-secondary">Some amounts estimated.</p>}
+              {aiNames.length > 0 && (
+                <p className="text-onb-meta type-meta text-text-secondary">AI estimated — verify: {aiNames.join(", ")}.</p>
+              )}
+              {calc?.warnings.map((w) => (
+                <p key={w} className="text-onb-meta type-meta text-text-secondary">
+                  {w}
+                </p>
+              ))}
+              {calc?.ingredients.map((row, idx) =>
+                row.warnings?.map((w) => (
+                  <p key={`${idx}-${w}`} className="text-onb-meta type-meta text-text-secondary">
+                    {row.input.name ?? row.input.text}: {w}
+                  </p>
+                )),
+              )}
+              {calcRequired.map((a) => (
+                <p key={a.source} className="text-onb-meta type-meta text-text-secondary">
+                  {a.text}
+                  {a.url && (
+                    <>
+                      {" "}
+                      <a href={a.url} target="_blank" rel="noreferrer" className="underline">
+                        {a.name}
+                      </a>
+                    </>
+                  )}
+                </p>
+              ))}
+            </div>
             <p className="text-onb-meta type-meta text-text-secondary">
               These are estimates. Check labels if you need exact figures, and follow your care
               team&apos;s guidance.
@@ -617,8 +699,16 @@ function IngredientRow({
           <p className="text-onb-meta type-meta text-text-secondary">
             {source === "none"
               ? "No nutrition yet"
-              : `${Math.round(macros.calories)} kcal · ${Math.round(macros.protein)}g protein · ${source === "typed" ? "your values" : "estimate"}`}
+              : `${Math.round(macros.calories)} kcal · ${Math.round(macros.protein)}g protein · ${i.calc ? "from the nutrition database" : source === "typed" ? "your values" : "estimate"}`}
           </p>
+          {i.calc?.aiEstimated && (
+            <p className="text-onb-meta type-button text-accent-ink">AI estimated — verify</p>
+          )}
+          {i.calc?.warnings?.map((w) => (
+            <p key={w} className="text-onb-meta type-meta text-text-secondary">
+              {w}
+            </p>
+          ))}
         </div>
         <button
           type="button"

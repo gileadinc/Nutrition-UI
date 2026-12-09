@@ -43,7 +43,7 @@ export type { ImagePreview, ImageAssetType, ImageEntityType, ImageModel } from "
 export * as customRecipesApi from "./endpoints/customRecipes";
 export type { BodyLog, BodyLogInput, WeighIn, Workout } from "./endpoints/fitness";
 export type { Food } from "./endpoints/foods";
-export type { CustomRecipeInput, RecipeReviewStatus, ServerCustomRecipe } from "./endpoints/customRecipes";
+export type { CustomRecipeInput, CustomRecipeIngredientInput, RecipeReviewStatus, ServerCustomRecipe } from "./endpoints/customRecipes";
 export * as onboardingApi from "./endpoints/onboarding";
 export * as ageGateApi from "./endpoints/ageGate";
 export type {

@@ -11,10 +11,12 @@ import {
   customRecipesApi,
   fitnessApi,
   type CustomRecipeInput,
+  type CustomRecipeIngredientInput,
   type Food as ApiFood,
   type RecipeReviewStatus,
   type ServerCustomRecipe,
 } from "@/lib/api";
+import { toCustomRecipeIngredient, type IngredientResult } from "@/lib/api/endpoints/nutrition";
 import { background, isSignedIn, pullOnce } from "./serverSync";
 
 export interface Macros {
@@ -35,6 +37,22 @@ export interface RecipeIngredient {
   unit: IngredientUnit;
   /** Values typed by the person for the amount above; null = use the estimate. */
   macros: Macros | null;
+  /** Set when the nutrition calculator worked this row out; sent to the server as the row's own values. */
+  calc?: IngredientCalc;
+}
+
+/** One row of a nutrition-calculator result, as kept on the ingredient (nulls already dropped). */
+export interface IngredientCalc {
+  /** The food it matched, used as the saved ingredient name. */
+  matchName?: string;
+  grams?: number;
+  fiber?: number;
+  sugar?: number;
+  saturatedFat?: number;
+  sodiumMg?: number;
+  /** A model guess rather than a database match: show "AI estimated — verify". */
+  aiEstimated?: boolean;
+  warnings?: string[];
 }
 
 export interface CustomRecipe {
@@ -416,6 +434,25 @@ function toServer(r: CustomRecipe): CustomRecipeInput {
     ingredients: r.ingredients.map((i) => {
       const { macros, source } = ingredientMacros(i);
       const g = gramsOf(i);
+      // Rows worked out by the nutrition calculator go to the server as their own per-ingredient values, with no foodId.
+      if (i.calc && source === "typed") {
+        const c = i.calc;
+        const row = {
+          name: c.matchName || i.name,
+          grams: c.grams ?? (g !== null ? Math.round(g * 10) / 10 : undefined),
+          quantity: i.quantity ?? undefined,
+          unit: i.quantity !== null ? i.unit : undefined,
+          calories: Math.round(macros.calories),
+          protein: Math.round(macros.protein * 10) / 10,
+          carbs: Math.round(macros.carbs * 10) / 10,
+          fat: Math.round(macros.fat * 10) / 10,
+          fiber: c.fiber,
+          sugar: c.sugar,
+          saturatedFat: c.saturatedFat,
+          sodiumMg: c.sodiumMg,
+        };
+        return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as CustomRecipeIngredientInput;
+      }
       return {
         name: i.name,
         ...(i.refId?.startsWith(API_FOOD) ? { foodId: i.refId.slice(API_FOOD.length) } : {}),
@@ -432,6 +469,41 @@ function toServer(r: CustomRecipe): CustomRecipeInput {
       };
     }),
   };
+}
+
+/** What the nutrition API needs to work out one ingredient row. */
+export function toNutritionInput(i: RecipeIngredient) {
+  const g = gramsOf(i);
+  return {
+    name: i.name,
+    ...(i.quantity !== null ? { quantity: i.quantity, unit: i.unit } : {}),
+    ...(g !== null && i.unit === "g" ? { grams: g } : {}),
+  };
+}
+
+/** Copy a calculator result onto the draft's rows (same order). Rows the API couldn't count keep what they had. */
+export function applyNutritionResults(ingredients: RecipeIngredient[], rows: IngredientResult[]): RecipeIngredient[] {
+  return ingredients.map((ing, idx) => {
+    const row = rows[idx];
+    if (!row || (row.status !== "matched" && row.status !== "ai_estimated") || !row.nutrition) return ing;
+    const mapped = toCustomRecipeIngredient(row);
+    const m = row.nutrition;
+    const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+    return {
+      ...ing,
+      macros: { calories: n(m.calories), protein: n(m.protein), carbs: n(m.carbs), fat: n(m.fat) },
+      calc: {
+        matchName: row.match?.description || undefined,
+        grams: mapped.grams,
+        fiber: mapped.fiber,
+        sugar: mapped.sugar,
+        saturatedFat: mapped.saturatedFat,
+        sodiumMg: mapped.sodiumMg,
+        aiEstimated: row.status === "ai_estimated" || undefined,
+        warnings: row.warnings?.length ? row.warnings : undefined,
+      },
+    };
+  });
 }
 
 const REVIEW_STATUSES: RecipeReviewStatus[] = ["IN_REVIEW", "PUBLISHED", "REJECTED"];

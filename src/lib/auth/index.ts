@@ -5,6 +5,7 @@ export {
   isAuthenticated,
   subscribe,
   authHeader,
+  idTokenHeader,
 } from "./session";
 export type { AuthSession, SignInTokens } from "./session";
 export { useSession } from "./useSession";
