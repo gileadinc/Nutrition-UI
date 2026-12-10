@@ -249,7 +249,7 @@ function Features() {
         <FeatureCard
           lead="Cook"
           leadClass="text-[#f26a1b]"
-          body="From meal-preps to family dinners, find low calorie, high protein recipes that work for your real life."
+          body="From meal prep to family dinners, find low calorie, high protein recipes that work for your real life."
         >
           <CardPhoto src={`${IMG}/card-cook.webp`} />
         </FeatureCard>
@@ -369,11 +369,11 @@ function RecipesAndHacks() {
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
           <h3 className="text-[2rem] type-body leading-[1.02] tracking-[-0.05em] text-text-primary md:text-[2.25rem] md:leading-[1.05] md:tracking-[-0.04em]">
-            Same cravings.
-            <br className="md:hidden" /> <span className="text-accent-graphic">A better fit.</span>
+            Same restaurants.
+            <br className="md:hidden" /> <span className="text-accent-graphic">Smarter orders.</span>
           </h3>
           <p className="mt-3 text-[14px] leading-[1.3] type-meta text-text-secondary md:text-base md:leading-normal">
-            ForkThis! has hundreds of fast-food and restaurant hacks with low calorie,
+            ForkThis! has hundreds of fast food and restaurant hacks with low calorie,
             protein-focused orders to help you stay on track.
           </p>
           <p className="mt-4 flex items-center gap-2 border-b border-border-divider pb-2 text-xs uppercase tracking-[0.04em] text-text-primary md:mt-5 md:pb-3 md:tracking-[0.14em] md:text-text-secondary">
@@ -412,12 +412,12 @@ function RecipesAndHacks() {
             <h2 className="text-[42px] leading-[0.9] tracking-[-0.06em] text-brand-navy type-numeral md:text-[clamp(88px,9.5vw,150px)]">
               Recipes
             </h2>
-            <h3 className="mt-4 text-[17px] font-semibold leading-tight tracking-[-0.02em] text-text-primary md:mt-5 md:text-[22px] md:font-light">
-              Explore hundreds of flavorful recipes for every kind of day
+            <h3 className="mt-4 text-[17px] font-light leading-tight tracking-[-0.02em] text-text-primary md:mt-5 md:text-[22px]">
+              Explore hundreds of flavorful recipes
             </h3>
             <p className="mt-3 max-w-md text-sm type-meta text-text-secondary">
-              From quick meals and family dinners to meal prep, comfort food, and healthier takes on
-              the foods you already love.
+              Making everyday cooking easier, with quick meals, family favorites, meal prep inspiration,
+              and delicious comfort food with a healthier twist.
             </p>
             <a href="#contact" data-track="try_recipes_beta" className={cn(CTA, BETA_CTA, "bg-brand-navy text-white hover:opacity-90")}>
               Try recipes in beta <span aria-hidden className="hidden md:inline">↗</span>
@@ -431,11 +431,11 @@ function RecipesAndHacks() {
             <h2 className="text-[42px] leading-[0.9] tracking-[-0.06em] text-accent type-numeral md:text-[clamp(88px,9.5vw,150px)]">
               Hacks
             </h2>
-            <h3 className="mt-4 text-[17px] font-semibold leading-tight tracking-[-0.02em] text-text-primary md:mt-5 md:text-xl md:font-light">
-              Same cravings. A better fit.
+            <h3 className="mt-4 text-[17px] font-light leading-tight tracking-[-0.02em] text-text-primary md:mt-5 md:text-xl">
+              Same restaurants. Smarter orders.
             </h3>
             <p className="mt-3 max-w-md text-sm type-meta text-text-secondary">
-              ForkThis! has hundreds of fast-food and restaurant hacks with low calorie,
+              ForkThis! has hundreds of fast food and restaurant hacks with low calorie,
               protein-focused orders to help you stay on track.
             </p>
             <p className="mt-5 max-w-md border-b border-border-divider pb-2 text-xs uppercase tracking-[0.04em] text-text-primary">
@@ -474,7 +474,7 @@ function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?
 
 const TEAM_COPY = [
   "We created ForkTHIS! to make healthy living simpler, more realistic, and sustainable for everyone. By combining the best features of nutrition, fitness, and wellness resources into one easy-to-use platform, we’re taking the guesswork out of building a healthier lifestyle.",
-  "ForkTHIS! was born from two unique perspectives: someone who has personally experienced significant weight loss and the challenges of maintaining long-term lifestyle changes, and a plastic surgeon who supports patients before, during, and after their weight-loss journeys.",
+  "ForkTHIS! was born from two unique perspectives: someone who has personally experienced significant weight loss and the challenges of maintaining long-term lifestyle changes, and a plastic surgeon who supports patients before, during, and after their weight loss journeys.",
   "Together, we recognized a gap. While countless resources exist for tracking calories, managing diets, and monitoring fitness, few provide the guidance and flexibility needed to support every stage of a person’s health journey. We wanted to change that by creating a platform that meets people where they are, regardless of their experience, starting point, or goals.",
   "Whether you’re looking to eat better, move more, build healthier habits, lose weight, maintain your progress, or prepare for and recover from bariatric or body-contouring surgery, ForkTHIS! brings the tools you need together in one place.",
   "From small everyday changes to major life transformations, our mission is to make healthy living easier to understand, personalize, and maintain—at every stage of life.",

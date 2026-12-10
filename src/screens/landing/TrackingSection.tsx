@@ -199,7 +199,7 @@ export function TrackingSection() {
         <h2 className="mx-auto max-w-2xl px-3 text-left text-[34px] md:text-center md:max-w-none md:px-0 type-body leading-[1.15] tracking-tight md:text-[clamp(48px,5.8vw,112px)] md:leading-[1.18]">
           <strong className="type-display text-brand-navy">ForkThis!</strong> keeps you on{" "}
           <br className="hidden md:inline" />
-          track, all in one place.
+          track, all in one app.
         </h2>
         <div className="relative mt-10 md:mt-14">
           <div className="mx-0 overflow-x-auto px-1 pb-6 [scrollbar-width:none] md:mx-0 md:overflow-visible md:p-0">

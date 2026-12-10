@@ -11,7 +11,7 @@ const PAGES = [
   {
     image: `${ONB}/intro-cook-v3`,
     heading: "CookThis!",
-    body: "From meal-preps to family dinners, find low calorie, high protein recipes that work for your real life.",
+    body: "From meal prep to family dinners, find low calorie, high protein recipes that work for your real life.",
   },
   {
     image: `${ONB}/intro-hack-v3`,
