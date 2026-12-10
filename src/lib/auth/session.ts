@@ -114,6 +114,13 @@ export function subscribe(listener: Listener): () => void {
   };
 }
 
+/** Authorization header carrying the ID token. The nutrition API rejects access tokens with 401. */
+export function idTokenHeader(): Record<string, string> {
+  const { idToken, accessToken } = getSession();
+  const token = idToken ?? accessToken;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 /** Authorization header for authenticated requests, or an empty object. */
 export function authHeader(): Record<string, string> {
   const token = getSession().accessToken;

@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
+import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
@@ -98,38 +99,18 @@ function Hero() {
           peptide calendars, and helpful reminders to keep you on track toward your goals.
         </p>
         <div className="mt-7 flex w-full flex-col items-stretch gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center md:justify-center md:gap-6">
-          <Link
-            to="/signup"
-            data-track="sign_up"
+          <BetaSignupButton
             className={cn(
               CTA,
               "w-full bg-primary text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base md:font-normal",
             )}
           >
-            Sign up for free <span aria-hidden>↗</span>
-          </Link>
-          <Link
-            to="/signin"
-            data-track="log_in"
-            className="inline-flex h-14 w-full items-center justify-center rounded-full border border-brand-navy text-base type-item-title text-brand-navy transition-colors hover:bg-brand-navy/5 md:h-auto md:w-auto md:rounded-none md:border-0 md:text-text-primary md:hover:bg-transparent md:hover:underline"
-          >
-            Log in
-          </Link>
-          <Link
-            to="/guest"
-            data-track="continue_guest"
-            className="hidden text-base type-item-title text-text-primary hover:underline md:inline"
-          >
-            Continue as guest
-          </Link>
+            Sign up as beta tester <span aria-hidden>↗</span>
+          </BetaSignupButton>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
           It&apos;s all free.
-          <br className="md:hidden" /> Create an account to track your progress, or{" "}
-          <Link to="/guest" className="underline md:no-underline">
-            continue as a guest
-          </Link>
-          .
+          <br className="md:hidden" /> Join the beta to be among the first to try ForkThis!
         </p>
         {/* Phones: the salad sits under the buttons, bleeding off the right edge. */}
         <AppImage src={`${IMG}/salad.webp`} alt="" className="-mr-5 mt-8 ml-auto w-[80%] max-w-none self-end md:hidden" />

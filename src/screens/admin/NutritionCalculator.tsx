@@ -54,6 +54,9 @@ export function NutritionCalculator({
   }
 
   const estimated = result?.ingredients.some((i) => i.gramsEstimated);
+  const aiRows = (result?.ingredients ?? [])
+    .filter((i) => i.status === "ai_estimated")
+    .map((i) => i.match?.description ?? i.input.text ?? i.input.name ?? "ingredient");
   const required = result?.attributions.filter((a) => a.required) ?? [];
 
   return (
@@ -110,6 +113,9 @@ export function NutritionCalculator({
             <p className="mt-2 text-xs font-semibold text-accent-ink">Not counted: {result.notCounted.join(", ")}</p>
           )}
           {estimated && <p className="mt-1 text-xs text-text-secondary">Some amounts estimated.</p>}
+          {aiRows.length > 0 && (
+            <p className="mt-1 text-xs text-text-secondary">AI estimated — verify: {aiRows.join(", ")}.</p>
+          )}
           {result.warnings.map((w) => (
             <p key={w} className="mt-1 text-xs text-text-secondary">
               {w}
@@ -125,10 +131,18 @@ export function NutritionCalculator({
                 <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
                   <span className="min-w-0 flex-1 text-text-primary">{row.input.text ?? row.input.name}</span>
                   <span className="text-text-secondary">
-                    {row.status === "matched"
-                      ? `${row.match?.description ?? "matched"} · ${round(row.grams)} g${row.gramsEstimated ? " (est.)" : ""} · ${round(row.nutrition?.calories)} kcal`
+                    {row.status === "matched" || row.status === "ai_estimated"
+                      ? `${row.match?.description ?? (row.status === "matched" ? "matched" : "estimate")} · ${round(row.grams)} g${row.gramsEstimated ? " (est.)" : ""} · ${round(row.nutrition?.calories)} kcal`
                       : row.status.replace(/_/g, " ")}
                   </span>
+                  {row.status === "ai_estimated" && (
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">AI estimated — verify</span>
+                  )}
+                  {row.warnings?.map((w) => (
+                    <span key={w} className="basis-full text-[11px] text-text-secondary">
+                      {w}
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>

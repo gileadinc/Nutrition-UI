@@ -1,8 +1,9 @@
-import { authHeader } from "@/lib/auth/session";
+import { idTokenHeader } from "@/lib/auth/session";
+import type { CustomRecipeIngredientInput } from "./customRecipes";
 import { apiClient } from "../client";
 import { nutritionUrl } from "./aiBase";
 
-/** Recipe nutrition calculator (USDA + Open Food Facts). All calls need a Bearer token. */
+/** Recipe nutrition calculator (USDA + Open Food Facts). All calls need the ID token as the Bearer token. */
 
 export interface Macros {
   /** kcal */
@@ -33,7 +34,8 @@ export interface NutritionRecipeInput {
   ingredients: NutritionIngredientInput[];
 }
 
-export type IngredientStatus = "matched" | "unmatched" | "to_taste" | "quantity_unresolved" | "skipped";
+/** `ai_estimated` rows are model guesses: show "AI estimated — verify" next to them. */
+export type IngredientStatus = "matched" | "ai_estimated" | "unmatched" | "to_taste" | "quantity_unresolved" | "skipped";
 
 export interface IngredientResult {
   input: NutritionIngredientInput;
@@ -69,6 +71,8 @@ export interface NutritionResult {
   complete: boolean;
   unmatched: string[];
   notCounted: string[];
+  /** Names of ingredients whose numbers are AI estimates. */
+  aiEstimated?: string[];
   attributions: NutritionAttribution[];
   warnings: string[];
 }
@@ -86,15 +90,44 @@ export interface FoodSearchItem {
 
 export function calculateRecipe(input: NutritionRecipeInput) {
   return apiClient.post<NutritionResult>(nutritionUrl("/api/nutrition/recipe"), input, {
-    headers: authHeader(),
+    headers: idTokenHeader(),
     timeoutMs: 45000,
   });
 }
 
-export function searchIngredients(q: string, limit = 10, live = true) {
-  const query = `q=${encodeURIComponent(q)}&limit=${limit}&live=${live}`;
+/** Per-ingredient nutrition for the recipe editor (no servings needed). */
+export function calculateIngredients(ingredients: NutritionIngredientInput[]) {
+  return apiClient.post<NutritionResult>(nutritionUrl("/api/nutrition/ingredients"), { ingredients }, {
+    headers: idTokenHeader(),
+    timeoutMs: 45000,
+  });
+}
+
+/** Per-ingredient values in the shape Nest stores (no `foodId`; null nutrients are left out). Nest works out totals and perServing itself. */
+export function toCustomRecipeIngredient(row: IngredientResult): CustomRecipeIngredientInput {
+  const n = row.nutrition ?? {};
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  const out: CustomRecipeIngredientInput = {
+    name: row.match?.description || row.input.name || row.input.text || "Ingredient",
+    grams: num(row.grams) ?? num(row.input.grams),
+    quantity: num(row.input.quantity),
+    unit: row.input.unit,
+    calories: num(n.calories),
+    protein: num(n.protein),
+    carbs: num(n.carbs),
+    fat: num(n.fat),
+    fiber: num(n.fiber),
+    sugar: num(n.sugar),
+    saturatedFat: num(n.saturatedFat),
+    sodiumMg: num(n.sodium),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && v !== null)) as CustomRecipeIngredientInput;
+}
+
+export function searchIngredients(q: string, limit = 10, live?: boolean) {
+  const query = `q=${encodeURIComponent(q)}&limit=${limit}${live === undefined ? "" : `&live=${live}`}`;
   return apiClient.get<{ items: FoodSearchItem[] }>(nutritionUrl(`/api/nutrition/ingredients/search?${query}`), {
-    headers: authHeader(),
+    headers: idTokenHeader(),
     timeoutMs: 30000,
   });
 }
@@ -103,10 +136,10 @@ export function searchIngredients(q: string, limit = 10, live = true) {
 export function recipeNutrition(recipeId: string) {
   return apiClient.get<NutritionResult & { statedCalories?: number | null; statedProtein?: number | null }>(
     nutritionUrl(`/api/recipes/${encodeURIComponent(recipeId)}/nutrition`),
-    { headers: authHeader(), timeoutMs: 45000 },
+    { headers: idTokenHeader(), timeoutMs: 45000 },
   );
 }
 
 export function sources() {
-  return apiClient.get<unknown>(nutritionUrl("/api/nutrition/sources"), { headers: authHeader() });
+  return apiClient.get<unknown>(nutritionUrl("/api/nutrition/sources"), { headers: idTokenHeader() });
 }
