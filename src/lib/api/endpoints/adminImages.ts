@@ -1,4 +1,5 @@
 import { authHeader } from "@/lib/auth/session";
+import { ApiError } from "../ApiError";
 import { apiClient } from "../client";
 import { imageUrl } from "./aiBase";
 
@@ -87,12 +88,84 @@ export function updateConfig(body: { activeModelKey?: string; fallbackModelKey?:
   return apiClient.put<ImageStudioConfig>(imageUrl("/api/admin/images/config"), body, { headers: authHeader() });
 }
 
-/** Image generation can take a while; a dry run returns quickly and costs nothing. */
-export function preview(body: PreviewRequest) {
-  return apiClient.post<ImagePreview>(imageUrl("/api/admin/images/preview"), body, {
-    headers: authHeader(),
-    timeoutMs: body.dryRun ? 30000 : body.referenceImageBase64 || body.referenceImageUrl || body.sourceStagingKey ? 180000 : 120000,
-  });
+/** Response to a request sent with `asyncJob: true` (HTTP 202). */
+interface ImageJobAccepted {
+  jobId: string;
+  status: "queued" | (string & {});
+  statusUrl?: string;
+}
+
+interface ImageJobStatus {
+  jobId?: string;
+  status: "queued" | "running" | "done" | "failed" | (string & {});
+  /** Same shape as the old synchronous preview response. */
+  result?: ImagePreview;
+  error?: { detail?: string; message?: string } | string;
+}
+
+const JOB_POLL_INTERVAL_MS = 3000;
+/** Give up waiting after this long (the slowest models take ~40s). */
+const JOB_MAX_WAIT_MS = 5 * 60 * 1000;
+/** Tolerated consecutive failed status checks (network blips) before giving up. */
+const JOB_MAX_POLL_ERRORS = 3;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function jobErrorMessage(error: ImageJobStatus["error"]): string {
+  if (typeof error === "string" && error.trim()) return error;
+  if (error && typeof error === "object") return error.detail || error.message || "Image generation failed. Try again.";
+  return "Image generation failed. Try again.";
+}
+
+/** Polls `GET /api/admin/images/jobs/{jobId}` every 3s until the job is done or has failed. */
+async function waitForJob(jobId: string): Promise<ImagePreview> {
+  const startedAt = Date.now();
+  let pollErrors = 0;
+  while (Date.now() - startedAt < JOB_MAX_WAIT_MS) {
+    await sleep(JOB_POLL_INTERVAL_MS);
+    let job: ImageJobStatus;
+    try {
+      job = await apiClient.get<ImageJobStatus>(imageUrl(`/api/admin/images/jobs/${encodeURIComponent(jobId)}`), {
+        headers: authHeader(),
+        timeoutMs: 20000,
+      });
+    } catch (e) {
+      // A dropped connection or timeout on one poll doesn't mean the job failed; real API errors (404, 403…) do.
+      const transient = e instanceof ApiError && (e.kind === "network" || e.kind === "timeout");
+      if (transient && ++pollErrors < JOB_MAX_POLL_ERRORS) continue;
+      throw e;
+    }
+    pollErrors = 0;
+    if (job.status === "done") {
+      if (!job.result) throw new ApiError("The image service finished but returned no result. Try again.", { kind: "parse" });
+      return job.result;
+    }
+    if (job.status === "failed") throw new ApiError(jobErrorMessage(job.error), { kind: "api", details: job });
+  }
+  throw new ApiError("Image generation is taking longer than expected. Try again in a moment.", { kind: "timeout" });
+}
+
+/**
+ * Generates an image. Some models (the OpenAI ones, ~40s) outlast the API's 30s limit, so the request is
+ * sent as a background job (`asyncJob: true` → 202 `{ jobId }`) and polled until it resolves, for every
+ * model. Resolves with the same shape the old synchronous endpoint returned.
+ * A dry run returns quickly and costs nothing, so it stays synchronous.
+ */
+export async function preview(body: PreviewRequest): Promise<ImagePreview> {
+  if (body.dryRun) {
+    return apiClient.post<ImagePreview>(imageUrl("/api/admin/images/preview"), body, {
+      headers: authHeader(),
+      timeoutMs: 30000,
+    });
+  }
+  const accepted = await apiClient.post<ImageJobAccepted | ImagePreview>(
+    imageUrl("/api/admin/images/preview"),
+    { ...body, asyncJob: true },
+    { headers: authHeader(), timeoutMs: 30000 },
+  );
+  // An older deployment that ignores `asyncJob` answers with the finished preview directly.
+  if (!accepted || typeof (accepted as ImageJobAccepted).jobId !== "string") return accepted as ImagePreview;
+  return waitForJob((accepted as ImageJobAccepted).jobId);
 }
 
 /** Copies the staged crops to permanent storage and updates the catalogue record's image. */
