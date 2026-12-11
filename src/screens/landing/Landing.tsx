@@ -147,7 +147,7 @@ function FeatureCard({
       )}
     >
       <div className="relative min-h-0 flex-1">{children}</div>
-      <div className="relative px-[7cqw] pb-[7cqw] pt-[2cqw]">
+      <div className="relative px-[7cqw] pb-[7cqw] pt-[2cqw] text-center">
         <h3 className="text-[clamp(22px,9.2cqw,38px)] font-bold leading-none tracking-[-0.03em]">
           <span className={leadClass}>{lead}</span>
           <span className="text-[#0f1c3f]">This!</span>
@@ -473,10 +473,11 @@ function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?
 }
 
 const TEAM_COPY = [
-  "We created ForkTHIS! to make healthy living simpler, more realistic, and sustainable for everyone. By combining the best features of nutrition, fitness, and wellness resources into one easy-to-use platform, we’re taking the guesswork out of building a healthier lifestyle.",
-  "Together, we recognized a gap. While countless resources exist for tracking calories, managing diets, and monitoring fitness, few provide the guidance and flexibility needed to support every stage of a person’s health journey. We wanted to change that by creating a platform that meets people where they are, regardless of their experience, starting point, or goals.",
-  "Whether you’re looking to eat better, move more, build healthier habits, lose weight, maintain your progress, or prepare for and recover from bariatric or body-contouring surgery, ForkTHIS! brings the tools you need together in one place.",
-  "From small everyday changes to major life transformations, our mission is to make healthy living easier to understand, personalize, and maintain—at every stage of life.",
+  "We created ForkTHIS! with a simple idea in mind: living healthier shouldn’t have to be complicated, overwhelming, or all-consuming. We wanted to bring together the tools, resources, and inspiration people need to make healthier choices, build better habits, and create lasting changes—all in one easy-to-use platform.",
+  "ForkTHIS! was born from two unique perspectives. One comes from someone who has personally experienced significant weight loss and understands firsthand the challenges of making and maintaining long-term lifestyle changes. The other comes from a plastic surgeon who works closely with patients throughout their weight-loss and body-transformation journeys.",
+  "Through these experiences, we recognized something was missing. There are plenty of apps for tracking calories, following meal plans, counting steps, and monitoring workouts. What can be harder to find is practical guidance and useful resources that bring all aspects of a healthier lifestyle together. We wanted to create something different: a platform that adapts to people and their individual needs, rather than expecting everyone to follow the same approach.",
+  "Whether you’re simply looking for healthier meal ideas, trying to make smarter choices when eating out, wanting to become more active, working toward weight-loss goals, or focused on maintaining the progress you’ve already made, ForkTHIS! is designed to meet you where you are. For those navigating a more significant transformation, including preparing for or recovering from bariatric surgery or plastic surgery, the app offers resources and guidance to help support those journeys, too.",
+  "We believe that a healthier lifestyle isn’t one-size-fits-all, and it doesn’t happen overnight. It’s about finding what works for you, making progress at your own pace, and building habits you can actually stick with. Whether your goals involve small everyday changes or a major life transformation, ForkTHIS! is here to help make the journey easier, more manageable, and more sustainable.",
 ];
 
 function Team() {
@@ -582,12 +583,6 @@ function Contact() {
                 icon={<Icon name="shareEmail" size={20} />}
                 title="hello@forkthis.app"
                 sub="Write to us anytime"
-              />
-              <InfoCard
-                tone="bg-primary-soft text-brand-navy"
-                icon={<Icon name="location" size={20} />}
-                title="Remote-first team"
-                sub="Built across time zones"
               />
             </ul>
           </div>

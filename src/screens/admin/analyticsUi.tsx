@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import type { Change } from "@/lib/api/endpoints/adminAnalytics";
+import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { BTN_LIGHT, CARD, Loading, Segmented } from "./ui";
+import { CARD, Loading, Segmented } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
@@ -124,7 +125,21 @@ export function GeoCredit({ className }: { className?: string }) {
 export const shortDate = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-/** A card for one report: its own loading and error state, so one failing endpoint doesn't blank the page. */
+const PARTIAL_DATA_MESSAGE = "Some data may not be showing at this time, please try again later.";
+let lastNotice = 0;
+
+/** A failed card is hidden; this tells the admin once (not once per card) that something is missing. */
+export function useUnavailableNotice(error: string | null | undefined) {
+  useEffect(() => {
+    if (!error) return;
+    const now = Date.now();
+    if (now - lastNotice < 4000) return;
+    lastNotice = now;
+    toast.error(PARTIAL_DATA_MESSAGE, { duration: 6000 });
+  }, [error]);
+}
+
+/** A card for one report. If its data fails to load the card is hidden and a snack bar explains why. */
 export function Panel<T>({
   title,
   res,
@@ -136,37 +151,20 @@ export function Panel<T>({
   className?: string;
   children: (data: T) => ReactNode;
 }) {
+  useUnavailableNotice(res.error);
+  if (res.error) return null;
   return (
     <div className={cn(CARD, className)}>
       {title && <p className="mb-3 text-[13px] font-semibold text-text-primary">{title}</p>}
-      {res.error ? (
-        <div role="alert" className="text-xs text-error-ink">
-          Couldn’t load this: {res.error}{" "}
-          <button type="button" onClick={res.refetch} className={cn(BTN_LIGHT, "ml-1 h-7 text-xs")}>
-            Try again
-          </button>
-        </div>
-      ) : !res.data ? (
-        <Loading compact />
-      ) : (
-        children(res.data)
-      )}
+      {!res.data ? <Loading compact /> : children(res.data)}
     </div>
   );
 }
 
 /** Same as Panel but without the card, for blocks that bring their own layout (stat grids). */
 export function Loaded<T>({ res, children }: { res: ApiResource<T>; children: (data: T | null) => ReactNode }) {
-  if (res.error) {
-    return (
-      <p role="alert" className="text-xs text-error-ink">
-        Couldn’t load this: {res.error}{" "}
-        <button type="button" onClick={res.refetch} className="font-semibold underline">
-          Try again
-        </button>
-      </p>
-    );
-  }
+  useUnavailableNotice(res.error);
+  if (res.error) return null;
   return <>{children(res.data)}</>;
 }
 
