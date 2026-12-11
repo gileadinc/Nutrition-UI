@@ -474,7 +474,6 @@ function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?
 
 const TEAM_COPY = [
   "We created ForkTHIS! to make healthy living simpler, more realistic, and sustainable for everyone. By combining the best features of nutrition, fitness, and wellness resources into one easy-to-use platform, we’re taking the guesswork out of building a healthier lifestyle.",
-  "ForkTHIS! was born from two unique perspectives: someone who has personally experienced significant weight loss and the challenges of maintaining long-term lifestyle changes, and a plastic surgeon who supports patients before, during, and after their weight loss journeys.",
   "Together, we recognized a gap. While countless resources exist for tracking calories, managing diets, and monitoring fitness, few provide the guidance and flexibility needed to support every stage of a person’s health journey. We wanted to change that by creating a platform that meets people where they are, regardless of their experience, starting point, or goals.",
   "Whether you’re looking to eat better, move more, build healthier habits, lose weight, maintain your progress, or prepare for and recover from bariatric or body-contouring surgery, ForkTHIS! brings the tools you need together in one place.",
   "From small everyday changes to major life transformations, our mission is to make healthy living easier to understand, personalize, and maintain—at every stage of life.",

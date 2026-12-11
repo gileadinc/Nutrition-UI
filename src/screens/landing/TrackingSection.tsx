@@ -256,7 +256,9 @@ export function TrackingSection() {
               <div>
                 <h3 className={TITLE}>Calorie goal for the Day</h3>
                 <p className={cn(BODY, "mt-1 max-w-xs text-xs")}>
-                  Estimate the energy you burn each day and see how your intake balances out over time.
+                  A <strong className="font-semibold text-text-primary">calorie goal</strong> is the number of
+                  calories you aim to eat each day to lose, maintain, or gain weight. Determined by factors such
+                  as age, height, weight, activity level, and individual goals.
                 </p>
               </div>
               <ArcRing className={BIG} size={84} stroke={12} start={235} sweep={235} dir="h" stops={[[0.1, "#ffb066"], [0.9, "#f26a1b"]]} track="#f1f2f6">
