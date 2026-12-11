@@ -149,15 +149,8 @@ async function waitForJob(jobId: string): Promise<ImagePreview> {
  * Generates an image. Some models (the OpenAI ones, ~40s) outlast the API's 30s limit, so the request is
  * sent as a background job (`asyncJob: true` → 202 `{ jobId }`) and polled until it resolves, for every
  * model. Resolves with the same shape the old synchronous endpoint returned.
- * A dry run returns quickly and costs nothing, so it stays synchronous.
  */
 export async function preview(body: PreviewRequest): Promise<ImagePreview> {
-  if (body.dryRun) {
-    return apiClient.post<ImagePreview>(imageUrl("/api/admin/images/preview"), body, {
-      headers: authHeader(),
-      timeoutMs: 30000,
-    });
-  }
   const accepted = await apiClient.post<ImageJobAccepted | ImagePreview>(
     imageUrl("/api/admin/images/preview"),
     { ...body, asyncJob: true },
