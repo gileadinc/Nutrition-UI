@@ -1,4 +1,5 @@
 import { isApiError } from "./ApiError";
+import { withReference } from "./requestRef";
 import type { ApiErrorDetails } from "./types";
 
 const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
@@ -19,7 +20,8 @@ function flattenDetails(details: unknown): string | null {
 export function getErrorMessage(error: unknown): string {
   if (isApiError(error)) {
     const detail = flattenDetails(error.details);
-    return detail ?? error.message;
+    // `message` already ends with the request reference; field errors need it added.
+    return detail ? withReference(detail, error.requestId) : error.message;
   }
   if (error instanceof Error) return error.message || FALLBACK_MESSAGE;
   if (typeof error === "string") return error;

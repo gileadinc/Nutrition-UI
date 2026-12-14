@@ -1,6 +1,7 @@
 import { getAnonymousId, readGuestSessionId } from "@/lib/analytics/anonymousId";
 import { clearSession } from "@/lib/auth/session";
-import { ApiError } from "./ApiError";
+import { ApiError, type ApiErrorOptions } from "./ApiError";
+import { noteFailedRequest, withReference } from "./requestRef";
 import type { ApiEnvelope } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -132,6 +133,24 @@ function analyticsHeaders(headers: HeadersInit | undefined): Record<string, stri
   return out;
 }
 
+/**
+ * `X-App-Version`, so the API logs show which release had a problem. Only to our own API, and only when
+ * `NEXT_PUBLIC_SEND_APP_VERSION_HEADER=true`: its CORS preflight must list the header first, or browsers
+ * block every request.
+ */
+function versionHeaders(path: string): Record<string, string> {
+  const version = process.env.NEXT_PUBLIC_APP_VERSION;
+  if (process.env.NEXT_PUBLIC_SEND_APP_VERSION_HEADER !== "true" || !version || /^https?:/.test(path)) return {};
+  return { "X-App-Version": version };
+}
+
+/** An error for a response the server answered, quoting its request id. */
+function responseError(response: Response, message: string, options: ApiErrorOptions): ApiError {
+  const requestId = response.headers?.get("X-Request-Id") ?? undefined;
+  if (requestId) noteFailedRequest(requestId);
+  return new ApiError(withReference(message, requestId), { ...options, requestId });
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = options;
 
@@ -145,6 +164,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       headers: {
         "Content-Type": "application/json",
         ...analyticsHeaders(headers),
+        ...versionHeaders(path),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -174,7 +194,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       payload = JSON.parse(rawText) as ApiEnvelope<T>;
     } catch (cause) {
       if (response.ok) {
-        throw new ApiError("Received an unexpected response from the server.", {
+        throw responseError(response, "Received an unexpected response from the server.", {
           kind: "parse",
           status: response.status,
           cause,
@@ -189,7 +209,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // Backend error envelope: { success: false, message, statusCode, details? }.
     // Older mock responses used a nested { error: { code, message, details } }.
     const legacy = payload.error;
-    throw new ApiError(legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
+    throw responseError(response, legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
       kind: "api",
       status: payload.statusCode ?? response.status,
       code: legacy?.code,
@@ -199,7 +219,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     // Other services (e.g. the AWS image/nutrition deployment) don't use the envelope above.
-    throw new ApiError(statusMessage(response.status, payload), {
+    throw responseError(response, statusMessage(response.status, payload), {
       kind: "api",
       status: response.status,
       details: payload,
@@ -261,6 +281,7 @@ export async function rawRequest(
       headers: {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...analyticsHeaders(headers),
+        ...versionHeaders(path),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,

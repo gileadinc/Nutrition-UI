@@ -10,6 +10,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link, useLocation, useNavigate } from "@/lib/nav";
 import { signOut } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ReportIssueDialog } from "./ReportIssueDialog";
 import { Loading } from "./ui";
 
 /** How many items are waiting in the review queue (re-checked whenever the page changes). */
@@ -54,6 +55,8 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "People", icon: "person", to: ROUTES.adminPeople },
       { label: "Traffic", icon: "chartIncrease", to: ROUTES.adminTraffic },
       { label: "Content", icon: "chartBar", to: ROUTES.adminContent },
+      { label: "API monitoring", icon: "activity", to: ROUTES.adminMonitoring },
+      { label: "API logs", icon: "database", to: ROUTES.adminLogs },
     ],
   },
   {
@@ -62,6 +65,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Catalogue", icon: "folder", to: ROUTES.adminCatalogue },
       { label: "Studio", icon: "sparkles", to: ROUTES.adminStudio },
       { label: "Review", icon: "task", to: ROUTES.adminReview },
+      { label: "Support", icon: "flag", to: ROUTES.adminSupport },
       { label: "Settings", icon: "settingsGear", to: ROUTES.adminSettings },
     ],
   },
@@ -246,13 +250,14 @@ function AccountMenu({ email }: { email: string | null }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={`Account: ${name}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-border-default bg-white pl-1.5 pr-3 text-[13px] text-text-primary"
+        className="flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-border-default bg-white px-1.5 text-[13px] text-text-primary sm:pr-3"
       >
         <span className="grid size-6 shrink-0 place-items-center rounded-full bg-navy-soft text-brand-navy">
           <Icon name="person" size={14} />
         </span>
-        <span className="truncate">{name}</span>
+        <span className="hidden truncate sm:inline">{name}</span>
       </button>
       {open && (
         <ul
@@ -277,6 +282,27 @@ function AccountMenu({ email }: { email: string | null }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** "Report an issue", from any admin page, with that page filled in. */
+function ReportButton() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const section = NAV.flatMap((g) => g.items).find((i) => i.to && isActive(pathname, i.to));
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Report an issue"
+        onClick={() => setOpen(true)}
+        className="flex h-9 items-center gap-1.5 rounded-full border border-border-default bg-white px-2.5 text-[13px] text-brand-navy hover:bg-navy-soft lg:px-3"
+      >
+        <Icon name="flag" size={15} />
+        <span className="hidden lg:inline">Report an issue</span>
+      </button>
+      {open && <ReportIssueDialog page={section ? `Admin > ${section.label}` : "Admin"} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -309,6 +335,7 @@ function TopBar({ email, reviewCount }: { email: string | null; reviewCount: num
       </form>
       <div className="ml-auto">
         <div className="flex items-center gap-2">
+          <ReportButton />
           <Link
             to={ROUTES.adminReview}
             aria-label={reviewCount ? `Review queue, ${reviewCount} waiting` : "Review queue"}

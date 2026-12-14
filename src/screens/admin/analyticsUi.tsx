@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import type { Change } from "@/lib/api/endpoints/adminAnalytics";
+import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { CARD, Loading, Segmented } from "./ui";
@@ -135,7 +136,7 @@ export function useUnavailableNotice(error: string | null | undefined) {
     const now = Date.now();
     if (now - lastNotice < 4000) return;
     lastNotice = now;
-    toast.error(PARTIAL_DATA_MESSAGE, { duration: 6000 });
+    toast.error(withReference(PARTIAL_DATA_MESSAGE, error.match(/Reference: (\S+)/)?.[1]), { duration: 6000 });
   }, [error]);
 }
 
