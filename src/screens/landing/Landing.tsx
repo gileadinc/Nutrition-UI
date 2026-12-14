@@ -62,13 +62,13 @@ function Hero() {
           src={`${IMG}/salad.webp`}
           alt=""
           priority
-          className="absolute right-0 hidden md:top-[calc(264px+4vw)] md:block md:w-[29vw] md:max-w-[480px]"
+          className="absolute right-0 hidden md:top-[calc(264px+6vw)] md:block md:w-[27vw] md:max-w-[448px]"
         />
         <AppImage
           src={`${IMG}/burger.webp`}
           alt=""
           priority
-          className="absolute -left-[6%] top-2 w-[88%] max-w-[26rem] md:left-0 md:top-[calc(244px+4vw)] md:w-[25vw] md:max-w-[400px]"
+          className="absolute -left-[6%] top-2 w-[88%] max-w-[26rem] md:left-0 md:top-[calc(244px+6vw)] md:w-[25vw] md:max-w-[400px]"
         />
       </div>
       <div
@@ -420,7 +420,8 @@ function RecipesAndHacks() {
         </div>
         {/* Hacks: copy left, photo right on iPad; photo first on mobile. */}
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
-          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="ml-[calc(-27vw-20px)] my-9 w-[97vw] max-w-[40rem] -rotate-12 [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:ml-auto md:w-[88%] md:max-w-[26rem] md:rotate-0" />
+          <AppImage src={`${IMG}/hacks-m.webp`} alt="" className="-mr-5 ml-auto w-[calc(100%+2.5rem)] max-w-[26rem] md:hidden" />
+          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="hidden [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:ml-auto md:block md:w-[88%] md:max-w-[26rem]" />
           <div className="px-[8.5%] md:order-1 md:px-0">
             <h2 className="text-[42px] leading-[0.9] tracking-[-0.06em] text-accent type-numeral md:text-[clamp(88px,9.5vw,150px)]">
               Hacks
@@ -482,7 +483,7 @@ function Team() {
     >
       <AppImage
         src={`${IMG}/mission-ramen.webp`}
-        alt="A bowl of ramen with sliced pork, mushrooms, greens and a soft-boiled egg"
+        alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
         className="pointer-events-none absolute right-0 top-[150px] hidden w-[min(42vw,640px)] md:block"
       />
       <div className={cn(WRAP, "relative")}>
@@ -496,10 +497,11 @@ function Team() {
               <p key={p}>{p}</p>
             ))}
           </div>
+          {/* Phones: the same bowl, bleeding off the right edge. */}
           <AppImage
-            src={`${IMG}/mission-ramen-full.webp`}
+            src={`${IMG}/mission-ramen.webp`}
             alt=""
-            className="ml-[calc(9.3vw-20px)] mt-8 w-[122vw] max-w-[44rem] md:hidden"
+            className="-mr-5 ml-auto mt-8 w-[calc(100%+2.5rem)] max-w-[26rem] md:hidden"
           />
           <p className="mt-7 max-w-[28rem] rounded-2xl bg-[#f6f2ec] p-4 text-xs italic type-meta text-text-primary md:mt-10 md:rounded-none md:bg-transparent md:p-0 md:text-sm">
             ForkThis! provides general nutrition information, not medical advice. For individual
