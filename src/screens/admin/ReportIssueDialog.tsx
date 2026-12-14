@@ -5,7 +5,8 @@ import { Dialog } from "@/components/Collections";
 import { getErrorMessage, isApiError } from "@/lib/api";
 import * as support from "@/lib/api/endpoints/support";
 import { lastFailedRequestId } from "@/lib/api/requestRef";
-import { BTN_DARK, BTN_LIGHT, FIELD } from "./ui";
+import { Button } from "./primitives";
+import { FIELD } from "./ui";
 
 export const ISSUE_TYPES: Record<support.IssueType, string> = {
   bug: "Bug",
@@ -126,9 +127,7 @@ export function ReportIssueDialog({ page, onClose }: { page: string; onClose: ()
             )}
           </p>
           <div className="mt-5 flex justify-end">
-            <button type="button" onClick={onClose} className={BTN_DARK}>
-              Close
-            </button>
+            <Button onClick={onClose}>Close</Button>
           </div>
         </div>
       ) : (
@@ -199,12 +198,12 @@ export function ReportIssueDialog({ page, onClose }: { page: string; onClose: ()
             </p>
           )}
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className={BTN_LIGHT}>
+            <Button variant="secondary" onClick={onClose}>
               Cancel
-            </button>
-            <button type="submit" disabled={sending} className={BTN_DARK}>
-              {sending ? "Sending…" : "Send report"}
-            </button>
+            </Button>
+            <Button type="submit" loading={sending} loadingLabel="Sending…">
+              Send report
+            </Button>
           </div>
         </form>
       )}

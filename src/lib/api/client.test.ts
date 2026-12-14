@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "./client";
 import { isApiError } from "./ApiError";
+import { clearSession, getSession, setSession } from "@/lib/auth/session";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -149,6 +150,142 @@ describe("apiClient", () => {
         expect(error.kind).toBe("timeout");
       }
     }
+  });
+});
+
+describe("401 handling: refresh and retry", () => {
+  const originalHref = window.location.href;
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    setSession({
+      accessToken: "stale-access",
+      idToken: "stale-id",
+      refreshToken: "refresh-1",
+      email: "person@example.com",
+      userId: "user-1",
+      expiresIn: 3600,
+      sessionExpiresAt: Date.now() + 29 * 24 * 60 * 60 * 1000,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearSession();
+    // `handleUnauthorized`'s one-redirect-per-page-load guard only resets on `/signin`;
+    // land there so the next test's 401 isn't silently swallowed by a stale guard.
+    window.history.replaceState(null, "", "/signin");
+  });
+
+  afterAll(() => {
+    window.history.replaceState(null, "", originalHref);
+  });
+
+  it("refreshes once and retries the original request on a 401", async () => {
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const path = String(_url);
+      if (path.endsWith("/api/auth/refresh")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            accessToken: "fresh-access",
+            idToken: "fresh-id",
+            refreshToken: "refresh-1",
+            expiresIn: 3600,
+            sessionExpiresAt: getSession().sessionExpiresAt,
+          },
+        });
+      }
+      const auth = (init?.headers as Record<string, string>)?.Authorization;
+      if (auth === "Bearer stale-access") {
+        return jsonResponse(
+          { success: false, message: "Unauthorized", statusCode: 401, details: { code: "TOKEN_EXPIRED" } },
+          401,
+        );
+      }
+      return jsonResponse({ success: true, data: { ok: true } });
+    });
+
+    const result = await apiClient.get("/things", { headers: { Authorization: "Bearer stale-access" } });
+
+    expect(result).toEqual({ ok: true });
+    expect(getSession().accessToken).toBe("fresh-access");
+    const retryCall = vi.mocked(fetch).mock.calls.find(
+      (c) => (c[1]?.headers as Record<string, string>)?.Authorization === "Bearer fresh-access",
+    );
+    expect(retryCall).toBeDefined();
+  });
+
+  it("retries with the fresh ID token when the original request sent the ID token", async () => {
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const path = String(_url);
+      if (path.endsWith("/api/auth/refresh")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            accessToken: "fresh-access",
+            idToken: "fresh-id",
+            refreshToken: "refresh-1",
+            expiresIn: 3600,
+            sessionExpiresAt: getSession().sessionExpiresAt,
+          },
+        });
+      }
+      const auth = (init?.headers as Record<string, string>)?.Authorization;
+      if (auth === "Bearer stale-id") {
+        return jsonResponse({ success: false, message: "Unauthorized", statusCode: 401 }, 401);
+      }
+      return jsonResponse({ success: true, data: { ok: true } });
+    });
+
+    const result = await apiClient.get("/things", { headers: { Authorization: "Bearer stale-id" } });
+
+    expect(result).toEqual({ ok: true });
+    const retryCall = vi.mocked(fetch).mock.calls.find(
+      (c) => (c[1]?.headers as Record<string, string>)?.Authorization === "Bearer fresh-id",
+    );
+    expect(retryCall).toBeDefined();
+  });
+
+  it("signs out without attempting a refresh on SESSION_EXPIRED", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        { success: false, message: "Session expired", statusCode: 401, details: { code: "SESSION_EXPIRED" } },
+        401,
+      ),
+    );
+
+    await expect(
+      apiClient.get("/things", { headers: { Authorization: "Bearer stale-access" } }),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(vi.mocked(fetch).mock.calls.some((c) => String(c[0]).endsWith("/api/auth/refresh"))).toBe(false);
+    expect(getSession().accessToken).toBeNull();
+  });
+
+  it("signs out when the refresh itself fails", async () => {
+    vi.mocked(fetch).mockImplementation(async (_url) => {
+      if (String(_url).endsWith("/api/auth/refresh")) {
+        return jsonResponse({ success: false, message: "Invalid refresh token", statusCode: 401 }, 401);
+      }
+      return jsonResponse({ success: false, message: "Unauthorized", statusCode: 401 }, 401);
+    });
+
+    await expect(
+      apiClient.get("/things", { headers: { Authorization: "Bearer stale-access" } }),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(getSession().accessToken).toBeNull();
+  });
+
+  it("does not attempt a refresh for a 401 without a bearer token", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: false, message: "Incorrect username or password.", statusCode: 401 }, 401),
+    );
+
+    await expect(apiClient.post("/api/auth/signin", {})).rejects.toMatchObject({ status: 401 });
+
+    expect(vi.mocked(fetch).mock.calls.some((c) => String(c[0]).endsWith("/api/auth/refresh"))).toBe(false);
   });
 });
 

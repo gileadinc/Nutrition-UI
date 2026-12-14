@@ -7,7 +7,8 @@ import { useSearchParams } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { LogDetails, OUTCOME_TEXT, logTime } from "./LogDetails";
 import { WINDOW_OPTIONS, isLogWindow, rangeFor, type LogWindow } from "./monitoringData";
-import { BTN_DARK, BTN_LIGHT, CARD, EmptyNote, FIELD, Loading, PageHeader, Segmented } from "./ui";
+import { Button } from "./primitives";
+import { CARD, EmptyNote, FIELD, Loading, PageHeader, Segmented } from "./ui";
 
 const PAGE = 50;
 /** A page can come back empty and still have more after it, so keep going this many times. */
@@ -132,9 +133,9 @@ function Results({ query, onOpen }: { query: Query; onOpen: (requestId: string) 
           {!items.length && !error && <EmptyNote>{cursor ? "Nothing yet. Load more to keep looking." : "No requests match these filters."}</EmptyNote>}
           {(cursor || error) && (
             <div className="mt-3 flex justify-center">
-              <button type="button" onClick={more} className={BTN_LIGHT}>
+              <Button variant="secondary" onClick={more}>
                 {error ? "Try again" : "Load more"}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -197,9 +198,9 @@ export function LogsScreen() {
         actions={
           <>
             <Segmented label="Time range" value={query.window} onChange={(w) => apply(draft, w)} options={WINDOW_OPTIONS} />
-            <button type="button" onClick={() => apply(draft)} className={BTN_LIGHT}>
+            <Button variant="secondary" onClick={() => apply(draft)}>
               Refresh
-            </button>
+            </Button>
           </>
         }
       />
@@ -213,9 +214,9 @@ export function LogsScreen() {
             placeholder="Find by request ID or email"
             className={cn(FIELD, "max-w-md flex-1")}
           />
-          <button type="submit" className={BTN_LIGHT}>
+          <Button type="submit" variant="secondary">
             Search
-          </button>
+          </Button>
           {searchHint && <p className="w-full text-xs text-error-ink">{searchHint}</p>}
         </form>
         <form
@@ -252,20 +253,17 @@ export function LogsScreen() {
           {text("email", "User email", "name@example.com")}
           {text("userId", "User ID", "")}
           <div className="flex items-end gap-2">
-            <button type="submit" className={BTN_DARK}>
-              Apply
-            </button>
-            <button
-              type="button"
+            <Button type="submit">Apply</Button>
+            <Button
+              variant="secondary"
               onClick={() => {
                 setSearch("");
                 setSearchHint("");
                 apply(EMPTY);
               }}
-              className={BTN_LIGHT}
             >
               Clear
-            </button>
+            </Button>
           </div>
         </form>
       </div>

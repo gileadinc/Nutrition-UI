@@ -6,9 +6,12 @@ export {
   subscribe,
   authHeader,
   idTokenHeader,
+  isSessionExpired,
+  refreshSession,
 } from "./session";
 export type { AuthSession, SignInTokens } from "./session";
 export { useSession } from "./useSession";
+export { SessionKeepAlive } from "./SessionKeepAlive";
 export { isAdmin } from "./claims";
 export { postSignInPath } from "./landing";
 export {

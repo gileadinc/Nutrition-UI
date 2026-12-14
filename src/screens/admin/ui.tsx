@@ -21,8 +21,26 @@ export const BTN_DANGER =
 export const FIELD =
   "w-full rounded-lg border border-border-default bg-white px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15";
 
-/** Categorical chart palette (warm brand colours, distinguishable in order). */
-export const CHART_COLORS = ["#c2410c", "#2f5fa7", "#6b7f3a", "#8b5cf6", "#f08a4b", "#7c2d12", "#0e9f9a", "#a16207"];
+/**
+ * Categorical chart palette: four identity hues, validated for all-pairs contrast and
+ * colour-vision-deficiency separation (a fifth slot fails that check — see CHART_OTHER).
+ * Matches forkthis-admin-developer-handoff's src/theme/tokens.ts CHART_PALETTE.
+ */
+export const CHART_COLORS = ["#b94708", "#1b3a6b", "#6c9ad6", "#f0a468"];
+/** Residual bucket for anything past the four identity hues: neutral, always labelled "Other". */
+export const CHART_OTHER = "#8a8f98";
+
+/** Keeps the top (CHART_COLORS.length - 1) slices and folds the rest into one "Other" slice, flagged `isOther`. */
+function topWithOther(data: Slice[], otherLabel = "Other"): (Slice & { isOther?: boolean })[] {
+  const max = CHART_COLORS.length - 1;
+  if (data.length <= CHART_COLORS.length) return data;
+  const sorted = [...data].sort((a, b) => b.value - a.value);
+  const kept = sorted.slice(0, max);
+  const rest = sorted.slice(max).reduce((n, d) => n + d.value, 0);
+  return rest > 0 ? [...kept, { label: otherLabel, value: rest, isOther: true }] : kept;
+}
+
+const sliceColor = (i: number, isOther?: boolean) => (isOther ? CHART_OTHER : CHART_COLORS[i % CHART_COLORS.length]);
 
 export function PageHeader({
   title,
@@ -76,7 +94,7 @@ export function Chip({
       className={cn(
         "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs",
         on
-          ? "border-teal-action bg-teal-action font-semibold text-white"
+          ? "border-[var(--admin-selected)] bg-[var(--admin-selected)] font-semibold text-[var(--admin-on-selected)]"
           : "border-border-default bg-white text-text-primary hover:bg-navy-soft",
       )}
     >
@@ -207,7 +225,8 @@ export function DonutWithLegend({
   centerLabel: string;
   footnote?: ReactNode;
 }) {
-  const total = data.reduce((n, d) => n + d.value, 0);
+  const slices = topWithOther(data);
+  const total = slices.reduce((n, d) => n + d.value, 0);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-5">
@@ -215,7 +234,7 @@ export function DonutWithLegend({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
-                data={data}
+                data={slices}
                 dataKey="value"
                 nameKey="label"
                 innerRadius="62%"
@@ -224,8 +243,8 @@ export function DonutWithLegend({
                 strokeWidth={2}
                 isAnimationActive={false}
               >
-                {data.map((d, i) => (
-                  <Cell key={d.label} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                {slices.map((d, i) => (
+                  <Cell key={d.label} fill={sliceColor(i, d.isOther)} />
                 ))}
               </Pie>
             </PieChart>
@@ -238,12 +257,12 @@ export function DonutWithLegend({
           </div>
         </div>
         <ul className="min-w-44 flex-1 space-y-1.5 text-xs">
-          {data.map((d, i) => (
+          {slices.map((d, i) => (
             <li key={d.label} className="flex items-center gap-2">
               <span
                 aria-hidden
                 className="size-2.5 shrink-0 rounded-full"
-                style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
+                style={{ background: sliceColor(i, d.isOther) }}
               />
               <span className="flex-1 truncate text-text-primary">{d.label}</span>
               <span className="w-12 text-right font-semibold tabular-nums text-text-primary">

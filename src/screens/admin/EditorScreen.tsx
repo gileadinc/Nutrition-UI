@@ -19,7 +19,8 @@ import { NutritionCalculator } from "./NutritionCalculator";
 import type { RecipeContext } from "./imagePrompt";
 import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog, type GeneratedDraftImage } from "./ImageDialogs";
 import { CATEGORIES, useAdminSettings } from "./settingsStore";
-import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
+import { Button } from "./primitives";
+import { BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
 
 /** /admin/catalogue/[kind]/new and /admin/catalogue/[kind]/[id]. */
 export function EditorScreen({ kind, id }: { kind: string; id: string | null }) {
@@ -31,9 +32,9 @@ export function EditorScreen({ kind, id }: { kind: string; id: string | null }) 
         <p role="alert" className="text-sm text-error-ink">
           {item.error}
         </p>
-        <button type="button" onClick={item.refetch} className={cn(BTN_LIGHT, "mt-3")}>
+        <Button variant="secondary" onClick={item.refetch} className="mt-3">
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -208,18 +209,17 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
         </div>
         <StatusBadge status={status} />
         {missing.length > 0 && (
-          <button type="button" onClick={() => jumpTo(missing[0])} className={cn(BTN_LIGHT, "h-8 text-xs")}>
-            <Icon name="alert" size={13} />
+          <Button variant="secondary" size="sm" onClick={() => jumpTo(missing[0])} icon="alert">
             {missing.length} left to publish
-          </button>
+          </Button>
         )}
-        <button type="button" disabled={busy} onClick={() => void run("draft")} className={cn(BTN_LIGHT, "h-8 text-xs")}>
+        <Button variant="secondary" size="sm" loading={busy} onClick={() => void run("draft")}>
           {item ? "Save changes" : "Save draft"}
-        </button>
+        </Button>
         {primary && (
-          <button type="button" disabled={busy} onClick={() => void run(primary.action)} className={cn(BTN_DARK, "h-8 text-xs")}>
+          <Button variant="primary" size="sm" loading={busy} onClick={() => void run(primary.action)}>
             {primary.label}
-          </button>
+          </Button>
         )}
         {status === "IN_REVIEW" && item && (
           <Link to={ROUTES.adminReviewItem(type.kind, item.id)} className={cn(BTN_DARK, "h-8 text-xs")}>
@@ -349,22 +349,22 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
             </span>
             <div className="flex gap-2">
               {step > 0 && (
-                <button type="button" onClick={() => setStep(step - 1)} className={BTN_LIGHT}>
-                  <Icon name="chevronLeft" size={14} /> Back
-                </button>
+                <Button variant="secondary" onClick={() => setStep(step - 1)} icon="chevronLeft">
+                  Back
+                </Button>
               )}
               {!last ? (
-                <button type="button" onClick={() => setStep(step + 1)} className={BTN_DARK}>
-                  <Icon name="chevronRight" size={14} /> Next: {steps[step + 1].label}
-                </button>
+                <Button variant="primary" onClick={() => setStep(step + 1)} icon="chevronRight">
+                  Next: {steps[step + 1].label}
+                </Button>
               ) : primary ? (
-                <button type="button" disabled={busy} onClick={() => void run(primary.action)} className={BTN_DARK}>
+                <Button variant="primary" loading={busy} onClick={() => void run(primary.action)}>
                   {primary.label}
-                </button>
+                </Button>
               ) : (
-                <button type="button" disabled={busy} onClick={() => void run("draft")} className={BTN_DARK}>
+                <Button variant="primary" loading={busy} onClick={() => void run("draft")}>
                   Save changes
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -375,9 +375,9 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
               <p className="text-xs text-text-secondary">
                 Deleting removes this {type.singular} for everyone. It cannot be undone.
               </p>
-              <button type="button" onClick={() => setConfirmDelete(true)} className={cn(BTN_DANGER, "mt-3")}>
+              <Button variant="danger" onClick={() => setConfirmDelete(true)} className="mt-3">
                 Delete this {type.singular}
-              </button>
+              </Button>
             </section>
           )}
         </div>
@@ -402,9 +402,9 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
                   <Icon name="sparkles" size={13} /> Open the Studio
                 </Link>
               ) : (
-                <button type="button" disabled className={cn(BTN_LIGHT, "mt-3 h-8 text-xs")}>
+                <Button variant="secondary" size="sm" disabled className="mt-3">
                   <Icon name="sparkles" size={13} /> Open the Studio
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -415,12 +415,12 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
         <Dialog title={`Delete ${name}?`} role="alertdialog" onClose={() => setConfirmDelete(false)} className="max-w-md">
           <p className="text-sm text-text-secondary">This removes it for everyone and cannot be undone.</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirmDelete(false)} className={BTN_LIGHT}>
+            <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
               Cancel
-            </button>
-            <button type="button" disabled={busy} onClick={() => void remove()} className={BTN_DANGER}>
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void remove()}>
               Delete
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}
@@ -551,7 +551,9 @@ function FieldInput(p: FieldInputProps) {
               onClick={() => onChange(on ? "" : c)}
               className={cn(
                 "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs",
-                on ? "border-teal-action bg-teal-action font-semibold text-white" : "border-border-default bg-white text-text-primary",
+                on
+                  ? "border-[var(--admin-selected)] bg-[var(--admin-selected)] font-semibold text-[var(--admin-on-selected)]"
+                  : "border-border-default bg-white text-text-primary",
               )}
             >
               {on && <Icon name="tick" size={12} />}
@@ -690,7 +692,9 @@ function ListEditor({
                 onClick={() => toggleTag(t)}
                 className={cn(
                   "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs",
-                  on ? "border-teal-action bg-teal-action font-semibold text-white" : "border-border-default bg-white text-text-primary hover:bg-navy-soft",
+                  on
+                    ? "border-[var(--admin-selected)] bg-[var(--admin-selected)] font-semibold text-[var(--admin-on-selected)]"
+                    : "border-border-default bg-white text-text-primary hover:bg-navy-soft",
                 )}
               >
                 {on ? <Icon name="tick" size={11} /> : <Icon name="plusSign" size={11} />}
@@ -777,9 +781,9 @@ function ImageField({
               {value || (generatedPreview ? "Published to the catalogue when you save this draft." : `${placeholderImage?.title} · stored in this browser only — replace with a hosted image URL before publishing.`)}
             </p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => setDialog("library")} className={cn(BTN_LIGHT, "h-7 text-xs")}>
+              <Button variant="secondary" size="sm" onClick={() => setDialog("library")}>
                 Replace
-              </button>
+              </Button>
               <button
                 type="button"
                 onClick={() => (value ? onChange("") : onPlaceholder(null))}

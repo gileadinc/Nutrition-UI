@@ -150,6 +150,7 @@ export async function completeSignIn(res: SignInResponse): Promise<boolean> {
     email: res.email,
     userId: res.userId,
     expiresIn: res.expiresIn,
+    sessionExpiresAt: res.sessionExpiresAt,
   });
   await migrateGuestProgress();
   resetCache();

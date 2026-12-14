@@ -7,11 +7,9 @@ import * as support from "@/lib/api/endpoints/support";
 import { useApiResource } from "@/lib/hooks";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
+import { Button } from "./primitives";
 import { ISSUE_TYPES, PRIORITIES, ReportIssueDialog, TICKET_SAVED, isWebLink } from "./ReportIssueDialog";
 import {
-  BTN_DANGER,
-  BTN_DARK,
-  BTN_LIGHT,
   CARD,
   Chip,
   EmptyNote,
@@ -119,22 +117,21 @@ function TicketDialog({
           {ticket.jiraKey ? ` The Jira issue ${ticket.jiraKey} stays.` : " It has no Jira issue, so no copy is left."}
         </p>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => setConfirming(false)} className={BTN_LIGHT}>
+          <Button variant="secondary" onClick={() => setConfirming(false)}>
             Cancel
-          </button>
-          <button
-            type="button"
-            disabled={busy}
+          </Button>
+          <Button
+            variant="danger"
+            loading={busy}
             onClick={() =>
               void run(async () => {
                 await support.remove(ticket.ticketId);
                 return "Ticket deleted";
               })
             }
-            className={BTN_DANGER}
           >
             Delete
-          </button>
+          </Button>
         </div>
       </Dialog>
     );
@@ -174,13 +171,13 @@ function TicketDialog({
       )}
       {admin && (
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={cn(BTN_LIGHT, "mr-auto text-error-ink")}>
+          <Button variant="secondary" disabled={busy} onClick={() => setConfirming(true)} className="mr-auto text-error-ink">
             Delete
-          </button>
+          </Button>
           {!ticket.jiraKey && (
-            <button type="button" disabled={busy} onClick={() => void resend()} className={BTN_DARK}>
-              {busy ? "Sending…" : "Resend to Jira"}
-            </button>
+            <Button loading={busy} loadingLabel="Sending…" onClick={() => void resend()}>
+              Resend to Jira
+            </Button>
           )}
         </div>
       )}
@@ -235,9 +232,9 @@ export function SupportScreen() {
         title="Support"
         subtitle="Reported issues. Each one is turned into a Jira issue on the NLA board."
         actions={
-          <button type="button" onClick={() => setReporting(true)} className={BTN_DARK}>
+          <Button onClick={() => setReporting(true)}>
             Report an issue
-          </button>
+          </Button>
         }
       />
 
@@ -256,9 +253,9 @@ export function SupportScreen() {
             <Chip on={failedOnly} onClick={() => setFailedOnly((f) => !f)}>
               Only failed
             </Chip>
-            <button type="button" disabled={resending} onClick={() => void resendAll()} className={cn(BTN_LIGHT, "ml-auto")}>
-              {resending ? "Resending…" : "Resend all failed"}
-            </button>
+            <Button variant="secondary" loading={resending} loadingLabel="Resending…" onClick={() => void resendAll()} className="ml-auto">
+              Resend all failed
+            </Button>
           </>
         )}
       </div>

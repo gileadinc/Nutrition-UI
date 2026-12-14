@@ -7,12 +7,26 @@ import type { Change } from "@/lib/api/endpoints/adminAnalytics";
 import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
+import { Button } from "./primitives";
 import { CARD, Loading, Segmented } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
 export function useRange(initial: RangeDays = 30) {
   return useState<RangeDays>(initial);
+}
+
+/**
+ * Reports are cached in localStorage for 24h (see useApiResource's cacheKey), so
+ * reopening a page doesn't refetch everything. This button forces a fresh pull.
+ */
+export function RefreshButton({ resources }: { resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[] }) {
+  const loading = resources.some((r) => r.isLoading);
+  return (
+    <Button variant="secondary" icon="refresh" loading={loading} loadingLabel="Refreshing…" onClick={() => resources.forEach((r) => r.refetch())}>
+      Refresh
+    </Button>
+  );
 }
 
 export function PeriodPicker({ days, onChange }: { days: RangeDays; onChange: (d: RangeDays) => void }) {

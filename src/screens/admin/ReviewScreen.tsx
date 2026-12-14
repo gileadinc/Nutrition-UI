@@ -12,8 +12,9 @@ import { authorOf, daysSince, entries, statusOf, updatedAt, useCatalogue, type C
 import { macroCheck, requirements } from "./checks";
 import { CONTENT_TYPES, contentType, toFormValues } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
+import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, BTN_LIGHT, CARD, Chip, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
+import { CARD, Chip, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
 
 export interface QueueEntry extends CatalogueEntry {
   waitingDays: number | null;
@@ -129,9 +130,9 @@ export function ReviewScreen() {
         subtitle="Review each item, then approve it or send it back with a note."
         actions={
           shown.length > 0 && (
-            <button type="button" onClick={() => open(shown[0])} className={BTN_DARK}>
-              <Icon name="chevronRight" size={14} /> Start reviewing
-            </button>
+            <Button icon="chevronRight" onClick={() => open(shown[0])}>
+              Start reviewing
+            </Button>
           )
         }
       >
@@ -156,17 +157,22 @@ export function ReviewScreen() {
         ))}
         <Chip on={attentionOnly} onClick={() => setAttentionOnly(!attentionOnly)}>Needs attention</Chip>
         <Chip on={usersOnly} onClick={() => setUsersOnly(!usersOnly)}>From users</Chip>
-        <button type="button" onClick={() => setOldestFirst(!oldestFirst)} className={cn(BTN_LIGHT, "ml-auto h-8 text-xs")}>
-          <Icon name={oldestFirst ? "arrowUpSmall" : "arrowDownSmall"} size={13} />
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={oldestFirst ? "arrowUpSmall" : "arrowDownSmall"}
+          onClick={() => setOldestFirst(!oldestFirst)}
+          className="ml-auto"
+        >
           {oldestFirst ? "Oldest first" : "Newest first"}
-        </button>
+        </Button>
       </div>
       <p className="text-[11px] text-text-secondary">J/K to move · Enter to open · X to select</p>
 
       {cat.error ? (
         <div className={CARD}>
           <p role="alert" className="text-sm text-error-ink">{cat.error}</p>
-          <button type="button" onClick={cat.refetch} className={cn(BTN_LIGHT, "mt-3")}>Try again</button>
+          <Button variant="secondary" onClick={cat.refetch} className="mt-3">Try again</Button>
         </div>
       ) : !cat.data ? (
         <Loading />
@@ -201,9 +207,9 @@ export function ReviewScreen() {
             />
             {visible.length} on this page
             {selected.size > 0 && (
-              <button type="button" disabled={busy} onClick={() => void approveSelected()} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
+              <Button size="sm" loading={busy} onClick={() => void approveSelected()} className="ml-auto">
                 Approve {selected.size}
-              </button>
+              </Button>
             )}
           </div>
           <ul className="flex flex-col gap-2">

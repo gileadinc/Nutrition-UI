@@ -135,6 +135,22 @@
   --container-5xl: 64rem;
 }
 
+/**
+ * Admin-only palette overrides (2026-12-14, matching the forkthis-admin-developer-handoff
+ * design handoff: "the admin palette is blue, white and orange" — the consumer app's teal
+ * identity does not apply here). Scoped to .admin-console so the rest of the product is
+ * unaffected. Plain custom properties, not @theme tokens, since Tailwind v4 cannot scope a
+ * @theme-generated utility to a selector; admin components read these via bg-[var(--admin-*)].
+ */
+.admin-console {
+  --admin-selected: #2e5fa3;
+  --admin-on-selected: #fff;
+  --admin-control-on: #2e5fa3;
+  --admin-indicator: #2e5fa3;
+  --admin-icon-well: #eef3fa;
+  --admin-icon-well-ink: #2e5fa3;
+}
+
 @keyframes toast-in {
   0% {
     opacity: 0;

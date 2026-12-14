@@ -16,7 +16,8 @@ import { requirements } from "./checks";
 import { CONTENT_TYPES, contentType, itemName, toFormValues, type ContentType } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DANGER, BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
+import { Button } from "./primitives";
+import { BTN_DARK, CARD, Chip, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
 type Filter = "all" | "attention" | "review" | "ready" | "live" | "noimage";
 
@@ -144,12 +145,12 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
         {selected.size > 0 && (
           <div className="ml-auto flex items-center gap-2">
             <span className="text-xs text-text-secondary">{selected.size} selected</span>
-            <button type="button" disabled={busy} onClick={() => void bulk("review")} className={cn(BTN_LIGHT, "h-8 text-xs")}>
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => void bulk("review")}>
               Send to review
-            </button>
-            <button type="button" disabled={busy} onClick={() => setConfirm("delete")} className={cn(BTN_DANGER, "h-8 text-xs")}>
+            </Button>
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirm("delete")}>
               Delete
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -159,9 +160,9 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
           <p role="alert" className="text-sm text-error-ink">
             {list.error}
           </p>
-          <button type="button" onClick={list.refetch} className={cn(BTN_LIGHT, "mt-3")}>
+          <Button variant="secondary" onClick={list.refetch} className="mt-3">
             Try again
-          </button>
+          </Button>
         </div>
       ) : !list.data ? (
         <Loading />
@@ -233,12 +234,12 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
         <Dialog title={`Delete ${selected.size} ${selected.size === 1 ? type.singular : type.label.toLowerCase()}?`} role="alertdialog" onClose={() => setConfirm(null)} className="max-w-md">
           <p className="text-sm text-text-secondary">This removes them for everyone and cannot be undone.</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirm(null)} className={BTN_LIGHT}>
+            <Button variant="secondary" onClick={() => setConfirm(null)}>
               Cancel
-            </button>
-            <button type="button" disabled={busy} onClick={() => void bulk("delete")} className={BTN_DANGER}>
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => void bulk("delete")}>
               Delete
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

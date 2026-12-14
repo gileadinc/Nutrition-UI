@@ -9,7 +9,8 @@ import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { addImage, fileToDataUrl, useLibrary, usedBy, type LibraryImage } from "./imageLibrary";
 import { withRecipeContext, type RecipeContext } from "./imagePrompt";
-import { BTN_DARK, BTN_LIGHT, FIELD, Spinner } from "./ui";
+import { Button } from "./primitives";
+import { FIELD, Spinner } from "./ui";
 
 /** Choose an image from the browser library. */
 export function ImagePickerDialog({
@@ -54,17 +55,17 @@ export function ImagePickerDialog({
       </p>
       {!onGenerate && generateDisabled && <p className="mt-2 text-[11px] text-text-secondary">{generateDisabled}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={BTN_LIGHT}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
+        </Button>
         {(onGenerate || generateDisabled) && (
-          <button type="button" onClick={onGenerate} disabled={!onGenerate} title={generateDisabled} className={BTN_LIGHT}>
-            <Icon name="sparkles" size={14} /> Generate with AI
-          </button>
+          <Button variant="secondary" onClick={onGenerate} disabled={!onGenerate} title={generateDisabled} icon="sparkles">
+            Generate with AI
+          </Button>
         )}
-        <button type="button" onClick={onUpload} className={BTN_DARK}>
+        <Button variant="primary" onClick={onUpload}>
           Upload an image
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -242,16 +243,29 @@ export function GenerateImageDialog({
         </div>
       )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={BTN_LIGHT}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" onClick={() => void generate()} disabled={!!busy || (!itemId && !draft?.title.trim())} title={!itemId && !draft?.title.trim() ? "Add a title on the Basics step first" : undefined} className={BTN_LIGHT}>
-          <Icon name="sparkles" size={14} /> {result ? (prompt.trim() ? "Apply change" : "Generate again") : "Generate"}
-        </button>
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void generate()}
+          disabled={!itemId && !draft?.title.trim()}
+          loading={busy === "generate"}
+          title={!itemId && !draft?.title.trim() ? "Add a title on the Basics step first" : undefined}
+          icon="sparkles"
+        >
+          {result ? (prompt.trim() ? "Apply change" : "Generate again") : "Generate"}
+        </Button>
         {result && (
-          <button type="button" onClick={() => void publish()} disabled={!checked || !!busy} className={BTN_DARK}>
-            {busy === "publish" ? "Publishing…" : itemId ? "Approve & publish" : "Use this image"}
-          </button>
+          <Button
+            variant="primary"
+            onClick={() => void publish()}
+            disabled={!checked}
+            loading={busy === "publish"}
+            loadingLabel="Publishing…"
+          >
+            {itemId ? "Approve & publish" : "Use this image"}
+          </Button>
         )}
       </div>
     </Dialog>
@@ -346,12 +360,12 @@ export function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSave
         </p>
       )}
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={BTN_LIGHT}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" disabled={!file || !rights || !alt.trim()} onClick={save} className={BTN_DARK}>
+        </Button>
+        <Button variant="primary" disabled={!file || !rights || !alt.trim()} onClick={save}>
           Save to library
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

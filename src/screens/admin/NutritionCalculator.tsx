@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/Icon";
 import { getErrorMessage, nutritionApi, type NutritionResult } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BTN_DARK, BTN_LIGHT, CARD, Spinner } from "./ui";
+import { Button } from "./primitives";
+import { CARD } from "./ui";
 
 const round = (n: number | undefined | null) => (n == null || Number.isNaN(n) ? "—" : String(Math.round(n * 10) / 10));
 
@@ -68,10 +68,16 @@ export function NutritionCalculator({
             Works out calories and macros per serving from the {lines.length} ingredient{lines.length === 1 ? "" : "s"} you entered.
           </p>
         </div>
-        <button type="button" onClick={() => void calculate()} disabled={!!blocked || busy} className={BTN_LIGHT}>
-          {busy ? <Spinner size={14} /> : <Icon name="sparkles" size={14} />}
-          {busy ? "Calculating…" : result ? "Recalculate" : "Calculate"}
-        </button>
+        <Button
+          variant="secondary"
+          onClick={() => void calculate()}
+          disabled={!!blocked}
+          loading={busy}
+          loadingLabel="Calculating…"
+          icon="sparkles"
+        >
+          {result ? "Recalculate" : "Calculate"}
+        </Button>
       </div>
       {blocked && <p className="mt-2 text-xs text-text-secondary">{blocked}</p>}
       {error && (
@@ -163,9 +169,7 @@ export function NutritionCalculator({
           ))}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
-            <button
-              type="button"
-              className={BTN_DARK}
+            <Button
               onClick={() =>
                 onApply({
                   calories: Math.round(result.perServing.calories),
@@ -176,7 +180,7 @@ export function NutritionCalculator({
               }
             >
               Use these values
-            </button>
+            </Button>
             <span className="text-[11px] text-text-secondary">Fills calories, protein, carbs and fat above (rounded).</span>
           </div>
         </div>

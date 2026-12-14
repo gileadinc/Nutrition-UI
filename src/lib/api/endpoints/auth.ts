@@ -54,6 +54,8 @@ export interface SignInResponse {
   userId: string | null;
   email: string | null;
   userProvisioned: boolean | null;
+  /** Sign-in time + 30 days; fixed for the life of the session (see docs/auth-sessions.md). */
+  sessionExpiresAt?: string | number | null;
 }
 
 export function signIn(payload: SignInRequest): Promise<SignInResponse> {
@@ -101,6 +103,8 @@ export function resetPassword(payload: ResetPasswordRequest): Promise<null> {
 export interface RefreshRequest {
   refreshToken: string;
   email?: string;
+  /** Used instead of `email` for accounts that signed in with Google/Apple. */
+  username?: string;
 }
 
 export function refresh(payload: RefreshRequest): Promise<SignInResponse> {

@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { Panel, num, percent } from "./analyticsUi";
 import { LogDetails, logTime, ms } from "./LogDetails";
 import { WINDOW_OPTIONS, hourly, rangeFor, type HourPoint, type LogWindow } from "./monitoringData";
-import { BTN_LIGHT, CARD, EmptyNote, PageHeader, Segmented, StatCard } from "./ui";
+import { Button } from "./primitives";
+import { CARD, EmptyNote, PageHeader, Segmented, StatCard } from "./ui";
 
 /** Validated against white for colour-blind separation and contrast; 4xx is also dashed. */
 const SERIES = [
@@ -107,9 +108,9 @@ export function MonitoringScreen() {
         actions={
           <>
             <Segmented label="Time range" value={span} onChange={pick} options={WINDOW_OPTIONS} />
-            <button type="button" onClick={() => pick(span)} className={BTN_LIGHT}>
+            <Button variant="secondary" onClick={() => pick(span)}>
               Refresh
-            </button>
+            </Button>
           </>
         }
       />

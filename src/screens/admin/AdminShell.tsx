@@ -100,7 +100,7 @@ function SideNav({ pathname, reviewCount }: { pathname: string; reviewCount: num
               const active = item.to ? isActive(pathname, item.to) : false;
               const body = (
                 <>
-                  <Icon name={item.icon} size={16} />
+                  <Icon name={item.icon} size={16} className={active ? "text-accent" : undefined} />
                   <span className="flex-1">{item.label}</span>
                   {item.to === ROUTES.adminReview && !!reviewCount && (
                     <span className="grid min-w-5 place-items-center rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-primary">
@@ -121,8 +121,9 @@ function SideNav({ pathname, reviewCount }: { pathname: string; reviewCount: num
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         cls,
+                        // Orange icon, dark-orange label, no plate or bar (matches the consumer rail).
                         active
-                          ? "bg-accent-soft font-medium text-accent-ink"
+                          ? "font-semibold text-accent-ink"
                           : "text-text-primary hover:bg-navy-soft",
                       )}
                     >
@@ -380,7 +381,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (access !== "admin") return <Loading screen label="Opening the console" />;
 
   return (
-    <div className="flex min-h-dvh bg-brand-cream">
+    <div className="admin-console flex min-h-dvh bg-brand-cream">
       <aside className="sticky top-0 hidden h-dvh w-[200px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-border-default bg-white p-3 md:flex">
         <Link to={ROUTES.admin} className="px-1 pt-1">
           <Logo />
