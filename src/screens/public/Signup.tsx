@@ -92,7 +92,7 @@ export function SignupScreen() {
           <span className="type-display">ForkThis!</span> is here to help lighten that load.
         </>
       }
-      body="ForkTHIS! combines food, fitness, habit-building, and progress tracking into one convenient platform."
+      body="ForkThis! combines food, fitness, habit-building, and progress tracking into one convenient platform."
       mobileClassName="bg-surface-white px-6 py-5"
       contentClassName="max-w-md"
     >

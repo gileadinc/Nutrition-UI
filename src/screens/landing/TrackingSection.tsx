@@ -44,8 +44,8 @@ function ArcRing({
   const [x2, y2] = pt(start + sweep);
   const d = `M${x1} ${y1} A${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${x2} ${y2}`;
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} aria-hidden>
+    <div className="relative aspect-square max-w-full shrink-0" style={{ width: size }}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="size-full" aria-hidden>
         <defs>
           <linearGradient
             id={id}
@@ -87,8 +87,8 @@ function TickDial({ size, filled, children }: { size: number; filled: number; ch
   const lerp = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
   const done = Math.round(N * filled);
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} aria-hidden>
+    <div className="relative aspect-square max-w-full shrink-0" style={{ width: size }}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="size-full" aria-hidden>
         {Array.from({ length: N }, (_, i) => {
           const a = ((205 + (i * 360) / N) * Math.PI) / 180;
           const r1 = R - lens[i % lens.length];
@@ -172,18 +172,18 @@ export function TrackingSection() {
           <div className={cn(CARD, "md:col-span-6")}>
             <h3 className={TITLE}>Protein &amp; macro tracker</h3>
             <p className={cn(BODY, "mt-1 max-w-md text-xs")}>
-              Log meals by photo, barcode, or search and see protein, carbs, and fat fill up as you
-              go.
+              Search recipes and hacks or add your own meal, and see protein, carbs, and fat fill up
+              as you go.
             </p>
             <p className={cn(LABEL, "mt-8")}>Today&apos;s food</p>
             <p className="mt-1 text-3xl type-display">1,486 kcal</p>
-            <div className="mt-4 flex flex-wrap items-start justify-center gap-x-3 gap-y-4 md:flex-nowrap md:justify-between md:gap-1">
+            <div className="mt-4 grid grid-cols-[96fr_96fr_96fr_108fr] items-start gap-2 md:gap-1">
               {[
                 { v: "104g", l: "Protein", start: 225, sweep: 252, dir: "h" as const, ink: "#e8590c", stops: [[0, "#ffb866"], [1, "#f26a1b"]] as [number, string][] },
                 { v: "141g", l: "Carbs", start: 0, sweep: 216, dir: "v" as const, ink: "#2fa84f", stops: [[0.1, "#2fb344"], [0.95, "#b5e86a"]] as [number, string][] },
                 { v: "47g", l: "Fat", start: 0, sweep: 162, dir: "v" as const, ink: "#2b3a67", stops: [[0.05, "#6b5ce7"], [0.9, "#a9a8f2"]] as [number, string][] },
               ].map((m) => (
-                <div key={m.l} className="flex flex-col items-center gap-2">
+                <div key={m.l} className="flex min-w-0 flex-col items-center gap-2">
                   <ArcRing
                     size={96}
                     stroke={12}
@@ -202,12 +202,14 @@ export function TrackingSection() {
                   </span>
                 </div>
               ))}
-              <TickDial size={108} filled={0.82}>
-                <span className="text-[34px] leading-none type-display">82</span>
-                <span className="mt-1 text-xs" style={{ color: VIOLET }}>
-                  balanced
-                </span>
-              </TickDial>
+              <div className="flex min-w-0 justify-center">
+                <TickDial size={108} filled={0.82}>
+                  <span className="text-[26px] leading-none type-display lg:text-[34px]">82</span>
+                  <span className="mt-1 text-[10px] lg:text-xs" style={{ color: VIOLET }}>
+                    balanced
+                  </span>
+                </TickDial>
+              </div>
             </div>
           </div>
 
@@ -244,7 +246,7 @@ export function TrackingSection() {
                 sweep={270}
                 stops={[[0, "#3b78ff"], [1, "#3b78ff"]]}
               >
-                <span className="text-[24px] leading-tight type-display text-brand-navy">1,450 ml</span>
+                <span className="text-[18px] leading-tight type-display text-brand-navy lg:text-[24px]">1,450 ml</span>
                 <span className="text-[13px]" style={{ color: BLUE }}>
                   73% complete
                 </span>

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
-import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
@@ -78,16 +77,17 @@ function Hero() {
           "relative flex flex-col items-start text-left md:items-center md:text-center",
         )}
       >
-        <Link
-          to="/"
-          aria-label="ForkThis! home"
-          className="mb-10 hidden self-center text-brand-navy md:block md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
+        {/* Empty slot: the header logo is drawn here until the page scrolls (see LandingHeader). */}
+        <div
+          data-hero-logo
+          aria-hidden
+          className="invisible mb-10 hidden self-center md:block md:[&_img]:h-[clamp(52px,4.56vw,92px)]"
         >
           <Brand />
-        </Link>
+        </div>
         <h1 className="text-[36px] leading-[1.05] tracking-[-0.045em] text-brand-navy md:text-[clamp(56px,6.4vw,100px)] md:leading-[1.02]">
           <span className="type-body">Healthy can be </span>
-          <strong className="type-numeral md:font-light">hard!</strong>
+          <strong className="type-body">hard!</strong>
           <span className="mt-1 block text-[34px] type-body md:text-[clamp(44px,5.2vw,84px)]">
             We’re here to make it easier.
           </span>
@@ -102,7 +102,7 @@ function Hero() {
           <BetaSignupButton
             className={cn(
               CTA,
-              "w-full bg-primary text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base md:font-normal",
+              "w-full bg-primary font-normal! text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base",
             )}
           >
             Sign up as beta tester <span aria-hidden>↗</span>
@@ -181,7 +181,7 @@ function CardPhoto({ src, className }: { src: string; className?: string }) {
 
 const TRACK_TILE =
   "rounded-[5cqw] bg-white/80 px-[5cqw] py-[4.5cqw] shadow-[0_1.5cqw_5cqw_-2.5cqw_rgba(40,80,160,0.35)]";
-const TRACK_CHIPS = ["Move", "Eat", "Weigh", "Sleep"];
+const TRACK_CHIPS = ["Move", "Eat", "Weigh", "Water"];
 
 /** The Track card's tiles, built in code (the design's flat tiles, not a picture). They bleed off the right edge. */
 function TrackVisual() {
@@ -206,8 +206,10 @@ function TrackVisual() {
         </div>
         <div className="rounded-[5cqw] bg-gradient-to-br from-[#0b2a7d] to-[#1c4db5] px-[5cqw] py-[4.5cqw] text-white shadow-[0_1.5cqw_5cqw_-2.5cqw_rgba(11,42,125,0.6)]">
           <p className="text-[4.4cqw] text-white/80">Activity</p>
-          <p className="mt-[1.5cqw] text-[8.4cqw] font-semibold leading-none">8,320</p>
-          <p className="mt-[2.5cqw] text-[4cqw] text-white/85">of 10,000 steps</p>
+          <p className="mt-[1.5cqw] whitespace-nowrap text-[8.4cqw] font-semibold leading-none">
+            36 <span className="text-[4.8cqw]">min</span>
+          </p>
+          <p className="mt-[2.5cqw] text-[4cqw] text-white/85">312 kcal burned</p>
         </div>
         <div className={cn(TRACK_TILE, "overflow-hidden")}>
           <p className="text-[6cqw] font-semibold leading-none text-[#0f2a60]">Track</p>
@@ -279,6 +281,8 @@ const HACKS = [
   "2 Texas Pete hot sauces",
 ];
 
+/** Browse recipes and Order This! stay switched off for the beta release. */
+const DISABLED_CTA = "w-full cursor-not-allowed pr-5 text-white opacity-50";
 const BETA_CTA = "mt-6 h-12 w-full justify-center px-6 text-sm md:h-12 md:w-auto md:justify-between md:gap-8";
 
 /** Laptop/desktop (lg and up) keeps the original offset-card layout; the newer design below is for iPad and mobile only. */
@@ -349,16 +353,9 @@ function RecipesAndHacks() {
             <br className="hidden md:inline" />
             and endless options, so you never get bored.
           </p>
-          <Link
-            to="/recipes"
-            data-track="browse_recipes"
-            className={cn(
-              CTA,
-              "mt-5 h-12 w-full bg-primary pr-5 text-white hover:bg-primary-hover md:mt-8 md:h-16",
-            )}
-          >
+          <button type="button" disabled className={cn(CTA, DISABLED_CTA, "mt-5 h-12 bg-primary md:mt-8 md:h-16")}>
             Browse recipes <span aria-hidden>↗</span>
-          </Link>
+          </button>
         </BrowseCard>
         <BrowseCard
           word="Hacks"
@@ -390,16 +387,13 @@ function RecipesAndHacks() {
               </li>
             ))}
           </ol>
-          <Link
-            to="/fast-hacks"
-            data-track="order_this"
-            className={cn(
-              CTA,
-              "mt-5 h-[52px] w-full bg-[#ff6200] pr-5 text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold",
-            )}
+          <button
+            type="button"
+            disabled
+            className={cn(CTA, DISABLED_CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal md:mt-5 md:h-16 md:text-base md:font-semibold")}
           >
             Order This! <span aria-hidden>↗</span>
-          </Link>
+          </button>
         </BrowseCard>
       </div>
 
@@ -473,11 +467,11 @@ function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?
 }
 
 const TEAM_COPY = [
-  "We created ForkTHIS! with a simple idea in mind: living healthier shouldn’t have to be complicated, overwhelming, or all-consuming. We wanted to bring together the tools, resources, and inspiration people need to make healthier choices, build better habits, and create lasting changes—all in one easy-to-use platform.",
-  "ForkTHIS! was born from two unique perspectives. One comes from someone who has personally experienced significant weight loss and understands firsthand the challenges of making and maintaining long-term lifestyle changes. The other comes from a plastic surgeon who works closely with patients throughout their weight-loss and body-transformation journeys.",
+  "We created ForkThis! with a simple idea in mind: living healthier shouldn’t have to be complicated, overwhelming, or all-consuming. We wanted to bring together the tools, resources, and inspiration people need to make healthier choices, build better habits, and create lasting changes—all in one easy-to-use platform.",
+  "ForkThis! was born from two unique perspectives. One comes from someone who has personally experienced significant weight loss and understands firsthand the challenges of making and maintaining long-term lifestyle changes. The other comes from a plastic surgeon who works closely with patients throughout their weight loss and body transformation journeys.",
   "Through these experiences, we recognized something was missing. There are plenty of apps for tracking calories, following meal plans, counting steps, and monitoring workouts. What can be harder to find is practical guidance and useful resources that bring all aspects of a healthier lifestyle together. We wanted to create something different: a platform that adapts to people and their individual needs, rather than expecting everyone to follow the same approach.",
-  "Whether you’re simply looking for healthier meal ideas, trying to make smarter choices when eating out, wanting to become more active, working toward weight-loss goals, or focused on maintaining the progress you’ve already made, ForkTHIS! is designed to meet you where you are. For those navigating a more significant transformation, including preparing for or recovering from bariatric surgery or plastic surgery, the app offers resources and guidance to help support those journeys, too.",
-  "We believe that a healthier lifestyle isn’t one-size-fits-all, and it doesn’t happen overnight. It’s about finding what works for you, making progress at your own pace, and building habits you can actually stick with. Whether your goals involve small everyday changes or a major life transformation, ForkTHIS! is here to help make the journey easier, more manageable, and more sustainable.",
+  "Whether you’re simply looking for healthier meal ideas, trying to make smarter choices when eating out, wanting to become more active, working toward weight loss goals, or focused on maintaining the progress you’ve already made, ForkThis! is designed to meet you where you are. For those navigating a more significant transformation, including preparing for or recovering from bariatric surgery or plastic surgery, the app offers resources and guidance to help support those journeys, too.",
+  "We believe that a healthier lifestyle isn’t one-size-fits-all, and it doesn’t happen overnight. It’s about finding what works for you, making progress at your own pace, and building habits you can actually stick with. Whether your goals involve small everyday changes or a major life transformation, ForkThis! is here to help make the journey easier, more manageable, and more sustainable.",
 ];
 
 function Team() {
@@ -557,7 +551,7 @@ function Contact() {
         <div
           className={cn(
             WRAP,
-            "md:grid md:grid-cols-[1fr_minmax(0,29rem)] md:items-center md:justify-between md:gap-12",
+            "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-center md:justify-between md:gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)]",
           )}
         >
           <div>
@@ -570,11 +564,11 @@ function Contact() {
             <p
               className={cn(
                 SUB,
-                "mt-5 max-w-[21rem] md:max-w-none md:whitespace-nowrap md:text-[clamp(12px,1vw,17px)]",
+                "mt-5 max-w-[21rem] md:max-w-none md:text-[clamp(12px,1vw,17px)] lg:whitespace-nowrap",
               )}
             >
               Be one of our beta testers. Try ForkThis! in your daily routine and tell us what works{" "}
-              <br className="hidden md:inline" />
+              <br className="hidden lg:inline" />
               and what could be better.
             </p>
             <ul className="mt-6 space-y-3">
@@ -647,14 +641,13 @@ function Footer() {
 
 export function LandingPage() {
   return (
-    <main className="min-h-dvh overflow-x-clip bg-white">
+    <main className="min-h-dvh overflow-x-clip bg-white max-md:[&_section]:scroll-mt-16">
       <LandingHeader />
       <Hero />
       <Features />
       <RecipesAndHacks />
       <TrackingSection />
       <Team />
-      <div aria-hidden className="h-[3px] bg-teal-500" />
       <Contact />
       <Footer />
     </main>

@@ -153,7 +153,7 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
     };
   }
   return {
-    eyebrow: "FORKTHIS WORKSPACE",
+    eyebrow: "FORKTHIS! WORKSPACE",
     title: "Useful shortcuts",
     links: [
       { label: "Home", detail: "Recommendations for today", to: "/home", icon: "tabHome" },

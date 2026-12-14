@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections/Dialog";
 import { LegalDialog } from "@/components/LegalDialog";
 import { BetaSignupError, submitBetaSignup } from "@/lib/beta/submit";
@@ -9,7 +9,9 @@ const FIELD =
   "w-full rounded-xl border border-border-divider bg-[#f4f6fb] px-4 py-3 text-sm type-meta text-text-primary placeholder:text-text-neutral-400 focus:border-brand-navy focus:outline-none";
 const LABEL = "mb-1.5 block text-left text-[11px] uppercase tracking-wider text-text-secondary";
 
-function BetaForm({ onClose }: { onClose: () => void }) {
+/** The beta sign-up form, used in the pop-up (with `onClose`) and at the bottom of the landing page. */
+export function BetaForm({ onClose }: { onClose?: () => void }) {
+  const id = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
 
@@ -43,13 +45,15 @@ function BetaForm({ onClose }: { onClose: () => void }) {
         <p className="rounded-2xl bg-positive p-4 text-sm type-item-title text-positive-ink">
           You’re on the list! We’ll email you as soon as the beta opens.
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
-        >
-          Close
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
+          >
+            Close
+          </button>
+        )}
       </div>
     );
   }
@@ -58,11 +62,11 @@ function BetaForm({ onClose }: { onClose: () => void }) {
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="beta-first" className={LABEL}>
+          <label htmlFor={`${id}-first`} className={LABEL}>
             First name
           </label>
           <input
-            id="beta-first"
+            id={`${id}-first`}
             name="firstName"
             required
             autoComplete="given-name"
@@ -70,11 +74,11 @@ function BetaForm({ onClose }: { onClose: () => void }) {
           />
         </div>
         <div>
-          <label htmlFor="beta-last" className={LABEL}>
+          <label htmlFor={`${id}-last`} className={LABEL}>
             Last name
           </label>
           <input
-            id="beta-last"
+            id={`${id}-last`}
             name="lastName"
             required
             autoComplete="family-name"
@@ -83,11 +87,11 @@ function BetaForm({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div>
-        <label htmlFor="beta-email" className={LABEL}>
+        <label htmlFor={`${id}-email`} className={LABEL}>
           Email
         </label>
         <input
-          id="beta-email"
+          id={`${id}-email`}
           name="email"
           type="email"
           required
@@ -97,11 +101,11 @@ function BetaForm({ onClose }: { onClose: () => void }) {
         />
       </div>
       <div>
-        <label htmlFor="beta-phone" className={LABEL}>
+        <label htmlFor={`${id}-phone`} className={LABEL}>
           Phone
         </label>
         <input
-          id="beta-phone"
+          id={`${id}-phone`}
           name="phone"
           type="tel"
           required
@@ -110,10 +114,10 @@ function BetaForm({ onClose }: { onClose: () => void }) {
         />
       </div>
       <div>
-        <label htmlFor="beta-source" className={LABEL}>
+        <label htmlFor={`${id}-source`} className={LABEL}>
           How did you hear about us? <span className="normal-case tracking-normal">(optional)</span>
         </label>
-        <input id="beta-source" name="source" maxLength={200} className={FIELD} />
+        <input id={`${id}-source`} name="source" maxLength={200} className={FIELD} />
       </div>
       {/* Honeypot (bots fill it, people never see it). */}
       <input
@@ -138,7 +142,10 @@ function BetaForm({ onClose }: { onClose: () => void }) {
       </button>
       <p className="text-xs type-meta text-text-secondary">
         We’ll only use your details to invite you to the beta. See our{" "}
-        <LegalDialog doc="privacy">Privacy Policy</LegalDialog>.
+        <LegalDialog doc="privacy">Privacy Policy</LegalDialog>,{" "}
+        <LegalDialog doc="terms">Terms of Use</LegalDialog>,{" "}
+        <LegalDialog doc="disclaimer">Disclaimer</LegalDialog> and{" "}
+        <LegalDialog doc="data">Data Collection Notice</LegalDialog>.
       </p>
     </form>
   );
