@@ -339,7 +339,7 @@ function RecipesAndHacks() {
           wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
           image={`${IMG}/chili-full.webp`}
           imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
-          cardOffset="ml-3 mr-3 md:-mt-[1.5vw] md:ml-[5%] md:mr-0"
+          cardOffset="ml-3 mr-3 md:-mt-[12vw] md:ml-[5%] md:mr-0"
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
           <h3 className="text-3xl type-body leading-[1.05] tracking-[-0.04em] text-text-primary md:text-[2.15rem]">
