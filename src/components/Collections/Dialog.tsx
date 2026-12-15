@@ -93,7 +93,7 @@ export function Dialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "drawer-panel flex max-h-[88dvh] w-full flex-col bg-white focus:outline-none",
+          "drawer-panel flex max-h-[88dvh] w-full flex-col bg-white text-left focus:outline-none",
           desktop ? "max-w-md rounded-3xl" : "rounded-t-[32px]",
           className,
         )}
@@ -103,15 +103,15 @@ export function Dialog({
           <div className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-2xl bg-border-default" />
         )}
         <header className="flex items-start gap-3 px-6 pb-2 pt-5 md:pt-6">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 text-left">
             <h2
               id={titleId}
-              className="text-[26px] type-display leading-7 tracking-[-1px] text-brand-navy"
+              className="text-left text-[26px] type-display leading-7 tracking-[-1px] text-brand-navy"
             >
               {title}
             </h2>
             {description && (
-              <p className="mt-1.5 type-meta text-[13px] leading-5 text-text-secondary">
+              <p className="mt-1.5 text-left type-meta text-[13px] leading-5 text-text-secondary">
                 {description}
               </p>
             )}
