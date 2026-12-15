@@ -105,7 +105,7 @@ function Hero() {
               "w-full bg-primary font-normal! text-white hover:bg-primary-hover md:h-14 md:w-auto md:justify-center md:gap-5 md:px-10 md:text-base",
             )}
           >
-            Sign up as beta tester <span aria-hidden>↗</span>
+            Become a beta tester <span aria-hidden>↗</span>
           </BetaSignupButton>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">

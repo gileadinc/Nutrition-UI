@@ -153,7 +153,7 @@ export function LandingHeader() {
             !solid && "md:pointer-events-none md:opacity-0",
           )}
         >
-          Sign up as beta tester <span aria-hidden>↗</span>
+          Join the beta <span aria-hidden>↗</span>
         </BetaSignupButton>
         <button
           type="button"
