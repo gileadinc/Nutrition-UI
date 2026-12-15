@@ -505,7 +505,7 @@ function Team() {
             alt=""
             className="-mr-5 ml-auto mt-8 w-[calc(100%+2.5rem)] max-w-[26rem] md:hidden"
           />
-          <p className="mt-7 max-w-[28rem] rounded-2xl bg-[#f6f2ec] p-4 text-xs italic type-meta text-text-primary md:mt-10 md:rounded-none md:bg-transparent md:p-0 md:text-sm">
+          <p className="mt-7 max-w-[28rem] rounded-2xl bg-[#f6f2ec] p-4 text-xs type-meta text-text-primary md:mt-10 md:rounded-none md:bg-transparent md:p-0 md:text-sm">
             ForkThis! provides general nutrition information, not medical advice. For individual
             health needs, speak with a qualified member of your care team.
           </p>
