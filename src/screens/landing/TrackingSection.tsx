@@ -160,7 +160,7 @@ export function TrackingSection() {
   return (
     <section
       id="tracking"
-      className="relative overflow-hidden rounded-t-[3rem] bg-gradient-to-b from-[#1b3a6b] via-[#1d5a86] to-teal-500 pb-24 pt-14 text-white md:rounded-t-[4rem] md:pt-24"
+      className="rounded-t-[3rem] bg-gradient-to-b from-[#1b3a6b] via-[#1d5a86] to-teal-500 pb-24 pt-14 text-white md:rounded-t-[4rem] md:pt-24"
     >
       <div className="mx-auto w-full max-w-[1272px] px-2 md:px-8 xl:w-[84vw] xl:max-w-[2000px] xl:px-0">
         <h2 className="mx-auto max-w-2xl px-3 text-center text-[34px] md:max-w-none md:px-0 type-body leading-[1.15] tracking-tight md:text-[clamp(48px,5.8vw,112px)] md:leading-[1.18]">
@@ -398,10 +398,6 @@ export function TrackingSection() {
           </div>
         </div>
       </div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-white/90 backdrop-blur-md md:h-56"
-      />
     </section>
   );
 }
