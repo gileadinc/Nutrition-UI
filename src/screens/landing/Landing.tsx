@@ -147,12 +147,12 @@ function FeatureCard({
       )}
     >
       <div className="relative min-h-0 flex-1">{children}</div>
-      <div className="relative px-[7cqw] pb-[7cqw] pt-[2cqw] text-center">
+      <div className="relative shrink-0 px-[7cqw] pb-[7cqw] pt-[2cqw] text-center">
         <h3 className="text-[clamp(22px,9.2cqw,38px)] font-bold leading-none tracking-[-0.03em]">
           <span className={leadClass}>{lead}</span>
           <span className="text-[#0f1c3f]">This!</span>
         </h3>
-        <p className="mt-[2.5cqw] text-[clamp(12px,4.5cqw,17px)] leading-[1.35] type-meta text-[#3b4252]">{body}</p>
+        <p className="mt-[2.5cqw] min-h-[18cqw] text-[clamp(12px,4.5cqw,17px)] leading-[1.35] type-meta text-[#3b4252]">{body}</p>
       </div>
     </div>
   );
