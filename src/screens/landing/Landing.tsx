@@ -281,8 +281,6 @@ const HACKS = [
   "2 Texas Pete hot sauces",
 ];
 
-/** Browse recipes and Order This! stay switched off for the beta release. */
-const DISABLED_CTA = "w-full cursor-not-allowed pr-5 text-white opacity-50";
 const BETA_CTA = "mt-6 h-12 w-full justify-center px-6 text-sm md:h-12 md:w-auto md:justify-between md:gap-8";
 
 /** Laptop/desktop (lg and up) keeps the original offset-card layout; the newer design below is for iPad and mobile only. */
@@ -353,9 +351,13 @@ function RecipesAndHacks() {
             <br className="hidden md:inline" />
             meal prep inspiration, and delicious comfort food with a healthier twist.
           </p>
-          <button type="button" disabled className={cn(CTA, DISABLED_CTA, "mt-5 h-12 bg-primary md:mt-8 md:h-16")}>
+          <a
+            href="#contact"
+            data-track="try_recipes_beta"
+            className={cn(CTA, "mt-5 h-12 bg-primary text-white hover:bg-primary-hover md:mt-8 md:h-16")}
+          >
             Try recipes in beta <span aria-hidden>↗</span>
-          </button>
+          </a>
         </BrowseCard>
         <BrowseCard
           word="Hacks"
@@ -387,13 +389,13 @@ function RecipesAndHacks() {
               </li>
             ))}
           </ol>
-          <button
-            type="button"
-            disabled
-            className={cn(CTA, DISABLED_CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal md:mt-5 md:h-16 md:text-base md:font-semibold")}
+          <a
+            href="#contact"
+            data-track="try_hacks_beta"
+            className={cn(CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold")}
           >
             Try hacks in beta <span aria-hidden>↗</span>
-          </button>
+          </a>
         </BrowseCard>
       </div>
 
