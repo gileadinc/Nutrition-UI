@@ -168,7 +168,7 @@ export function TrackingSection() {
           <br className="hidden md:inline" />
           track, all in one app.
         </h2>
-        <div className="-mx-2 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-[2rem] bg-white/20 p-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-12 md:overflow-visible md:p-3 [&>*]:w-[88%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[2rem] bg-white/20 p-2 md:mt-14 md:grid-cols-12 md:p-3">
           <div className={cn(CARD, "md:col-span-6")}>
             <h3 className={TITLE}>Protein &amp; macro tracker</h3>
             <p className={cn(BODY, "mt-1 max-w-md text-xs")}>
