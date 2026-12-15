@@ -479,7 +479,7 @@ function Team() {
   return (
     <section
       id="team"
-      className="relative z-10 -mt-20 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-28 md:rounded-t-[4rem] md:py-20"
+      className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-12 md:rounded-t-[4rem] md:py-20"
     >
       <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(44vw,900px)] translate-x-1/4 items-center md:flex">
         <AppImage
