@@ -147,7 +147,12 @@ export function LandingHeader() {
             <Brand />
           </Link>
         </div>
-        <BetaSignupButton className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm">
+        <BetaSignupButton
+          className={cn(
+            "inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm",
+            !solid && "md:pointer-events-none md:opacity-0",
+          )}
+        >
           Sign up as beta tester <span aria-hidden>↗</span>
         </BetaSignupButton>
         <button
@@ -156,7 +161,10 @@ export function LandingHeader() {
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className={cn("flex size-10 flex-col items-center justify-center gap-[5px]")}
+          className={cn(
+            "flex size-10 flex-col items-center justify-center gap-[5px]",
+            !solid && "md:pointer-events-none md:opacity-0",
+          )}
         >
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
