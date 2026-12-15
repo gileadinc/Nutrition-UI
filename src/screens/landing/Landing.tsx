@@ -481,8 +481,15 @@ function Team() {
       id="team"
       className="relative z-10 -mt-20 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-28 md:rounded-t-[4rem] md:py-20"
     >
-      <div className={cn(WRAP, "relative md:flex md:items-center md:gap-10")}>
-        <div className="md:max-w-[58%] md:shrink-0">
+      <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(44vw,900px)] translate-x-1/4 items-center md:flex">
+        <AppImage
+          src={`${IMG}/mission-ramen.webp`}
+          alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
+          className="w-full"
+        />
+      </div>
+      <div className={cn(WRAP, "relative")}>
+        <div className="md:max-w-[58%]">
           <Eyebrow n="04" label="The team" />
           <h2 className={cn(H2, "max-w-[19rem] text-[32px] md:max-w-none md:text-[clamp(44px,4.4vw,64px)] md:leading-[1.1]")}>
             Built by a doctor and someone who has lived it.
@@ -503,11 +510,6 @@ function Team() {
             health needs, speak with a qualified member of your care team.
           </p>
         </div>
-        <AppImage
-          src={`${IMG}/mission-ramen.webp`}
-          alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
-          className="pointer-events-none ml-auto mr-[-4vw] hidden w-[min(32vw,480px)] shrink-0 md:block"
-        />
       </div>
     </section>
   );
