@@ -55,7 +55,7 @@ const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden pb-14 pt-20 md:pb-24 md:pt-[7rem] lg:pb-20">
+    <section className="relative overflow-hidden pb-14 pt-20 md:pb-24 md:pt-[7rem] lg:pb-40">
       {/* Mobile: plates sit above the copy. Desktop: they flank the headline. */}
       <div aria-hidden className="relative h-[min(82vw,24rem)] md:static md:h-0">
         <AppImage
@@ -236,7 +236,7 @@ function TrackVisual() {
 
 function Features() {
   return (
-    <section id="features" className={cn(WRAP, "px-6 pb-12 pt-4 md:px-8 md:pb-24 md:pt-4")}>
+    <section id="features" className={cn(WRAP, "px-6 pb-12 pt-10 md:px-8 md:pb-24 md:pt-20")}>
       <div className="md:text-center">
         <h2 className={cn(H2, "text-[34px] tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
           <span className="text-accent-graphic">ForkThis!</span>{" "}
