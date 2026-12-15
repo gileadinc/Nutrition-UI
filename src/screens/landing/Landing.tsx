@@ -345,16 +345,16 @@ function RecipesAndHacks() {
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
           <h3 className="text-3xl type-body leading-[1.05] tracking-[-0.04em] text-text-primary md:text-[2.15rem]">
-            Elevate your favorite foods <br className="hidden md:inline" />
-            with a healthy twist
+            Explore hundreds of <br className="hidden md:inline" />
+            flavorful recipes
           </h3>
           <p className="mt-3 text-base type-meta text-text-secondary md:whitespace-nowrap md:text-[clamp(11px,0.93vw,16px)]">
-            Unlike other meal plans, ForkThis! gives you hundreds of flavorful recipes{" "}
+            Making everyday cooking easier, with quick meals, family favorites,{" "}
             <br className="hidden md:inline" />
-            and endless options, so you never get bored.
+            meal prep inspiration, and delicious comfort food with a healthier twist.
           </p>
           <button type="button" disabled className={cn(CTA, DISABLED_CTA, "mt-5 h-12 bg-primary md:mt-8 md:h-16")}>
-            Browse recipes <span aria-hidden>↗</span>
+            Try recipes in beta <span aria-hidden>↗</span>
           </button>
         </BrowseCard>
         <BrowseCard
@@ -392,7 +392,7 @@ function RecipesAndHacks() {
             disabled
             className={cn(CTA, DISABLED_CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal md:mt-5 md:h-16 md:text-base md:font-semibold")}
           >
-            Order This! <span aria-hidden>↗</span>
+            Try hacks in beta <span aria-hidden>↗</span>
           </button>
         </BrowseCard>
       </div>
@@ -479,12 +479,12 @@ function Team() {
   return (
     <section
       id="team"
-      className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-12 md:min-h-[calc(150px+min(42vw,640px)*1.45)] md:rounded-t-[4rem] md:pb-14 md:pt-48"
+      className="relative z-10 -mt-20 overflow-hidden rounded-t-[3rem] bg-white py-14 md:-mt-28 md:min-h-[calc(150px+min(52vw,760px)*1.1)] md:rounded-t-[4rem] md:pb-14 md:pt-48"
     >
       <AppImage
         src={`${IMG}/mission-ramen.webp`}
         alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
-        className="pointer-events-none absolute right-0 top-[150px] hidden w-[min(42vw,640px)] md:block"
+        className="pointer-events-none absolute right-[-4vw] top-[72px] hidden w-[min(52vw,760px)] md:block"
       />
       <div className={cn(WRAP, "relative")}>
         <div className="md:max-w-[58%]">
