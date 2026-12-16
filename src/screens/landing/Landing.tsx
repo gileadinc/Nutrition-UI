@@ -261,7 +261,7 @@ function Features() {
           leadClass="text-[#1d4ba3]"
           body="Restaurant hacks that allow you to eat healthier at the places you already love!"
         >
-          <CardPhoto src={`${IMG}/card-hack.webp`} className="scale-[1.12]" />
+          <CardPhoto src={`${IMG}/card-hack.webp`} className="scale-[0.86]" />
         </FeatureCard>
         <FeatureCard
           lead="Track"
