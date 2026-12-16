@@ -56,4 +56,7 @@ export const ROUTES = {
   adminReview: "/admin/review",
   adminReviewItem: (kind: string, id: string) => `/admin/review/${kind}/${encodeURIComponent(id)}`,
   adminSettings: "/admin/settings",
+  adminMonitoring: "/admin/monitoring",
+  adminLogs: "/admin/logs",
+  adminSupport: "/admin/support",
 } as const;

@@ -6,6 +6,8 @@ export interface ApiErrorOptions {
   code?: string;
   details?: unknown;
   cause?: unknown;
+  /** The response's `X-Request-Id`. */
+  requestId?: string;
 }
 
 export class ApiError extends Error {
@@ -13,6 +15,7 @@ export class ApiError extends Error {
   readonly status?: number;
   readonly code: string;
   readonly details?: unknown;
+  readonly requestId?: string;
 
   constructor(message: string, options: ApiErrorOptions) {
     super(message, options.cause !== undefined ? { cause: options.cause } : undefined);
@@ -21,6 +24,7 @@ export class ApiError extends Error {
     this.status = options.status;
     this.code = options.code ?? options.kind;
     this.details = options.details;
+    this.requestId = options.requestId;
   }
 }
 

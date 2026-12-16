@@ -1,6 +1,7 @@
 import { getAnonymousId, readGuestSessionId } from "@/lib/analytics/anonymousId";
-import { clearSession } from "@/lib/auth/session";
-import { ApiError } from "./ApiError";
+import { clearSession, getSession, refreshSession } from "@/lib/auth/session";
+import { ApiError, isApiError, type ApiErrorOptions } from "./ApiError";
+import { noteFailedRequest, withReference } from "./requestRef";
 import type { ApiEnvelope } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -92,9 +93,10 @@ function buildUrl(path: string): string {
 let redirectingToLogin = false;
 
 /**
- * A 401 on a request that carried a bearer token means the session is dead (expired / revoked):
- * clear it and send the user to the login page, keeping where they were as `next`. Requests
- * without a token (e.g. a wrong password on sign-in) are left for the caller to report.
+ * A 401 on a request that carried a bearer token means the session is dead (expired / revoked,
+ * or refreshing it just failed): clear it and send the user to the login page, keeping where
+ * they were as `next`. Requests without a token (e.g. a wrong password on sign-in) are left for
+ * the caller to report.
  */
 function handleUnauthorized(headers: HeadersInit | undefined) {
   if (typeof window === "undefined" || redirectingToLogin) return;
@@ -110,6 +112,13 @@ function handleUnauthorized(headers: HeadersInit | undefined) {
   }
   const next = encodeURIComponent(`${pathname}${search}`);
   window.location.replace(`/signin?next=${next}`);
+}
+
+/** `details.code` from the error envelope, however it's nested (see docs/auth-sessions.md). */
+function errorCode(details: unknown): string | undefined {
+  if (!details || typeof details !== "object") return undefined;
+  const code = (details as Record<string, unknown>).code;
+  return typeof code === "string" ? code : undefined;
 }
 
 /**
@@ -132,7 +141,26 @@ function analyticsHeaders(headers: HeadersInit | undefined): Record<string, stri
   return out;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/**
+ * `X-App-Version`, so the API logs show which release had a problem. Only to our own API, and only when
+ * `NEXT_PUBLIC_SEND_APP_VERSION_HEADER=true`: its CORS preflight must list the header first, or browsers
+ * block every request.
+ */
+function versionHeaders(path: string): Record<string, string> {
+  const version = process.env.NEXT_PUBLIC_APP_VERSION;
+  if (process.env.NEXT_PUBLIC_SEND_APP_VERSION_HEADER !== "true" || !version || /^https?:/.test(path)) return {};
+  return { "X-App-Version": version };
+}
+
+/** An error for a response the server answered, quoting its request id. */
+function responseError(response: Response, message: string, options: ApiErrorOptions): ApiError {
+  const requestId = response.headers?.get("X-Request-Id") ?? undefined;
+  if (requestId) noteFailedRequest(requestId);
+  return new ApiError(withReference(message, requestId), { ...options, requestId });
+}
+
+/** One HTTP attempt: fetch, parse the envelope, and throw an ApiError for a non-2xx or `success: false`. */
+async function attempt<T>(path: string, options: RequestOptions): Promise<T> {
   const { body, timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = options;
 
   const controller = new AbortController();
@@ -145,6 +173,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       headers: {
         "Content-Type": "application/json",
         ...analyticsHeaders(headers),
+        ...versionHeaders(path),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -165,8 +194,6 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     clearTimeout(timeout);
   }
 
-  if (response.status === 401) handleUnauthorized(headers);
-
   let payload: ApiEnvelope<T> | undefined;
   const rawText = await response.text();
   if (rawText) {
@@ -174,7 +201,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       payload = JSON.parse(rawText) as ApiEnvelope<T>;
     } catch (cause) {
       if (response.ok) {
-        throw new ApiError("Received an unexpected response from the server.", {
+        throw responseError(response, "Received an unexpected response from the server.", {
           kind: "parse",
           status: response.status,
           cause,
@@ -189,17 +216,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // Backend error envelope: { success: false, message, statusCode, details? }.
     // Older mock responses used a nested { error: { code, message, details } }.
     const legacy = payload.error;
-    throw new ApiError(legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
+    throw responseError(response, legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
       kind: "api",
       status: payload.statusCode ?? response.status,
-      code: legacy?.code,
+      code: legacy?.code ?? errorCode(payload.details),
       details: legacy?.details ?? payload.details,
     });
   }
 
   if (!response.ok) {
     // Other services (e.g. the AWS image/nutrition deployment) don't use the envelope above.
-    throw new ApiError(statusMessage(response.status, payload), {
+    throw responseError(response, statusMessage(response.status, payload), {
       kind: "api",
       status: response.status,
       details: payload,
@@ -213,6 +240,57 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   return payload as T;
+}
+
+/**
+ * Re-sends an `Authorization: Bearer <token>` header with whichever fresh token matches what
+ * the original request sent, judged against the session as it was *before* this refresh (the
+ * ID token for the nutrition/image API, the access token for everything else — see the two
+ * call sites of `authHeader`/`idTokenHeader`).
+ */
+function withFreshToken(
+  headers: HeadersInit | undefined,
+  before: { accessToken: string | null; idToken: string | null },
+): HeadersInit | undefined {
+  const sent = new Headers(headers).get("Authorization");
+  if (!sent?.startsWith("Bearer ")) return headers;
+  const wasIdToken = before.idToken !== null && sent === `Bearer ${before.idToken}`;
+  const { accessToken, idToken } = getSession();
+  const fresh = wasIdToken ? (idToken ?? accessToken) : accessToken;
+  if (!fresh) return headers;
+  return { ...headers, Authorization: `Bearer ${fresh}` };
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const hadToken = new Headers(options.headers).has("Authorization");
+
+  try {
+    return await attempt<T>(path, options);
+  } catch (err) {
+    if (!isApiError(err) || err.status !== 401 || !hadToken) throw err;
+
+    // SESSION_EXPIRED / SESSION_REVOKED mean refreshing would fail too (see docs/auth-sessions.md) —
+    // skip straight to signing the user out.
+    const code = errorCode(err.details) ?? err.code;
+    if (code !== "SESSION_EXPIRED" && code !== "SESSION_REVOKED") {
+      const { accessToken, idToken } = getSession();
+      const refreshed = await refreshSession();
+      if (refreshed) {
+        try {
+          return await attempt<T>(path, {
+            ...options,
+            headers: withFreshToken(options.headers, { accessToken, idToken }),
+          });
+        } catch (retryErr) {
+          if (!isApiError(retryErr) || retryErr.status !== 401) throw retryErr;
+          err = retryErr;
+        }
+      }
+    }
+
+    handleUnauthorized(options.headers);
+    throw err;
+  }
 }
 
 export const apiClient = {
@@ -261,6 +339,7 @@ export async function rawRequest(
       headers: {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...analyticsHeaders(headers),
+        ...versionHeaders(path),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,

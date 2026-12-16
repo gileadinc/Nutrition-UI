@@ -33,6 +33,7 @@ function sessionWith(claims: object): AuthSession {
     email: null,
     userId: null,
     expiresAt: null,
+    sessionExpiresAt: null,
   };
 }
 

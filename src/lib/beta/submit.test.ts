@@ -26,6 +26,7 @@ describe("submitBetaSignup", () => {
       emailaddress: "ada@x.com",
       phonenumber: "+1555",
       howdidyouhearaboutus: "ForkThis beta — friend",
+      source: "ForkThis",
     });
   });
 

@@ -7,12 +7,16 @@ import type { AdminContentKind } from "@/lib/api";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
+import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { EmptyNote, Loaded, Panel, PeriodPicker, pct, percent, num, useRange } from "./analyticsUi";
+import { EmptyNote, Loaded, Panel, PeriodPicker, pct, percent, num, RefreshButton, useRange } from "./analyticsUi";
 import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
 import { fmt, LiveTotals } from "./liveAnalytics";
-import { BTN_DARK, CARD, CHART_COLORS, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
+import { BTN_DARK, CARD, CHART_COLORS, CHART_OTHER, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
+
+/** The four validated identity hues for the first ranks; anything past them is the neutral "other" tone. */
+const rankColor = (i: number) => (i < CHART_COLORS.length ? CHART_COLORS[i] : CHART_OTHER);
 
 const ADMIN_KIND: Record<analytics.ContentKind, AdminContentKind> = {
   recipe: "recipes",
@@ -40,7 +44,7 @@ function RankedBars({ data, metric }: { data: { name: string; value: number; to:
             <Tooltip cursor={{ fill: "var(--color-navy-soft)" }} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
             <Bar dataKey="value" name={metric} radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={44}>
               {data.map((d, i) => (
-                <Cell key={d.to} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                <Cell key={d.to} fill={rankColor(i)} />
               ))}
               <LabelList dataKey="value" position="top" style={{ fontSize: 10, fill: "var(--color-text-secondary)" }} />
             </Bar>
@@ -50,7 +54,7 @@ function RankedBars({ data, metric }: { data: { name: string; value: number; to:
       <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
         {data.map((d, i) => (
           <li key={d.to} className="flex items-center gap-2">
-            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: rankColor(i) }} />
             <Link to={d.to} className="flex-1 truncate text-text-primary hover:underline">
               {d.name}
             </Link>
@@ -62,8 +66,7 @@ function RankedBars({ data, metric }: { data: { name: string; value: number; to:
   );
 }
 
-function TopItems({ title, kind, metric, days, foot }: { title: string; kind: analytics.ContentKind; metric: "views" | "saves"; days: number; foot: string }) {
-  const res = useApiResource(() => analytics.contentAnalytics({ days, kind, sort: metric, order: "desc", limit: 6 }), [days, kind, metric]);
+function TopItems({ title, metric, res, foot }: { title: string; metric: "views" | "saves"; res: ApiResource<analytics.ContentAnalytics>; foot: string }) {
   return (
     <Panel title={title} res={res}>
       {(d) => {
@@ -124,9 +127,15 @@ export function ContentInsightsScreen() {
   const [days, setDays] = useRange(30);
   const [metric, setMetric] = useState<"views" | "saves">("views");
   const cat = useCatalogue();
-  const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 10 }), [days]);
-  const restaurants = useApiResource(() => analytics.restaurantAnalytics({ days, sort: "mentions", limit: 8 }), [days]);
-  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 8 }), [days]);
+  const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 10 }), [days], { cacheKey: `admin.content.content.${days}` });
+  const restaurants = useApiResource(() => analytics.restaurantAnalytics({ days, sort: "mentions", limit: 8 }), [days], { cacheKey: `admin.content.restaurants.${days}` });
+  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 8 }), [days], { cacheKey: `admin.content.empty.${days}` });
+  const topRecipes = useApiResource(() => analytics.contentAnalytics({ days, kind: "recipe", sort: metric, order: "desc", limit: 6 }), [days, metric], {
+    cacheKey: `admin.content.top.recipe.${metric}.${days}`,
+  });
+  const topFastHacks = useApiResource(() => analytics.contentAnalytics({ days, kind: "fast_hack", sort: metric, order: "desc", limit: 6 }), [days, metric], {
+    cacheKey: `admin.content.top.fast_hack.${metric}.${days}`,
+  });
 
   const live = useMemo(
     () => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]).filter((e) => statusOf(e.item) === "PUBLISHED").length : null),
@@ -173,6 +182,9 @@ export function ContentInsightsScreen() {
         subtitle="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet. Every figure here is live from the API."
       >
         <PeriodPicker days={days} onChange={setDays} />
+        <div className="mt-3">
+          <RefreshButton resources={[cat, content, restaurants, empty, topRecipes, topFastHacks]} />
+        </div>
       </PageHeader>
 
       <LiveTotals
@@ -210,8 +222,8 @@ export function ContentInsightsScreen() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <TopItems title="Recipes people open most" kind="recipe" metric={metric} days={days} foot="Select a recipe to open it." />
-        <TopItems title="Fast hacks people open most" kind="fast_hack" metric={metric} days={days} foot="Select a fast hack to open it." />
+        <TopItems title="Recipes people open most" metric={metric} res={topRecipes} foot="Select a recipe to open it." />
+        <TopItems title="Fast hacks people open most" metric={metric} res={topFastHacks} foot="Select a fast hack to open it." />
       </div>
 
       <Panel title="Restaurants people search for" res={restaurants}>

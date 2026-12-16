@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { BetaSignupButton } from "./BetaSignup";
 import { Brand } from "./Brand";
 
 const NAV = [
@@ -78,36 +79,92 @@ function NavDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * md and up: the header logo starts large in the hero's empty logo slot and, as the page scrolls, moves and
+ * shrinks into its navbar position. Phones have no slot, so the logo simply stays in the header.
+ * `solid` says the header needs its white background.
+ */
+function useDockingLogo() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [solid, setSolid] = useState(false);
+
+  useEffect(() => {
+    const logo = ref.current;
+    const slot = document.querySelector<HTMLElement>("[data-hero-logo]");
+    if (!logo) return;
+
+    const update = () => {
+      setReady(true);
+      const to = slot?.getBoundingClientRect();
+      if (!to?.height || !logo.offsetHeight) {
+        logo.style.transform = "";
+        setSolid(window.scrollY > 0);
+        return;
+      }
+      // offset* ignore transforms, so these are always the logo's navbar position.
+      const dx = to.left - logo.offsetLeft;
+      const dy = to.top + window.scrollY - logo.offsetTop;
+      const left = 1 - Math.min(1, Math.max(0, window.scrollY / Math.max(1, dy)));
+      const scale = 1 + (to.height / logo.offsetHeight - 1) * left;
+      logo.style.transform = `translate(${dx * left}px, ${dy * left}px) scale(${scale})`;
+      setSolid(left === 0);
+    };
+
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    // The slot gets its width only once the logo image has loaded.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (slot) observer?.observe(slot);
+    observer?.observe(logo);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, []);
+
+  return { ref, ready, solid };
+}
+
 export function LandingHeader() {
   const [open, setOpen] = useState(false);
+  const { ref: logoRef, ready, solid } = useDockingLogo();
   return (
-    <header className="absolute inset-x-0 top-0 z-30">
-      {/* The logo sits in the header at every size; desktop also repeats it, larger, in the hero. */}
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow]",
+        solid && "bg-white shadow-card",
+      )}
+    >
       <div className="flex items-center justify-between gap-3 px-5 py-4 lg:justify-end lg:px-[clamp(20px,2.8vw,72px)] lg:py-[5px]">
-        <Link to="/" aria-label="ForkThis! home" className="mr-auto text-brand-navy [&_img]:h-11 lg:[&_img]:h-[clamp(40px,3.2vw,60px)]">
-          <Brand />
-        </Link>
-        <Link
-          to="/signin"
-          data-track="log_in"
-          className="hidden px-3 py-3.5 text-sm font-normal text-brand-navy hover:underline md:inline-flex"
+        <div
+          ref={logoRef}
+          className={cn("mr-auto flex origin-top-left", !ready && "md:invisible")}
         >
-          Log in
-        </Link>
-        <Link
-          to="/signup"
-          data-track="sign_up"
-          className="inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm"
+          <Link to="/" aria-label="ForkThis! home" className="text-brand-navy [&_img]:h-11 lg:[&_img]:h-[clamp(40px,3.2vw,60px)]">
+            <Brand />
+          </Link>
+        </div>
+        <BetaSignupButton
+          className={cn(
+            "inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm",
+            !solid && "md:pointer-events-none md:opacity-0",
+          )}
         >
-          Sign up free <span aria-hidden>↗</span>
-        </Link>
+          Join the beta <span aria-hidden>↗</span>
+        </BetaSignupButton>
         <button
           type="button"
           aria-label="Open navigation"
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className={cn("flex size-10 flex-col items-center justify-center gap-[5px]")}
+          className={cn(
+            "flex size-10 flex-col items-center justify-center gap-[5px]",
+            !solid && "md:pointer-events-none md:opacity-0",
+          )}
         >
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/Icon";
 import { getErrorMessage, nutritionApi, type NutritionResult } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BTN_DARK, BTN_LIGHT, CARD, Spinner } from "./ui";
+import { Button } from "./primitives";
+import { CARD } from "./ui";
 
 const round = (n: number | undefined | null) => (n == null || Number.isNaN(n) ? "—" : String(Math.round(n * 10) / 10));
 
@@ -54,6 +54,9 @@ export function NutritionCalculator({
   }
 
   const estimated = result?.ingredients.some((i) => i.gramsEstimated);
+  const aiRows = (result?.ingredients ?? [])
+    .filter((i) => i.status === "ai_estimated")
+    .map((i) => i.match?.description ?? i.input.text ?? i.input.name ?? "ingredient");
   const required = result?.attributions.filter((a) => a.required) ?? [];
 
   return (
@@ -65,10 +68,16 @@ export function NutritionCalculator({
             Works out calories and macros per serving from the {lines.length} ingredient{lines.length === 1 ? "" : "s"} you entered.
           </p>
         </div>
-        <button type="button" onClick={() => void calculate()} disabled={!!blocked || busy} className={BTN_LIGHT}>
-          {busy ? <Spinner size={14} /> : <Icon name="sparkles" size={14} />}
-          {busy ? "Calculating…" : result ? "Recalculate" : "Calculate"}
-        </button>
+        <Button
+          variant="secondary"
+          onClick={() => void calculate()}
+          disabled={!!blocked}
+          loading={busy}
+          loadingLabel="Calculating…"
+          icon="sparkles"
+        >
+          {result ? "Recalculate" : "Calculate"}
+        </Button>
       </div>
       {blocked && <p className="mt-2 text-xs text-text-secondary">{blocked}</p>}
       {error && (
@@ -110,6 +119,9 @@ export function NutritionCalculator({
             <p className="mt-2 text-xs font-semibold text-accent-ink">Not counted: {result.notCounted.join(", ")}</p>
           )}
           {estimated && <p className="mt-1 text-xs text-text-secondary">Some amounts estimated.</p>}
+          {aiRows.length > 0 && (
+            <p className="mt-1 text-xs text-text-secondary">AI estimated — verify: {aiRows.join(", ")}.</p>
+          )}
           {result.warnings.map((w) => (
             <p key={w} className="mt-1 text-xs text-text-secondary">
               {w}
@@ -125,10 +137,18 @@ export function NutritionCalculator({
                 <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
                   <span className="min-w-0 flex-1 text-text-primary">{row.input.text ?? row.input.name}</span>
                   <span className="text-text-secondary">
-                    {row.status === "matched"
-                      ? `${row.match?.description ?? "matched"} · ${round(row.grams)} g${row.gramsEstimated ? " (est.)" : ""} · ${round(row.nutrition?.calories)} kcal`
+                    {row.status === "matched" || row.status === "ai_estimated"
+                      ? `${row.match?.description ?? (row.status === "matched" ? "matched" : "estimate")} · ${round(row.grams)} g${row.gramsEstimated ? " (est.)" : ""} · ${round(row.nutrition?.calories)} kcal`
                       : row.status.replace(/_/g, " ")}
                   </span>
+                  {row.status === "ai_estimated" && (
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">AI estimated — verify</span>
+                  )}
+                  {row.warnings?.map((w) => (
+                    <span key={w} className="basis-full text-[11px] text-text-secondary">
+                      {w}
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>
@@ -149,9 +169,7 @@ export function NutritionCalculator({
           ))}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
-            <button
-              type="button"
-              className={BTN_DARK}
+            <Button
               onClick={() =>
                 onApply({
                   calories: Math.round(result.perServing.calories),
@@ -162,7 +180,7 @@ export function NutritionCalculator({
               }
             >
               Use these values
-            </button>
+            </Button>
             <span className="text-[11px] text-text-secondary">Fills calories, protein, carbs and fat above (rounded).</span>
           </div>
         </div>

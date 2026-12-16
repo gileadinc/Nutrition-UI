@@ -17,6 +17,7 @@ import {
   pct,
   percent,
   platformLabel,
+  RefreshButton,
   shortDate,
   useRange,
 } from "./analyticsUi";
@@ -88,17 +89,20 @@ function SessionsSection({ res }: { res: ReturnType<typeof useApiResource<analyt
 
 export function TrafficScreen() {
   const [days, setDays] = useRange(30);
-  const sessions = useApiResource(() => analytics.sessionStats({ days }), [days]);
-  const channels = useApiResource(() => analytics.peopleChannels({ days }), [days]);
-  const pages = useApiResource(() => analytics.pageViews({ days, limit: 20 }), [days]);
-  const clicks = useApiResource(() => analytics.clickStats({ days, limit: 20 }), [days]);
-  const countries = useApiResource(() => analytics.peopleCountries({ days }), [days]);
-  const cities = useApiResource(() => analytics.peopleCities({ days, limit: 20 }), [days]);
+  const sessions = useApiResource(() => analytics.sessionStats({ days }), [days], { cacheKey: `admin.traffic.sessions.${days}` });
+  const channels = useApiResource(() => analytics.peopleChannels({ days }), [days], { cacheKey: `admin.traffic.channels.${days}` });
+  const pages = useApiResource(() => analytics.pageViews({ days, limit: 20 }), [days], { cacheKey: `admin.traffic.pages.${days}` });
+  const clicks = useApiResource(() => analytics.clickStats({ days, limit: 20 }), [days], { cacheKey: `admin.traffic.clicks.${days}` });
+  const countries = useApiResource(() => analytics.peopleCountries({ days }), [days], { cacheKey: `admin.traffic.countries.${days}` });
+  const cities = useApiResource(() => analytics.peopleCities({ days, limit: 20 }), [days], { cacheKey: `admin.traffic.cities.${days}` });
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Traffic" subtitle="How people find the site, where they are, what they view and click, and how long they stay. Every figure here is live from the API.">
         <PeriodPicker days={days} onChange={setDays} />
+        <div className="mt-3">
+          <RefreshButton resources={[sessions, channels, pages, clicks, countries, cities]} />
+        </div>
       </PageHeader>
 
       <SessionsSection res={sessions} />

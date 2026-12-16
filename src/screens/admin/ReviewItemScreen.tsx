@@ -15,9 +15,10 @@ import { IMAGE_CHECKS, macroCheck, requirements } from "./checks";
 import { contentType, itemName, toFormValues, type ContentType } from "./contentTypes";
 import { PreviewCard } from "./EditorScreen";
 import { placeholderFor, useLibrary } from "./imageLibrary";
+import { Button } from "./primitives";
 import { useReviewQueue } from "./ReviewScreen";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
+import { CARD, FIELD, Loading, StatusBadge } from "./ui";
 
 export function ReviewItemScreen({ kind, id }: { kind: string; id: string }) {
   const type = contentType(kind);
@@ -26,7 +27,7 @@ export function ReviewItemScreen({ kind, id }: { kind: string; id: string }) {
     return (
       <div className={CARD}>
         <p role="alert" className="text-sm text-error-ink">{res.error}</p>
-        <button type="button" onClick={res.refetch} className={cn(BTN_LIGHT, "mt-3")}>Try again</button>
+        <Button variant="secondary" onClick={res.refetch} className="mt-3">Try again</Button>
       </div>
     );
   if (!res.data) return <Loading />;
@@ -124,12 +125,12 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
             </button>
           </span>
         )}
-        <button type="button" disabled={busy || status === "APPROVED"} onClick={() => void decide("APPROVED")} className={cn(BTN_DARK, "h-8 text-xs")}>
+        <Button size="sm" disabled={status === "APPROVED"} loading={busy} onClick={() => void decide("APPROVED")}>
           Approve
-        </button>
-        <button type="button" disabled={busy} onClick={() => setRejecting(true)} className={cn(BTN_LIGHT, "h-8 text-xs")}>
+        </Button>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(true)}>
           Reject
-        </button>
+        </Button>
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[160px_minmax(0,1fr)] xl:grid-cols-[160px_minmax(0,1fr)_320px]">
@@ -266,10 +267,10 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
           </label>
           <textarea id="reject-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} className={cn(FIELD, "mt-1")} placeholder="What needs to change?" />
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" onClick={() => setRejecting(false)} className={BTN_LIGHT}>Cancel</button>
-            <button type="button" disabled={busy || !note.trim()} onClick={() => void decide("REJECTED")} className={BTN_DARK}>
+            <Button variant="secondary" onClick={() => setRejecting(false)}>Cancel</Button>
+            <Button disabled={!note.trim()} loading={busy} onClick={() => void decide("REJECTED")}>
               Send back
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

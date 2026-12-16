@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { getErrorMessage } from "@/lib/api";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { useApiResource } from "@/lib/hooks";
+import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -22,11 +23,13 @@ import {
   pct,
   percent,
   platformLabel,
+  RefreshButton,
   sourceLabel,
   useRange,
 } from "./analyticsUi";
 import { LiveTotals } from "./liveAnalytics";
-import { BTN_DARK, CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
+import { Button } from "./primitives";
+import { CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
 
 function todayIso() {
   const d = new Date();
@@ -35,8 +38,7 @@ function todayIso() {
 }
 
 /** Store downloads aren't pulled automatically: an admin enters each day's figure here. */
-function DownloadsPanel({ days }: { days: number }) {
-  const res = useApiResource(() => analytics.appDownloads({ days }), [days]);
+function DownloadsPanel({ res }: { res: ApiResource<analytics.AppDownloads> }) {
   const [platform, setPlatform] = useState<analytics.DownloadPlatform>("ios");
   const [date, setDate] = useState(todayIso);
   const [count, setCount] = useState("");
@@ -104,9 +106,9 @@ function DownloadsPanel({ days }: { days: number }) {
               <input type="number" min={0} step={1} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className={FIELD} />
             </label>
             <div className="flex items-end">
-              <button type="submit" disabled={busy} className={cn(BTN_DARK, "w-full")}>
-                {busy ? "Saving…" : "Save"}
-              </button>
+              <Button type="submit" loading={busy} loadingLabel="Saving…" className="w-full">
+                Save
+              </Button>
             </div>
           </form>
         </div>
@@ -117,20 +119,26 @@ function DownloadsPanel({ days }: { days: number }) {
 
 export function PeopleScreen() {
   const [days, setDays] = useRange(30);
-  const summary = useApiResource(() => analytics.peopleSummary({ days }), [days]);
-  const daily = useApiResource(() => analytics.peopleDaily({ days }), [days]);
-  const sources = useApiResource(() => analytics.peopleSources({ days }), [days]);
-  const countries = useApiResource(() => analytics.peopleCountries({ days }), [days]);
-  const devices = useApiResource(() => analytics.peopleDevices({ days }), [days]);
-  const funnel = useApiResource(() => analytics.peopleFunnel({ days }), [days]);
-  const retention = useApiResource(() => analytics.peopleRetention({ days }), [days]);
-  const logged = useApiResource(() => analytics.loggingTypes({ days }), [days]);
-  const mealSources = useApiResource(() => analytics.loggingMealSources({ days }), [days]);
+  const summary = useApiResource(() => analytics.peopleSummary({ days }), [days], { cacheKey: `admin.people.summary.${days}` });
+  const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.people.daily.${days}` });
+  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.people.sources.${days}` });
+  const countries = useApiResource(() => analytics.peopleCountries({ days }), [days], { cacheKey: `admin.people.countries.${days}` });
+  const devices = useApiResource(() => analytics.peopleDevices({ days }), [days], { cacheKey: `admin.people.devices.${days}` });
+  const funnel = useApiResource(() => analytics.peopleFunnel({ days }), [days], { cacheKey: `admin.people.funnel.${days}` });
+  const retention = useApiResource(() => analytics.peopleRetention({ days }), [days], { cacheKey: `admin.people.retention.${days}` });
+  const logged = useApiResource(() => analytics.loggingTypes({ days }), [days], { cacheKey: `admin.people.logged.${days}` });
+  const mealSources = useApiResource(() => analytics.loggingMealSources({ days }), [days], { cacheKey: `admin.people.mealSources.${days}` });
+  const downloads = useApiResource(() => analytics.appDownloads({ days }), [days], { cacheKey: `admin.people.downloads.${days}` });
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="People" subtitle="Who is arriving, coming back and using the app. Every figure here is live from the API.">
         <PeriodPicker days={days} onChange={setDays} />
+        <div className="mt-3">
+          <RefreshButton
+            resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads]}
+          />
+        </div>
       </PageHeader>
 
       <LiveTotals
@@ -278,7 +286,7 @@ export function PeopleScreen() {
         </Panel>
       </div>
 
-      <DownloadsPanel days={days} />
+      <DownloadsPanel res={downloads} />
       <p className={cn(CARD, "text-[11px] text-text-secondary")}>
         Visits, sources, countries and devices count from the day tracking began. People, sign-ups and logs also include earlier activity.
       </p>

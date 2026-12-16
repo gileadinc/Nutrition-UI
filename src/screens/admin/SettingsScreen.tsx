@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/Icon";
 import { adminImagesApi } from "@/lib/api";
 import { useApiResource } from "@/lib/hooks";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { Button } from "./primitives";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type RuleKey } from "./settingsStore";
-import { BTN_LIGHT, CARD, Chip, EmptyNote, FIELD } from "./ui";
+import { CARD, Chip, EmptyNote, FIELD } from "./ui";
 
 const GROUPS: { label: string; rules: { key: RuleKey; label: string }[] }[] = [
   {
@@ -80,7 +80,7 @@ export function SettingsScreen() {
                           type="checkbox"
                           checked={settings.rules[r.key]}
                           onChange={(e) => updateSettings({ rules: { ...settings.rules, [r.key]: e.target.checked } })}
-                          className="size-4 accent-[var(--color-teal-action)]"
+                          className="size-4 accent-[var(--admin-control-on)]"
                         />
                         {r.label}
                       </label>
@@ -150,16 +150,16 @@ export function SettingsScreen() {
           </section>
 
           <div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              icon="refresh"
               onClick={() => {
                 updateSettings(DEFAULT_SETTINGS);
                 setStyle(DEFAULT_SETTINGS.houseStyle);
               }}
-              className={BTN_LIGHT}
             >
-              <Icon name="refresh" size={14} /> Reset to defaults
-            </button>
+              Reset to defaults
+            </Button>
           </div>
         </div>
       </div>

@@ -10,6 +10,7 @@ const SERVER_SNAPSHOT: AuthSession = {
   email: null,
   userId: null,
   expiresAt: null,
+  sessionExpiresAt: null,
 };
 
 /** Reactive view of the current client auth session. */

@@ -19,6 +19,9 @@ export interface BetaSignup {
 export const DEFAULT_CREVA_FORM_URL =
   "https://0kjogfestg.execute-api.us-east-1.amazonaws.com/prod/api/form/create";
 
+/** Project tag sent as `source` so Creva can tell ForkThis sign-ups apart. */
+export const PROJECT_SOURCE = "ForkThis";
+
 export class BetaSignupError extends Error {}
 
 function clean(value: string | undefined): string {
@@ -41,6 +44,8 @@ export async function submitBetaSignup(
         emailaddress: clean(data.email),
         phonenumber: clean(data.phone),
         howdidyouhearaboutus: ["ForkThis beta", clean(data.source)].filter(Boolean).join(" — "),
+        // Lets the backend separate sign-ups by project (defaults to "creva" when omitted).
+        source: PROJECT_SOURCE,
       }),
     });
   } catch {

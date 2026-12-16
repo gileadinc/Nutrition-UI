@@ -19,8 +19,9 @@ import {
   usedBy,
   type LibraryImage,
 } from "./imageLibrary";
+import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, BTN_LIGHT, CARD, Chip, FIELD, Loading, PageHeader, Pagination, Segmented, Spinner, StatusBadge, usePagination } from "./ui";
+import { BTN_DARK, CARD, Chip, FIELD, Loading, PageHeader, Pagination, Segmented, Spinner, StatusBadge, usePagination } from "./ui";
 
 type Tab = "create" | "needs" | "library" | "style";
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -69,9 +70,9 @@ export function StudioScreen() {
         subtitle={SUBTITLE[tab]}
         actions={
           tab === "library" && (
-            <button type="button" onClick={() => setUploading(true)} className={BTN_DARK}>
-              <Icon name="shareMore" size={14} /> Upload
-            </button>
+            <Button icon="shareMore" onClick={() => setUploading(true)}>
+              Upload
+            </Button>
           )
         }
       />
@@ -85,7 +86,9 @@ export function StudioScreen() {
             onClick={() => setParams({ tab: t.id })}
             className={cn(
               "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium",
-              tab === t.id ? "bg-teal-action text-white" : "text-text-primary hover:bg-navy-soft",
+              tab === t.id
+                ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]"
+                : "text-text-primary hover:bg-navy-soft",
             )}
           >
             <Icon name={t.icon} size={15} />
@@ -321,10 +324,16 @@ function CreateTab({
                   ))}
                 </select>
               </label>
-              <button type="submit" disabled={!isReal || generating} className={cn(BTN_DARK, "ml-auto")}>
-                {generating ? <Spinner size={14} className="border-white/30 border-t-white" /> : <Icon name="sparkles" size={14} />}
-                {generating ? "Generating…" : options.length ? "Generate again" : "Generate"}
-              </button>
+              <Button
+                type="submit"
+                disabled={!isReal}
+                loading={generating}
+                loadingLabel="Generating…"
+                icon="sparkles"
+                className="ml-auto"
+              >
+                {options.length ? "Generate again" : "Generate"}
+              </Button>
             </div>
           </form>
 
@@ -355,7 +364,7 @@ function CreateTab({
                     type="button"
                     aria-pressed={picked?.index === o.index}
                     onClick={() => setPicked(o)}
-                    className={cn("relative block w-full overflow-hidden rounded-xl", picked?.index === o.index && "ring-2 ring-teal-action ring-offset-2")}
+                    className={cn("relative block w-full overflow-hidden rounded-xl", picked?.index === o.index && "ring-2 ring-[var(--admin-selected)] ring-offset-2")}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- simulated SVG */}
                     <img src={o.src} alt={`Option ${o.index}`} className="aspect-[4/3] w-full object-cover" />
@@ -493,9 +502,16 @@ function PickedPanel({
         <div>
           <label htmlFor="refine" className="text-xs font-semibold text-text-primary">Adjust this image</label>
           <textarea id="refine" rows={2} value={refinement} onChange={(e) => setRefinement(e.target.value)} placeholder="e.g. Keep the same plate and angle, add fresh blueberries on top" className={cn(FIELD, "mt-1")} />
-          <button type="button" disabled={!refinement.trim() || refining} onClick={() => void refine()} className={cn(BTN_LIGHT, "mt-2")}>
-            {refining ? "Adjusting…" : "Apply change"}
-          </button>
+          <Button
+            variant="secondary"
+            disabled={!refinement.trim()}
+            loading={refining}
+            loadingLabel="Adjusting…"
+            onClick={() => void refine()}
+            className="mt-2"
+          >
+            Apply change
+          </Button>
         </div>
       )}
       <div>
@@ -533,9 +549,9 @@ function PickedPanel({
         <textarea id="alt" rows={2} value={alt} onChange={(e) => setAlt(e.target.value)} className={cn(FIELD, "mt-1")} />
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
-        <button type="button" disabled={!ready || publishing} onClick={() => void publish()} className={BTN_DARK}>
-          {publishing ? "Publishing…" : "Approve & publish to catalogue"}
-        </button>
+        <Button disabled={!ready} loading={publishing} loadingLabel="Publishing…" onClick={() => void publish()}>
+          Approve & publish to catalogue
+        </Button>
       </div>
       <p className="text-[11px] text-text-secondary">
         {!ready ? "Tick each check and add alt text to continue. " : ""}Publishing copies the crops to permanent storage and updates the item’s image straight away.
@@ -605,10 +621,16 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-navy-100 px-4 py-2.5 text-xs text-text-secondary">
           <span><b className="text-text-primary">{picked.length}</b> selected (up to 10)</span>
           <button type="button" onClick={() => setPicked([])} className="underline">Clear</button>
-          <button type="button" disabled={running} onClick={() => void runBatch()} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
-            {running ? <Spinner size={13} className="border-white/30 border-t-white" /> : <Icon name="sparkles" size={13} />}
-            {running ? "Generating… this can take a few minutes" : `Generate ${picked.length} image${picked.length > 1 ? "s" : ""}`}
-          </button>
+          <Button
+            size="sm"
+            loading={running}
+            loadingLabel="Generating… this can take a few minutes"
+            icon="sparkles"
+            onClick={() => void runBatch()}
+            className="ml-auto"
+          >
+            {`Generate ${picked.length} image${picked.length > 1 ? "s" : ""}`}
+          </Button>
         </div>
       )}
       {shown.length === 0 ? (
@@ -715,9 +737,16 @@ function BatchReview({ rows, onClose }: { rows: BatchResult[]; onClose: () => vo
               <div className="mt-1.5 flex items-center gap-2">
                 <Link to={`${ROUTES.adminStudio}?tab=create&for=${r.entry.kind}:${id}`} className="text-xs type-button text-brand-navy">Retry in Create</Link>
                 {src && (
-                  <button type="button" disabled={done.includes(id) || busy === id} onClick={() => void approve(r)} className={cn(BTN_DARK, "ml-auto h-8 text-xs")}>
-                    {done.includes(id) ? "Published" : busy === id ? "Publishing…" : "Approve & publish"}
-                  </button>
+                  <Button
+                    size="sm"
+                    disabled={done.includes(id)}
+                    loading={busy === id}
+                    loadingLabel="Publishing…"
+                    onClick={() => void approve(r)}
+                    className="ml-auto"
+                  >
+                    {done.includes(id) ? "Published" : "Approve & publish"}
+                  </Button>
                 )}
               </div>
             </li>
@@ -917,12 +946,12 @@ function ModelCard() {
             </div>
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" onClick={() => void reset()} disabled={resetting || saving} className={BTN_LIGHT}>
-              {resetting ? "Resetting…" : "Reset to defaults"}
-            </button>
-            <button type="button" onClick={save} disabled={!dirty || !active || !fallback || saving} className={BTN_DARK}>
-              {saving ? "Saving…" : "Save"}
-            </button>
+            <Button variant="secondary" onClick={() => void reset()} disabled={saving} loading={resetting} loadingLabel="Resetting…">
+              Reset to defaults
+            </Button>
+            <Button onClick={save} disabled={!dirty || !active || !fallback} loading={saving} loadingLabel="Saving…">
+              Save
+            </Button>
           </div>
         </>
       )}

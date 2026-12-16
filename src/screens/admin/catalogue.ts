@@ -25,7 +25,7 @@ export async function loadCatalogue(kinds = CONTENT_TYPES.map((t) => t.kind)): P
 
 /** Every item of every type (all pages). Screens filter it client-side. */
 export function useCatalogue() {
-  return useApiResource(() => loadCatalogue(), []);
+  return useApiResource(() => loadCatalogue(), [], { cacheKey: "admin.catalogue.all" });
 }
 
 export function entries(cat: Catalogue, kinds?: AdminContentKind[]): CatalogueEntry[] {

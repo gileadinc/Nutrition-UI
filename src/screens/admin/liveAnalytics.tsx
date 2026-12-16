@@ -3,6 +3,7 @@
 import { adminApi, type AdminAnalytics, type AdminDashboard } from "@/lib/api";
 import { useApiResource } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
+import { useUnavailableNotice } from "./analyticsUi";
 import { CARD } from "./ui";
 
 /**
@@ -65,7 +66,9 @@ export function LiveTotals({
 }) {
   const res = useAdminDashboard();
   const o = res.data?.overview;
+  useUnavailableNotice(res.error);
   const extra = section ? numericEntries(res.data?.[section]) : [];
+  if (res.error) return null;
   return (
     <section>
       <div className="mb-3 flex items-center gap-2">
@@ -73,24 +76,15 @@ export function LiveTotals({
         <LiveBadge />
         <span className="text-[11px] text-text-secondary">All-time totals from the API</span>
       </div>
-      {res.error ? (
-        <p role="alert" className="text-xs text-error-ink">
-          Couldn’t load live totals: {res.error}{" "}
-          <button type="button" onClick={res.refetch} className="font-semibold underline">
-            Try again
-          </button>
-        </p>
-      ) : (
-        <div className={cn("grid gap-4", keys.length >= 4 ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3")}>
-          {keys.map((k) => (
-            <div key={k.key} className={CARD}>
-              <p className="text-xs text-text-secondary">{k.label}</p>
-              <p className="mt-1 text-3xl type-numeral text-brand-navy">{o ? fmt(o[k.key] ?? 0) : "–"}</p>
-              {k.caption && <p className="mt-1 text-[11px] text-text-secondary">{k.caption}</p>}
-            </div>
-          ))}
-        </div>
-      )}
+      <div className={cn("grid gap-4", keys.length >= 4 ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3")}>
+        {keys.map((k) => (
+          <div key={k.key} className={CARD}>
+            <p className="text-xs text-text-secondary">{k.label}</p>
+            <p className="mt-1 text-3xl type-numeral text-brand-navy">{o ? fmt(o[k.key] ?? 0) : "–"}</p>
+            {k.caption && <p className="mt-1 text-[11px] text-text-secondary">{k.caption}</p>}
+          </div>
+        ))}
+      </div>
       {extra.length > 0 && (
         <dl className={cn(CARD, "mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4")}>
           {extra.map((e) => (

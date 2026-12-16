@@ -9,7 +9,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, DailyChart, Loaded, num, Panel, PeriodPicker, percent, useRange } from "./analyticsUi";
+import { ChangeText, DailyChart, Loaded, num, Panel, PeriodPicker, percent, RefreshButton, useRange } from "./analyticsUi";
 import { LiveTotals } from "./liveAnalytics";
 
 /** How many items per type the overview reads to count photos and statuses. */
@@ -156,11 +156,11 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
 export function OverviewScreen() {
   const [days, setDays] = useRange(30);
   const [copied, setCopied] = useState(false);
-  const catalogue = useApiResource(loadCatalogue, []);
-  const summary = useApiResource(() => analytics.peopleSummary({ days }), [days]);
-  const retention = useApiResource(() => analytics.peopleRetention({ days }), [days]);
-  const daily = useApiResource(() => analytics.peopleDaily({ days }), [days]);
-  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days]);
+  const catalogue = useApiResource(loadCatalogue, [], { cacheKey: "admin.overview.catalogue" });
+  const summary = useApiResource(() => analytics.peopleSummary({ days }), [days], { cacheKey: `admin.overview.summary.${days}` });
+  const retention = useApiResource(() => analytics.peopleRetention({ days }), [days], { cacheKey: `admin.overview.retention.${days}` });
+  const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.overview.daily.${days}` });
+  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days], { cacheKey: `admin.overview.empty.${days}` });
   const stats = catalogue.data;
   const sm = summary.data;
   const rt = retention.data;
@@ -221,10 +221,13 @@ export function OverviewScreen() {
           <p className="mt-1 text-xs text-text-secondary">How ForkThis is doing, in plain words. Every figure here is live from the API.</p>
           <PeriodPicker days={days} onChange={setDays} />
         </div>
-        <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
-          <Icon name={copied ? "tick" : "copy"} size={13} />
-          {copied ? "Copied" : "Copy summary"}
-        </button>
+        <div className="flex items-center gap-2">
+          <RefreshButton resources={[catalogue, summary, retention, daily, empty]} />
+          <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
+            <Icon name={copied ? "tick" : "copy"} size={13} />
+            {copied ? "Copied" : "Copy summary"}
+          </button>
+        </div>
       </div>
 
       <LiveTotals
