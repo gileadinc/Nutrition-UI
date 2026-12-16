@@ -56,9 +56,12 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Overview", icon: "home", to: ROUTES.admin },
       { label: "People", icon: "person", to: ROUTES.adminPeople },
       { label: "Content analytics", icon: "chartBar", to: ROUTES.adminContent },
-      { label: "Traffic", icon: "chartIncrease", to: ROUTES.adminTraffic },
-      { label: "API monitoring", icon: "activity", to: ROUTES.adminMonitoring },
-      { label: "API logs", icon: "database", to: ROUTES.adminLogs },
+      {
+        label: "Debugging",
+        icon: "activity",
+        to: ROUTES.adminDebugging,
+        also: [ROUTES.adminTraffic, ROUTES.adminMonitoring, ROUTES.adminLogs],
+      },
     ],
   },
   {

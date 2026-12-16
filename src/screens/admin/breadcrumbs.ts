@@ -19,12 +19,8 @@ export function crumbsFor(pathname: string): Crumb[] {
       return [{ label: "Analyse" }, { label: "People" }];
     case "content":
       return [{ label: "Analyse" }, { label: "Content analytics" }];
-    case "traffic":
-      return [{ label: "Analyse" }, { label: "Traffic" }];
-    case "monitoring":
-      return [{ label: "Analyse" }, { label: "API monitoring" }];
-    case "logs":
-      return [{ label: "Analyse" }, { label: "API logs" }];
+    case "debugging":
+      return [{ label: "Analyse" }, { label: "Debugging" }];
     case "review":
       return second ? [{ label: "Review", to: ROUTES.adminReview }, { label: "Item" }] : [{ label: "Review" }];
     case "support":

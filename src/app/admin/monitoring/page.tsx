@@ -1,5 +1,7 @@
-import { MonitoringScreen } from "@/screens/admin/MonitoringScreen";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants/routes";
 
+/** API monitoring moved into Debugging as a tab. */
 export default function Page() {
-  return <MonitoringScreen />;
+  redirect(`${ROUTES.adminDebugging}?tab=monitoring`);
 }

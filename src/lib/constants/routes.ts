@@ -50,6 +50,7 @@ export const ROUTES = {
   adminResetPassword: "/admin/reset-password",
   adminContent: "/admin/content",
   adminPeople: "/admin/people",
+  adminDebugging: "/admin/debugging",
   adminTraffic: "/admin/traffic",
   adminCreate: "/admin/create",
   adminImport: "/admin/import",
