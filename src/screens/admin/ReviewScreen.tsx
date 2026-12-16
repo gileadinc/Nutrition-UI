@@ -14,7 +14,8 @@ import { CONTENT_TYPES, contentType, toFormValues } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
-import { CARD, Chip, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
+import { SideSheet } from "./SideSheet";
+import { CARD, Chip, FIELD, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
 
 export interface QueueEntry extends CatalogueEntry {
   waitingDays: number | null;
@@ -59,23 +60,41 @@ function ageTag(days: number | null) {
   return { label: "Fresh", tone: "bg-navy-soft text-text-secondary" };
 }
 
+const NO_CUTS = { age: "all", source: "all", image: "all", attention: "all" };
+type Cuts = typeof NO_CUTS;
+const CUTS: Record<keyof Cuts, { label: string; options: [string, string][] }> = {
+  age: { label: "Age", options: [["all", "All"], ["overdue", "Overdue"], ["aging", "Aging"], ["fresh", "Fresh"]] },
+  source: { label: "Source", options: [["all", "All"], ["users", "From users"], ["team", "Hand-authored"]] },
+  image: { label: "Image", options: [["all", "All"], ["has", "Has image"], ["none", "No image"]] },
+  attention: { label: "Checks", options: [["all", "All"], ["flagged", "Needs attention"]] },
+};
+function matches(e: QueueEntry, group: keyof Cuts, value: string) {
+  if (value === "all") return true;
+  if (group === "age") return ageTag(e.waitingDays).label.toLowerCase() === value;
+  if (group === "source") return e.fromUser === (value === "users");
+  if (group === "image") return !!e.item.imageUrl === (value === "has");
+  return e.flags.length > 0;
+}
+
 export function ReviewScreen() {
   const navigate = useNavigate();
   const cat = useCatalogue();
   const library = useLibrary();
   const queue = useReviewQueue(cat.data);
   const [kind, setKind] = useState<AdminContentKind | "all">("all");
-  const [attentionOnly, setAttentionOnly] = useState(false);
-  const [usersOnly, setUsersOnly] = useState(false);
+  const [cuts, setCuts] = useState<Cuts>(NO_CUTS);
+  const [cutsOpen, setCutsOpen] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [oldestFirst, setOldestFirst] = useState(true);
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
+  const activeCuts = (Object.keys(CUTS) as (keyof Cuts)[]).filter((k) => cuts[k] !== "all").length;
   const shown = queue
-    .filter((e) => (kind === "all" || e.kind === kind) && (!attentionOnly || e.flags.length) && (!usersOnly || e.fromUser))
+    .filter((e) => (kind === "all" || e.kind === kind) && (Object.keys(CUTS) as (keyof Cuts)[]).every((k) => matches(e, k, cuts[k])))
     .sort((a, b) => ((b.waitingDays ?? 0) - (a.waitingDays ?? 0)) * (oldestFirst ? 1 : -1));
-  const pg = usePagination(shown, `${kind}|${attentionOnly}|${usersOnly}|${oldestFirst}`);
+  const pg = usePagination(shown, `${kind}|${cuts.age}|${cuts.source}|${cuts.image}|${cuts.attention}|${oldestFirst}`);
   /** The rows on screen: keyboard movement and "select all" work within the page. */
   const visible = pg.pageItems;
   const cur = Math.min(cursor, Math.max(0, visible.length - 1));
@@ -144,19 +163,21 @@ export function ReviewScreen() {
             <span className={cn("rounded-full border px-2.5 py-1", attention ? "border-accent/40 bg-accent-soft text-accent-ink" : "border-border-default bg-white")}>
               <b>{attention}</b> need attention
             </span>
+            <p className="w-full text-[13px] text-text-secondary">
+              Showing {shown.length}
+              {shown.length !== queue.length ? ` of ${queue.length}` : ""}, {oldestFirst ? "oldest" : "newest"} first.
+            </p>
           </div>
         )}
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Chip on={kind === "all"} onClick={() => setKind("all")}>All types</Chip>
-        {CONTENT_TYPES.map((t) => (
-          <Chip key={t.kind} on={kind === t.kind} onClick={() => setKind(t.kind)}>
-            {t.label}
-          </Chip>
-        ))}
-        <Chip on={attentionOnly} onClick={() => setAttentionOnly(!attentionOnly)}>Needs attention</Chip>
-        <Chip on={usersOnly} onClick={() => setUsersOnly(!usersOnly)}>From users</Chip>
+        <Button variant="secondary" size="sm" aria-expanded={cutsOpen} onClick={() => setCutsOpen(!cutsOpen)}>
+          Queue filters{activeCuts ? ` (${activeCuts})` : ""}
+        </Button>
+        <Button variant="secondary" size="sm" icon="filterSliders" onClick={() => setFiltering(true)}>
+          Filters{kind !== "all" ? " (1)" : ""}
+        </Button>
         <Button
           variant="secondary"
           size="sm"
@@ -167,6 +188,43 @@ export function ReviewScreen() {
           {oldestFirst ? "Oldest first" : "Newest first"}
         </Button>
       </div>
+      {cutsOpen && (
+        <div className={cn(CARD, "flex flex-wrap items-center gap-x-6 gap-y-3 p-4")}>
+          {(Object.keys(CUTS) as (keyof Cuts)[]).map((group) => (
+            <div key={group} role="group" aria-label={CUTS[group].label} className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-text-secondary">{CUTS[group].label}</span>
+              {CUTS[group].options.map(([value, label]) => (
+                <Chip key={value} on={cuts[group] === value} onClick={() => setCuts({ ...cuts, [group]: value })} count={queue.filter((e) => matches(e, group, value)).length}>
+                  {label}
+                </Chip>
+              ))}
+            </div>
+          ))}
+          {activeCuts > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setCuts(NO_CUTS)}>
+              Clear
+            </Button>
+          )}
+        </div>
+      )}
+      {filtering && (
+        <SideSheet title="Filters" onClose={() => setFiltering(false)}>
+          <label className="block text-xs font-semibold text-text-primary">
+            Content type
+            <select value={kind} onChange={(e) => setKind(e.target.value as AdminContentKind | "all")} className={cn(FIELD, "mt-1")}>
+              <option value="all">All types</option>
+              {CONTENT_TYPES.map((t) => (
+                <option key={t.kind} value={t.kind}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-5 flex justify-end">
+            <Button onClick={() => setFiltering(false)}>Show {shown.length} items</Button>
+          </div>
+        </SideSheet>
+      )}
       <p className="text-[11px] text-text-secondary">J/K to move · Enter to open · X to select</p>
 
       {cat.error ? (
@@ -205,7 +263,7 @@ export function ReviewScreen() {
                 })
               }
             />
-            {visible.length} on this page
+            {visible.length} visible
             {selected.size > 0 && (
               <Button size="sm" loading={busy} onClick={() => void approveSelected()} className="ml-auto">
                 Approve {selected.size}
@@ -245,8 +303,13 @@ export function ReviewScreen() {
                   <button type="button" onClick={() => open(e)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-[15px] font-semibold text-text-primary">{e.name}</span>
                     <span className="block text-xs text-text-secondary">
-                      {KIND_LABEL[e.kind]} · by {authorOf(e.item)}{e.fromUser ? " · submitted from the app" : ""}
+                      {KIND_LABEL[e.kind]} · by {authorOf(e.item)} · {e.fromUser ? "Submitted from the app" : "Hand-authored"}
                     </span>
+                    {e.flags.length === 0 && (
+                      <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-positive-ink">
+                        <Icon name="tick" size={12} /> Ready to publish
+                      </span>
+                    )}
                     {e.flags.length > 0 && (
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         {e.flags.map((f) => (

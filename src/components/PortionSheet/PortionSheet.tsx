@@ -350,7 +350,7 @@ function PortionDialog({
         </div>
         <PrimaryButton
           className="mt-6"
-          label="Log it"
+          label="LogThis!"
           disabled={servings === null}
           onPress={() => servings !== null && onLog(servings, meal)}
         />
@@ -381,13 +381,13 @@ function useTween(from: number, to: number, reduce: boolean, delay = 0, duration
 }
 
 const BURST = [
-  { angle: 0, color: "var(--color-teal-400)", size: 8 },
+  { angle: 0, color: "var(--color-orange-400)", size: 8 },
   { angle: 45, color: "var(--color-badge-gold)", size: 6 },
   { angle: 90, color: "var(--color-primary)", size: 7 },
-  { angle: 135, color: "var(--color-teal-300)", size: 6 },
-  { angle: 180, color: "var(--color-teal-500)", size: 8 },
+  { angle: 135, color: "var(--color-orange-300)", size: 6 },
+  { angle: 180, color: "var(--color-accent)", size: 8 },
   { angle: 225, color: "var(--color-badge-gold)", size: 7 },
-  { angle: 270, color: "var(--color-teal-300)", size: 6 },
+  { angle: 270, color: "var(--color-orange-300)", size: 6 },
   { angle: 315, color: "var(--color-primary)", size: 6 },
 ];
 
@@ -399,7 +399,7 @@ function SuccessMark({ reduce }: { reduce: boolean }) {
       {!reduce && (
         <>
           <motion.span
-            className="absolute inset-0 rounded-full border-2 border-teal-300"
+            className="absolute inset-0 rounded-full border-2 border-orange-300"
             initial={{ scale: 0.8, opacity: 0.9 }}
             animate={{ scale: 1.9, opacity: 0 }}
             transition={{ delay: 0.12, duration: 0.7, ease: "easeOut" }}
@@ -431,7 +431,7 @@ function SuccessMark({ reduce }: { reduce: boolean }) {
         </>
       )}
       <motion.span
-        className="relative flex size-20 items-center justify-center rounded-full bg-teal-700"
+        className="relative flex size-20 items-center justify-center rounded-full bg-accent-graphic"
         initial={reduce ? false : { scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 16 }}

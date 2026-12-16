@@ -8,7 +8,6 @@ import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import {
-  DailyChart,
   EmptyNote,
   GeoCredit,
   Loaded,
@@ -28,6 +27,7 @@ import {
   useRange,
 } from "./analyticsUi";
 import { LiveTotals } from "./liveAnalytics";
+import { MetricExplorer, PageUse, Section, SectionNav } from "./analyticsSections";
 import { Button } from "./primitives";
 import { CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
 
@@ -131,8 +131,8 @@ export function PeopleScreen() {
   const downloads = useApiResource(() => analytics.appDownloads({ days }), [days], { cacheKey: `admin.people.downloads.${days}` });
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="People" subtitle="Who is arriving, coming back and using the app. Every figure here is live from the API.">
+    <div className="flex flex-col gap-6">
+      <PageHeader title="People" subtitle="Who is joining, how often they visit, which main page they use and what they log.">
         <PeriodPicker days={days} onChange={setDays} />
         <div className="mt-3">
           <RefreshButton
@@ -141,30 +141,43 @@ export function PeopleScreen() {
         </div>
       </PageHeader>
 
-      <LiveTotals
-        title="People in the app"
-        keys={[
-          { key: "users", label: "Accounts", caption: "People who have signed up" },
-          { key: "onboardingSessions", label: "Onboarding sessions", caption: "Including guests who didn’t sign up" },
-          { key: "nutritionLogs", label: "Food logs", caption: "Meals and drinks logged" },
+      <SectionNav
+        items={[
+          ["summary", "Summary"],
+          ["pages", "HackThis and CookThis"],
+          ["audience", "Who they are"],
+          ["behaviour", "What they log"],
         ]}
       />
 
+      <section id="summary" aria-label="Summary" className="flex scroll-mt-4 flex-col gap-4">
+        <Panel res={daily} className="p-0">
+          {(d) => <MetricExplorer summary={summary.data} daily={d} days={days} />}
+        </Panel>
+      </section>
+
+      <Section id="pages" title="How people use HackThis! and CookThis!" description="Worked out from the pages opened in the app.">
+        <PageUse days={days} />
+      </Section>
+
+      <Section id="audience" title="Who they are" description="Where people are, what they use and whether they come back.">
+      <LiveTotals
+          title="People in the app"
+          keys={[
+            { key: "users", label: "Accounts", caption: "People who have signed up" },
+            { key: "onboardingSessions", label: "Onboarding sessions", caption: "Including guests who didn’t sign up" },
+            { key: "nutritionLogs", label: "Food logs", caption: "Meals and drinks logged" },
+          ]}
+        />
+
       <Loaded res={summary}>
         {(s) => (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard label={`Active people, last ${days} days`} value={num(s?.activePeople.value)} change={pct(s?.activePeople)} />
-              <StatCard label="New people" value={num(s?.newPeople.value)} change={pct(s?.newPeople)} caption={`First seen in the last ${days} days`} />
-              <StatCard label="Visits" value={num(s?.visits.value)} change={pct(s?.visits)} caption={`In the last ${days} days`} />
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <StatCard label="Active people who log" value={percent(s?.loggingRate.value)} change={pct(s?.loggingRate)} caption="Of those who used the app" />
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
               <StatCard label="Returning people" value={num(s?.returningPeople.value)} change={pct(s?.returningPeople)} caption="Active people who were first seen before this period" />
               <StatCard label="Guest users" value={num(s?.guests.value)} change={pct(s?.guests)} caption="Active people who are not signed in" />
               <StatCard label="New accounts" value={num(s?.newAccounts.value)} change={pct(s?.newAccounts)} caption="Accounts created in this period" />
             </div>
-          </>
         )}
       </Loaded>
 
@@ -206,8 +219,7 @@ export function PeopleScreen() {
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel res={daily}>{(d) => <DailyChart items={d.items} />}</Panel>
+      <div className="grid gap-4 xl:grid-cols-1">
         <Panel title="From signing up to saving something" res={funnel}>
           {(d) => {
             const first = d.steps[0]?.count ?? 0;
@@ -255,6 +267,9 @@ export function PeopleScreen() {
         )}
       </Panel>
 
+      </Section>
+
+      <Section id="behaviour" title="What they log" description="The meals people record, and where those meals start.">
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="What people log" res={logged}>
           {(d) =>
@@ -285,6 +300,8 @@ export function PeopleScreen() {
           }
         </Panel>
       </div>
+
+      </Section>
 
       <DownloadsPanel res={downloads} />
       <p className={cn(CARD, "text-[11px] text-text-secondary")}>

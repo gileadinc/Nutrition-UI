@@ -98,7 +98,7 @@ export function MonitoringScreen() {
   const errors = useApiResource(() => apiLogs.topErrors({ from, to }, 20), [from, to]);
 
   const logsFor = (e: apiLogs.EndpointStat) =>
-    `${ROUTES.adminLogs}?method=${encodeURIComponent(e.method)}&route=${encodeURIComponent(e.route)}&range=${span}`;
+    `${ROUTES.adminDebugging}?tab=logs&method=${encodeURIComponent(e.method)}&route=${encodeURIComponent(e.route)}&range=${span}`;
 
   return (
     <div className="flex flex-col gap-5">

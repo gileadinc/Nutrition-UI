@@ -12,6 +12,7 @@ import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { authorOf, daysSince, formatDate, listOf, num, updatedAt, useCatalogue } from "./catalogue";
 import { IMAGE_CHECKS, macroCheck, requirements } from "./checks";
+import { DIFFICULTIES, pickedTag } from "./creator/tags";
 import { contentType, itemName, toFormValues, type ContentType } from "./contentTypes";
 import { PreviewCard } from "./EditorScreen";
 import { placeholderFor, useLibrary } from "./imageLibrary";
@@ -107,7 +108,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
           <h1 className="truncate text-lg type-display text-brand-navy">{name}</h1>
           <p className="text-[11px] text-text-secondary">
             {type.label} · by {authorOf(item)}
-            {daysSince(updatedAt(item)) !== null && ` · waiting ${daysSince(updatedAt(item))} days`}
+            {daysSince(updatedAt(item)) !== null && ` · waiting ${daysSince(updatedAt(item))} ${daysSince(updatedAt(item)) === 1 ? "day" : "days"}`}
           </p>
         </div>
         <Link to={ROUTES.adminCatalogueItem(type.kind, item.id)} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
@@ -156,6 +157,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
                 ...(has("outcome") ? ([["Outcome", String(item.outcome ?? "")]] as [string, ReactNode][]) : []),
                 ...(item.restaurantName ? ([["Restaurant", String(item.restaurantName)]] as [string, ReactNode][]) : []),
                 ["Author", authorOf(item)],
+                ["Submitted", formatDate(updatedAt({ id: item.id, updatedAt: item.submittedAt ?? item.createdAt }))],
                 ["Last updated", formatDate(updatedAt(item))],
               ]}
             />
@@ -169,6 +171,8 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
                   ["Protein", "protein", "g"],
                   ["Carbs", "carbs", "g"],
                   ["Fat", "fat", "g"],
+                  ...(num(item.sodium) !== null ? [["Sodium", "sodium", "mg"]] : []),
+                  ...(num(item.sugar) !== null ? [["Sugar", "sugar", "g"]] : []),
                 ].map(([label, k, unit]) => (
                   <div key={k}>
                     <dt className="text-[11px] text-text-secondary">{label}</dt>
@@ -178,9 +182,9 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
                   </div>
                 ))}
               </dl>
-              {macros?.off && (
-                <p className="mt-3 text-xs font-semibold text-accent-ink">
-                  Protein, carbs and fat add up to about {macros.implied} kcal — check the calories.
+              {macros && (
+                <p className={cn("mt-3 text-xs", macros.off ? "font-semibold text-accent-ink" : "text-text-secondary")}>
+                  Macros add up to about {macros.implied} kcal{macros.off ? " — check the calories." : "."}
                 </p>
               )}
             </Section>
@@ -188,7 +192,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
 
           {type.kind === "recipes" && (
             <Section id="recipe" title="Recipe" intro="How long it takes and how to make it.">
-              <Rows rows={[["Time", num(item.prepTimeMinutes) !== null ? `${num(item.prepTimeMinutes)} min` : ""], ["Servings", String(item.servings ?? "")]]} />
+              <Rows rows={[["Time", num(item.prepTimeMinutes) !== null ? `${num(item.prepTimeMinutes)} min` : ""], ["Difficulty", pickedTag(listOf(item.goalTags).join("\n"), DIFFICULTIES)], ["Servings", String(item.servings ?? "")]]} />
               <p className="mt-4 text-[13px] font-semibold text-text-primary">Ingredients ({listOf(item.ingredients).length})</p>
               <ul className="mt-1 list-disc pl-5 text-[13px] text-text-primary">
                 {listOf(item.ingredients).map((x, i) => <li key={i}>{x}</li>)}

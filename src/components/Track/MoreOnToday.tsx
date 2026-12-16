@@ -120,7 +120,7 @@ export function MoreOnToday() {
       value: sleepHours,
       goal: 8,
       unit: "h",
-      fill: "var(--color-teal-800)",
+      fill: "var(--color-navy-400)",
     },
   ];
   const goals: GoalRow[] = raw.map((g) => {
@@ -341,7 +341,7 @@ export function MoreOnToday() {
                       className="block h-full rounded-full"
                       style={{
                         width: `${Math.min(100, (sleepHours / 8) * 100)}%`,
-                        backgroundColor: "var(--color-teal-800)",
+                        backgroundColor: "var(--color-navy-400)",
                       }}
                     />
                   </div>
@@ -365,7 +365,7 @@ export function MoreOnToday() {
                     key: "sleepQuality",
                     label: "Sleep quality",
                     value: undefined,
-                    color: "var(--color-teal-800)",
+                    color: "var(--color-navy-400)",
                   },
                 ].map((r) => (
                   <div key={r.key} className="flex items-center gap-3">

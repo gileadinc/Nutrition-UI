@@ -16,9 +16,9 @@ import { LogSheetHost, useLogSheet, type LogTab } from "@/components/Track/LogSh
 
 export const MAIN_TABS: { label: string; icon: IconName; path: string }[] = [
   { label: "Home", icon: "tabHome", path: "/home" },
-  { label: "HackThis!", icon: "bolt", path: "/fast-hacks" },
-  { label: "CookThis!", icon: "tabRecipes", path: "/recipes" },
-  { label: "TrackThis!", icon: "activity", path: "/track" },
+  { label: "HackThis!", icon: "tabHack", path: "/fast-hacks" },
+  { label: "CookThis!", icon: "chefHat", path: "/recipes" },
+  { label: "TrackThis!", icon: "analytics", path: "/track" },
   { label: "My Profile", icon: "tabYou", path: "/you" },
 ];
 
@@ -69,7 +69,7 @@ function TopBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
   return (
-    <header className="sticky top-0 z-30 border-b border-border-divider bg-brand-cream/95 backdrop-blur">
+    <header className="sticky top-0 z-30 bg-brand-cream/95 backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 md:px-6">
         <button
           type="button"
@@ -256,7 +256,7 @@ function SideRail({ pathname }: { pathname: string }) {
       data-variant="rail"
       data-collapsed={collapsed}
       className={cn(
-        "panel sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden rounded-none border-y-0 border-l-0 shadow-none transition-[width] duration-200 motion-reduce:transition-none",
+        "panel sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden rounded-none border-0 shadow-none transition-[width] duration-200 motion-reduce:transition-none",
         collapsed ? "w-[76px] items-center p-2.5" : "w-52 p-3 lg:w-64 lg:p-4",
       )}
     >

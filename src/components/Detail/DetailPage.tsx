@@ -184,7 +184,7 @@ export function DetailPage({
                     key={s.label}
                     className={cn(
                       "flex flex-col rounded-2xl px-3.5 py-3",
-                      i === 0 ? "bg-accent-soft" : i === 1 ? "bg-teal-500/10" : "bg-navy-50",
+                      i === 0 ? "bg-accent-soft" : i === 1 ? "bg-accent/10" : "bg-navy-50",
                     )}
                   >
                     <dd
@@ -559,7 +559,7 @@ export function WhyItWorks({
             {benefits.map((b) => (
               <li
                 key={b}
-                className="flex items-start gap-3 rounded-2xl bg-teal-500/10 px-3.5 py-3 text-[14px] leading-5 type-meta text-text-primary"
+                className="flex items-start gap-3 rounded-2xl bg-accent/10 px-3.5 py-3 text-[14px] leading-5 type-meta text-text-primary"
               >
                 <span className="mt-0.5 shrink-0">
                   <Icon name="checkCircle" size={18} color="var(--color-brand-navy)" />

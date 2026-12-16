@@ -106,6 +106,15 @@ export interface HackVM {
   orderScript: string[];
   swaps: string[];
   why: string;
+  /** The order this hack replaces, when the API knows it. */
+  usual: { name: string; calories: number; protein: number } | null;
+}
+
+function usualOf(h: FastHack): HackVM["usual"] {
+  const name = str(h.comparisonName);
+  const calories = num(h.comparisonCalories);
+  const protein = num(h.comparisonProtein, -1);
+  return name && calories > 0 && protein >= 0 ? { name, calories, protein } : null;
 }
 
 function hackTags(h: {
@@ -161,6 +170,7 @@ export function toHackVM(h: FastHack, menu?: MenuItem | null): HackVM {
     orderScript: menu?.whatToOrder ?? [],
     swaps: menu?.swaps ?? [],
     why: str(menu?.whyThisWorks),
+    usual: usualOf(h),
   };
 }
 

@@ -15,6 +15,7 @@ import { macroCheck, requirements, type Requirement } from "./checks";
 import { buildPayload, contentType, itemName, toFormValues, type ContentType, type FieldDef, type FormValues } from "./contentTypes";
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
 import { linkPlaceholder, placeholderFor, useLibrary, type LibraryImage } from "./imageLibrary";
+import { CreatorFlow } from "./creator/CreatorFlow";
 import { NutritionCalculator } from "./NutritionCalculator";
 import type { RecipeContext } from "./imagePrompt";
 import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog, type GeneratedDraftImage } from "./ImageDialogs";
@@ -39,7 +40,10 @@ export function EditorScreen({ kind, id }: { kind: string; id: string | null }) 
     );
   }
   if (id !== null && !item.data) return <Loading />;
-  return <Editor key={id ?? "new"} type={type} item={id === null ? null : item.data} />;
+  const data = id === null ? null : item.data;
+  // Recipes and Fast Hacks use the six-step creator; restaurants and menu items keep the form below.
+  if (type.kind === "recipes" || type.kind === "fast-hacks") return <CreatorFlow key={id ?? "new"} type={type} item={data} />;
+  return <Editor key={id ?? "new"} type={type} item={data} />;
 }
 
 function useRestaurants(enabled: boolean) {
@@ -50,18 +54,27 @@ function useRestaurants(enabled: boolean) {
   );
 }
 
-function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
+/** Something edited alongside the item and saved with it (a Fast Hack's menu item). */
+export interface LinkedRecord {
+  dirty: boolean;
+  menuItemId: string;
+  /** Requirements that live on the linked record. */
+  checks?: Requirement[];
+  /** Saves it and returns its id. */
+  save: (values: FormValues) => Promise<string>;
+}
+
+/** Form state, saving, submitting, publishing and deleting for one catalogue item. */
+export function useItemEditor(type: ContentType, item: AdminItem | null, linked?: LinkedRecord) {
   const navigate = useNavigate();
   const settings = useAdminSettings();
   const library = useLibrary();
-  const steps = EDITOR_STEPS[type.kind];
   const [initial, setInitial] = useState<FormValues>(() => {
     const v = toFormValues(type, item);
     if (!item && "category" in v && type.kind === "recipes") v.category = settings.defaultCategory;
     return v;
   });
   const [values, setValues] = useState(initial);
-  const [step, setStep] = useState(0);
   // Kept here (not in the calculator) so it survives Back / Next between steps.
   const [nutritionResult, setNutritionResult] = useState<NutritionResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,16 +84,27 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   /** An AI image generated for an unsaved draft; published once the draft is created. */
   const [pendingGenerated, setPendingGenerated] = useState<GeneratedDraftImage | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const id = item?.id ?? createdId;
+  /** Set after unpublishing or returning to draft, ahead of the next fetch. */
+  const [movedTo, setMovedTo] = useState<string | null>(null);
+  // A Fast Hack needs an outcome line; the creator has no required box for it, so it falls back to the description.
+  const effective =
+    type.kind === "fast-hacks" && !values.outcome?.trim()
+      ? { ...values, outcome: values.description?.trim() || values.title?.trim() || "" }
+      : values;
 
-  const needsRestaurants = steps.some((s) => s.fields.includes("restaurantId"));
+  const needsRestaurants = type.fields.some((f) => f.key === "restaurantId");
   const restaurants = useRestaurants(needsRestaurants);
 
-  const placeholder = item ? placeholderFor(library, type.kind, item.id) : pendingImage;
-  const reqs = requirements(type.kind, values, settings, !!placeholder || !!pendingGenerated);
+  const placeholder = id ? placeholderFor(library, type.kind, id) : pendingImage;
+  const reqs = [...requirements(type.kind, effective, settings, !!placeholder || !!pendingGenerated), ...(linked?.checks ?? [])];
   const missing = reqs.filter((r) => !r.met);
-  const dirty = type.fields.some(({ key }) => values[key] !== initial[key]) || (!item && (!!pendingImage || !!pendingGenerated));
-  const status = item ? String(item.status ?? "DRAFT").toUpperCase() : "DRAFT";
+  const dirty =
+    type.fields.some(({ key }) => values[key] !== initial[key]) ||
+    (!id && (!!pendingImage || !!pendingGenerated)) ||
+    !!linked?.dirty;
+  const status = movedTo ?? (item ? String(item.status ?? "DRAFT").toUpperCase() : "DRAFT");
   const name = values[type.nameKey]?.trim() || "Untitled";
 
   useEffect(() => {
@@ -92,16 +116,9 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
 
   const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
 
-  const jumpTo = (r: Requirement) => {
-    const i = steps.findIndex((s) => s.fields.includes(r.field));
-    if (i >= 0) setStep(i);
-    // The step's fields mount on the next commit; focus once they exist.
-    requestAnimationFrame(() => fieldRefs.current[r.field]?.focus());
-  };
-
   /** Create or update; returns the saved item's id. */
   async function save(): Promise<string | null> {
-    const { payload, error: invalid } = buildPayload(type, values, item ? initial : null);
+    const { payload, error: invalid } = buildPayload(type, effective, id ? initial : null);
     if (invalid) {
       setError(invalid);
       return null;
@@ -110,9 +127,18 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
       const chosen = restaurants.data?.items.find((r) => r.id === payload.restaurantId);
       if (chosen) payload.restaurantName = String(chosen.name);
     }
-    if (item) {
-      if (Object.keys(payload).length) await adminApi.update(type.kind, item.id, payload);
-      return item.id;
+    // A Fast Hack's order and nutrition live on its menu item: save that first, then point the hack at it.
+    if (linked?.dirty) {
+      const menuItemId = await linked.save(values);
+      if (menuItemId !== values.menuItemId) {
+        payload.menuItemId = menuItemId;
+        setValues((v) => ({ ...v, menuItemId }));
+      }
+    }
+    if (id) {
+      if (Object.keys(payload).length) await adminApi.update(type.kind, id, payload);
+      setInitial({ ...values, ...(typeof payload.menuItemId === "string" ? { menuItemId: payload.menuItemId } : {}) });
+      return id;
     }
     const created = await adminApi.create(type.kind, { ...payload, status: "DRAFT" });
     if (pendingImage) linkPlaceholder(type.kind, created.id, pendingImage.id);
@@ -124,52 +150,76 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
         toast.error(`Draft saved, but the generated image couldn’t be published: ${getErrorMessage(err)}`);
       }
     }
+    setCreatedId(created.id);
+    setPendingImage(null);
+    setPendingGenerated(null);
+    setInitial({ ...values, ...(typeof payload.menuItemId === "string" ? { menuItemId: payload.menuItemId } : {}) });
     return created.id;
   }
 
-  async function run(action: "draft" | "submit" | "publish") {
-    if (busy) return;
+  /** Returns the saved item's id, or null when nothing was saved. `quiet` skips the "saved" toast. */
+  async function run(action: "draft" | "submit" | "publish", jumpTo?: (r: Requirement) => void, quiet = false): Promise<string | null> {
+    if (busy) return null;
     if ((action === "submit" || action === "publish") && missing.length) {
       setError(`${missing.length} left before it can be ${action === "submit" ? "submitted" : "published"}.`);
-      jumpTo(missing[0]);
-      return;
+      jumpTo?.(missing[0]);
+      return null;
     }
     setBusy(true);
     setError(null);
     try {
       const savedId = await save();
-      if (!savedId) return setBusy(false);
+      if (!savedId) {
+        setBusy(false);
+        return null;
+      }
       if (action === "submit") {
         await adminApi.publish(type.kind, savedId, { status: "IN_REVIEW" });
         toast.success(`${name} sent for review`);
         navigate(ROUTES.adminCatalogue + `?type=${type.kind}`);
-        return;
+        return savedId;
       }
       if (action === "publish") {
+        // The app reads the order from the menu item, so it goes live with the hack.
+        if (linked?.menuItemId) await adminApi.publish("menu-items", linked.menuItemId, { status: "PUBLISHED" });
         await adminApi.publish(type.kind, savedId, { status: "PUBLISHED" });
         toast.success(`${name} is live`);
         navigate(ROUTES.adminCatalogue + `?type=${type.kind}`);
-        return;
+        return savedId;
       }
-      toast.success(item ? "Changes saved" : "Draft saved");
-      if (!item) {
-        navigate(ROUTES.adminCatalogueItem(type.kind, savedId), { replace: true });
-        return;
-      }
-      setInitial(values);
+      if (!quiet) toast.success(id ? "Changes saved" : "Draft saved");
       setBusy(false);
+      return savedId;
     } catch (err) {
       setError(getErrorMessage(err));
       setBusy(false);
+      return null;
     }
   }
 
+  /** Unpublish, or bring an approved item back to draft. */
+  async function moveTo(next: "DRAFT" | "UNPUBLISHED", done: string) {
+    if (!id || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await adminApi.publish(type.kind, id, { status: next });
+      setMovedTo(next);
+      toast.success(done);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+    setBusy(false);
+  }
+
+  const linkImage = (img: LibraryImage | null) => (id ? linkPlaceholder(type.kind, id, img?.id ?? null) : setPendingImage(img));
+
   async function remove() {
-    if (!item) return;
+    if (!id) return;
     setBusy(true);
     try {
-      await adminApi.remove(type.kind, item.id);
-      linkPlaceholder(type.kind, item.id, null);
+      await adminApi.remove(type.kind, id);
+      linkPlaceholder(type.kind, id, null);
       toast.success(`${name} deleted`);
       navigate(ROUTES.adminCatalogue + `?type=${type.kind}`, { replace: true });
     } catch (err) {
@@ -177,6 +227,62 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
       setBusy(false);
       setConfirmDelete(false);
     }
+  }
+
+  return {
+    values,
+    setValues,
+    set,
+    nutritionResult,
+    setNutritionResult,
+    busy,
+    error,
+    setError,
+    pendingImage,
+    setPendingImage,
+    pendingGenerated,
+    setPendingGenerated,
+    confirmDelete,
+    setConfirmDelete,
+    restaurants,
+    settings,
+    placeholder,
+    reqs,
+    missing,
+    dirty,
+    status,
+    name,
+    id,
+    run,
+    remove,
+    linkImage,
+    moveTo,
+    setBusy,
+  };
+}
+
+function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
+  const steps = EDITOR_STEPS[type.kind];
+  const {
+    values, setValues, set, nutritionResult, setNutritionResult, busy, error, setPendingImage,
+    pendingGenerated, setPendingGenerated, confirmDelete, setConfirmDelete, restaurants, settings, placeholder, reqs,
+    missing, dirty, status, name, run: runAction, remove,
+  } = useItemEditor(type, item);
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  const jumpTo = (r: Requirement) => {
+    const i = steps.findIndex((s) => s.fields.includes(r.field));
+    if (i >= 0) setStep(i);
+    // The step's fields mount on the next commit; focus once they exist.
+    requestAnimationFrame(() => fieldRefs.current[r.field]?.focus());
+  };
+
+  async function run(action: "draft" | "submit" | "publish") {
+    const savedId = await runAction(action, jumpTo);
+    // A new item moves to its own address once it exists.
+    if (savedId && action === "draft" && !item) navigate(ROUTES.adminCatalogueItem(type.kind, savedId), { replace: true });
   }
 
   const primary =
@@ -428,7 +534,7 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   );
 }
 
-function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: AdminItem) => void }) {
+export function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: AdminItem) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -494,7 +600,7 @@ function CopyExisting({ type, onPick }: { type: ContentType; onPick: (item: Admi
   );
 }
 
-function MacroWarning({ values }: { values: FormValues }) {
+export function MacroWarning({ values }: { values: FormValues }) {
   const m = macroCheck(values);
   if (!m?.off) return null;
   return (
@@ -642,7 +748,7 @@ const isTagField = (key: string) => key === "goalTags" || key === "bestForGoals"
  * text form can't tell "no rows" from "one empty row" — without that, "Add the first …" would add a
  * row that vanishes straight away.
  */
-function ListEditor({
+export function ListEditor({
   id,
   field,
   value,
@@ -750,7 +856,7 @@ function ListEditor({
   );
 }
 
-function ImageField({
+export function ImageField({
   id,
   value,
   onChange,

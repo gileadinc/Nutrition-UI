@@ -31,7 +31,6 @@ import {
   useFastHack,
   useAllFastHacks,
   useMenuItem,
-  useRestaurant,
   useSaved,
 } from "@/lib/store";
 import { menuItemToHack, toHackVM } from "./adapt";
@@ -45,9 +44,6 @@ export function HackDetailScreen() {
     hack.data && typeof hack.data.menuItemId === "string" ? hack.data.menuItemId : null,
   );
   const list = useAllFastHacks();
-  const restaurantId =
-    hack.data && typeof hack.data.restaurantId === "string" ? hack.data.restaurantId : null;
-  const restaurantInfo = useRestaurant(restaurantId);
   const saved = useSaved();
   const { budget } = useDayBudget();
   const surgery = useRecoveringFromSurgery();
@@ -94,32 +90,6 @@ export function HackDetailScreen() {
     const end = text.search(/[.!?](\s|$)/);
     return end === -1 ? text : text.slice(0, end + 1);
   };
-  // The API has no "usual order" to compare against, so use real averages: first the
-  // restaurant's other menu items, then the other fast hacks that have nutrition data.
-  const avg = (rows: { calories: number; protein: number }[]) => ({
-    calories: Math.round(rows.reduce((t, r) => t + r.calories, 0) / rows.length),
-    protein: Math.round(rows.reduce((t, r) => t + r.protein, 0) / rows.length),
-  });
-  const menuOthers = (restaurantInfo.data?.menuItems ?? []).filter(
-    (m) => m.id !== h.menuItemId && m.calories > 0,
-  );
-  const hackOthers = all.filter((x) => x.id !== h.id && x.calories > 0);
-  const baseline =
-    menuOthers.length > 0
-      ? {
-          ...avg(menuOthers),
-          name: `Average ${h.restaurant} menu item`,
-          tag: "Menu average",
-          intro: `Your order against the average item on the ${h.restaurant} menu.`,
-        }
-      : hackOthers.length > 0
-        ? {
-            ...avg(hackOthers),
-            name: "Average fast hack",
-            tag: "Average",
-            intro: `Your order against the average of ${hackOthers.length} other fast hacks.`,
-          }
-        : null;
   const intro = h.swaps.length > 0 ? h.swaps.join(" · ") : h.outcome || h.description;
 
   return (
@@ -148,12 +118,11 @@ export function HackDetailScreen() {
                 variant="detail"
               />
             </AsideSection>
-            {baseline && h.calories > 0 && (
+            {h.usual && h.calories > 0 && (
               <HowItCompares
-                intro={baseline.intro}
-                baselineTag={baseline.tag}
+                intro={`Your order against the usual one${h.restaurant ? ` at ${h.restaurant}` : ""}.`}
                 yours={{ name: h.title, calories: h.calories, protein: h.protein }}
-                baseline={baseline}
+                baseline={h.usual}
               />
             )}
           </>

@@ -78,6 +78,10 @@ export interface FastHack {
   protein?: number;
   goalTags?: string[];
   imageUrl?: string;
+  /** "The usual" order this hack replaces. All three are null until the backend has resolved it. */
+  comparisonName?: string | null;
+  comparisonCalories?: number | null;
+  comparisonProtein?: number | null;
   [key: string]: unknown;
 }
 

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
+import { Faq } from "./Faq";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
 
@@ -260,7 +261,7 @@ function Features() {
           leadClass="text-[#1d4ba3]"
           body="Restaurant hacks that allow you to eat healthier at the places you already love!"
         >
-          <CardPhoto src={`${IMG}/card-hack.webp`} className="scale-[1.12]" />
+          <CardPhoto src={`${IMG}/card-hack.webp`} className="scale-[0.86]" />
         </FeatureCard>
         <FeatureCard
           lead="Track"
@@ -420,10 +421,9 @@ function RecipesAndHacks() {
             </a>
           </div>
         </div>
-        {/* Hacks: copy left, photo right on iPad; photo first on mobile. */}
+        {/* Hacks: copy left, photo right on iPad; photo first on mobile. Same box as desktop, uncropped and tilted. */}
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
-          <AppImage src={`${IMG}/hacks-m.webp`} alt="" className="-mr-5 ml-auto w-[calc(100%+2.5rem)] max-w-[26rem] md:hidden" />
-          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="hidden [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:ml-auto md:block md:w-[88%] md:max-w-[26rem]" />
+          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="my-6 ml-[calc(-1.5vw-20px)] w-[79vw] max-w-[26rem] rotate-[10deg] [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:my-0 md:w-[82%] md:max-w-[26rem]" />
           <div className="px-[8.5%] md:order-1 md:px-0">
             <h2 className="text-[42px] leading-[0.9] tracking-[-0.06em] text-accent type-numeral md:text-[clamp(88px,9.5vw,150px)]">
               Hacks
@@ -547,6 +547,29 @@ function InfoCard({
   );
 }
 
+function FaqSection() {
+  return (
+    <section id="faq" className={cn(WRAP, "px-6 py-12 md:px-8 md:py-24")}>
+      <div className="md:max-w-2xl">
+        <Eyebrow n="05" label="FAQs" lineFirst />
+        <h2 className={cn(H2, "text-[32px] md:text-[clamp(44px,4.4vw,64px)]")}>
+          Questions, answered.
+        </h2>
+        <p className={cn(SUB, "mt-5 md:text-[clamp(12px,1vw,17px)]")}>
+          Can&apos;t find what you&apos;re looking for?{" "}
+          <a href="#contact" className="underline underline-offset-2 hover:text-text-primary">
+            Reach out
+          </a>{" "}
+          and we&apos;ll help directly.
+        </p>
+      </div>
+      <div className="mt-8 border-t border-border-divider md:mt-12 md:max-w-3xl">
+        <Faq />
+      </div>
+    </section>
+  );
+}
+
 function Contact() {
   return (
     <section
@@ -561,7 +584,7 @@ function Contact() {
           )}
         >
           <div>
-            <Eyebrow n="05" label="Beta testers" lineFirst />
+            <Eyebrow n="06" label="Beta testers" lineFirst />
             <h2 className={cn(H2, "md:text-[clamp(44px,4.4vw,68px)]")}>
               Help us make
               <br />
@@ -654,6 +677,7 @@ export function LandingPage() {
       <RecipesAndHacks />
       <TrackingSection />
       <Team />
+      <FaqSection />
       <Contact />
       <Footer />
     </main>

@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
-import { SecondaryButton } from "@/components/Button";
+import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { PageContainer } from "@/components/Layout";
 import { ConfirmDialog } from "@/components/Collections";
-import { EmptyState } from "@/components/Feedback";
 import { CONTROL_ON } from "@/components/styles";
-import { useBack } from "@/lib/nav";
-import { useShoppingList } from "@/lib/store";
+import { Link, useBack } from "@/lib/nav";
+import { toast, useShoppingList } from "@/lib/store";
 
 const AISLES = [
   { key: "produce", label: "PRODUCE" },
@@ -20,10 +19,39 @@ const AISLES = [
 type Aisle = (typeof AISLES)[number]["key"];
 
 const PRODUCE = [
-  "lemon", "lime", "spinach", "kale", "tomato", "cucumber", "onion", "garlic", "pepper", "avocado",
-  "apple", "berries", "vegetable", "veggie", "asparagus", "cabbage", "sweet potato", "salad", "herb", "lettuce",
+  "lemon",
+  "lime",
+  "spinach",
+  "kale",
+  "tomato",
+  "cucumber",
+  "onion",
+  "garlic",
+  "pepper",
+  "avocado",
+  "apple",
+  "berries",
+  "vegetable",
+  "veggie",
+  "asparagus",
+  "cabbage",
+  "sweet potato",
+  "salad",
+  "herb",
+  "lettuce",
 ];
-const PROTEIN = ["chicken", "salmon", "turkey", "beef", "shrimp", "tofu", "egg", "lentil", "chickpea", "fillet"];
+const PROTEIN = [
+  "chicken",
+  "salmon",
+  "turkey",
+  "beef",
+  "shrimp",
+  "tofu",
+  "egg",
+  "lentil",
+  "chickpea",
+  "fillet",
+];
 const DAIRY = ["yogurt", "milk", "cheese", "feta", "butter"];
 
 function aisleOf(name: string): Aisle {
@@ -41,6 +69,41 @@ export function ShoppingListScreen() {
     { kind: "item"; id: string; name: string } | { kind: "checked" } | { kind: "all" } | null
   >(null);
   const picked = list.items.filter((i) => i.checked).length;
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const submit = () => {
+    const name = draft.trim();
+    if (!name) return;
+    if (list.add([name]) === 0) toast.success(`${name} is already on your list`);
+    setDraft("");
+  };
+  const addItem = adding ? (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <input
+        autoFocus
+        aria-label="Item name"
+        placeholder="e.g. Lemons"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="h-14 min-w-0 flex-1 rounded-full border border-border-default bg-white px-5 text-onb-body text-text-primary focus-visible:outline-2 focus-visible:outline-focus"
+      />
+      <button
+        type="submit"
+        disabled={!draft.trim()}
+        className="h-14 shrink-0 rounded-full bg-brand-navy px-6 type-button text-white disabled:opacity-50"
+      >
+        Add
+      </button>
+    </form>
+  ) : (
+    <PrimaryButton label="Add an item" onPress={() => setAdding(true)} />
+  );
   const groups = AISLES.map((a) => ({
     ...a,
     items: list.items.filter((i) => aisleOf(i.name) === a.key),
@@ -62,13 +125,25 @@ export function ShoppingListScreen() {
         </h1>
       </div>
       {list.items.length === 0 ? (
-        <EmptyState
-          className="mt-8"
-          icon="shoppingCart"
-          title="Your list is empty"
-          body="Open a recipe's ingredients and add what you don't already have."
-          action={{ label: "Browse recipes", to: "/recipes" }}
-        />
+        <div className="panel mt-8 flex flex-col items-center px-6 py-8 text-center">
+          <span
+            aria-hidden
+            className="flex size-14 items-center justify-center rounded-full bg-navy-50 text-brand-navy"
+          >
+            <Icon name="shoppingCart" size={24} color="currentColor" />
+          </span>
+          <h2 className="mt-4 type-section-title text-text-primary">Your list is empty</h2>
+          <p className="mt-2 max-w-sm text-[15px] leading-6 text-text-secondary">
+            Open a recipe and add what you don&apos;t already have, or add your own items.
+          </p>
+          <div className="mt-5 w-full max-w-xs">{addItem}</div>
+          <Link
+            to="/recipes"
+            className="mt-3 flex min-h-11 items-center rounded-full px-4 type-button text-brand-navy"
+          >
+            Browse recipes
+          </Link>
+        </div>
       ) : (
         <>
           <p className="mt-3 text-onb-meta type-meta text-text-secondary">
@@ -97,13 +172,17 @@ export function ShoppingListScreen() {
                             item.checked ? CONTROL_ON : "border-border-default",
                           )}
                         >
-                          {item.checked && <Icon name="tick" size={13} color="var(--color-on-primary)" />}
+                          {item.checked && (
+                            <Icon name="tick" size={13} color="var(--color-on-primary)" />
+                          )}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span
                             className={cn(
                               "block text-onb-body type-item-title",
-                              item.checked ? "text-text-neutral-400 line-through" : "text-text-primary",
+                              item.checked
+                                ? "text-text-neutral-400 line-through"
+                                : "text-text-primary",
                             )}
                           >
                             {item.name}
@@ -135,6 +214,7 @@ export function ShoppingListScreen() {
             ))}
           </div>
           <div className="mt-6 flex max-w-md flex-col gap-3">
+            {addItem}
             <SecondaryButton
               label="Clear picked up"
               className="text-onb-body"

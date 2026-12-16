@@ -5,7 +5,7 @@ import { AdminFont } from "@/screens/admin/AdminFont";
 import { AdminShell } from "@/screens/admin/AdminShell";
 
 export const metadata: Metadata = {
-  title: "ForkThis admin",
+  title: { default: "ForkThis admin", template: "%s · ForkThis admin" },
   robots: { index: false, follow: false },
 };
 

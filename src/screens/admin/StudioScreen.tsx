@@ -8,35 +8,39 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link, useSearchParams } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { entries, listOf, statusOf, useCatalogue, type CatalogueEntry } from "./catalogue";
-import { IMAGE_CHECKS } from "./checks";
-import { withRecipeContext } from "./imagePrompt";
+import { entries, statusOf, useCatalogue, type CatalogueEntry } from "./catalogue";
 import { UploadDialog } from "./ImageDialogs";
-import {
-  placeholderFor,
-  removeImage,
-  useLibrary,
-  usedBy,
-  type LibraryImage,
-} from "./imageLibrary";
+import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
-import { BTN_DARK, CARD, Chip, FIELD, Loading, PageHeader, Pagination, Segmented, Spinner, StatusBadge, usePagination } from "./ui";
+import { Freeform } from "./studio/Freeform";
+import { Generator } from "./studio/Generator";
+import { ImageCatalogue } from "./studio/ImageCatalogue";
+import { MediaLibrary } from "./studio/MediaLibrary";
+import { Presets } from "./studio/Presets";
+import { Workspace } from "./studio/Workspace";
+import { BTN_DARK, CARD, Chip, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
 type Tab = "create" | "needs" | "library" | "style";
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: "create", label: "Create", icon: "sparkles" },
+const TABS: { id: Tab | "catalogue"; label: string; icon: IconName }[] = [
+  { id: "catalogue", label: "Catalogue", icon: "sparkles" },
   { id: "needs", label: "Needs an image", icon: "camera" },
   { id: "library", label: "Library", icon: "image" },
   { id: "style", label: "Style", icon: "eye" },
 ];
 const SUBTITLE: Record<Tab, string> = {
   create: "Make, review and organise images for your catalogue.",
-  needs: "Everything that still needs a picture, live items first. Generate four options, pick one, and move to the next.",
+  needs: "Everything that still needs a picture, live items first. Generate four options in the house style, pick one, and move to the next.",
   library: "Find, review and reuse your saved images.",
-  style: "The house style every generated image follows. Only the dish, its components and the vessel change.",
+  style: "The house style every generated image follows. Only the dish, its components and the vessel change from one image to the next.",
 };
 const PICTURED: AdminContentKind[] = ["recipes", "fast-hacks", "menu-items"];
+
+/** Catalogue kinds the image API can generate and publish for. */
+const REAL_ENTITY: Partial<Record<AdminContentKind, { entityType: ImageEntityType; assetType: "dish_hero" | "fast_hack" }>> = {
+  recipes: { entityType: "recipe", assetType: "dish_hero" },
+  "fast-hacks": { entityType: "fast_hack", assetType: "fast_hack" },
+};
 
 function useNeedsImage() {
   const cat = useCatalogue();
@@ -56,11 +60,27 @@ function useNeedsImage() {
   return { cat, list };
 }
 
+/** Routes between the studio's pages: the catalogue, one dish's workspace, and the supporting tools. */
 export function StudioScreen() {
-  const [params, setParams] = useSearchParams();
-  const tab = (TABS.some((t) => t.id === params.get("tab")) ? params.get("tab") : "create") as Tab;
+  const [params] = useSearchParams();
+  const tab = params.get("tab");
+  const forParam = params.get("for") ?? "";
+  const [kind, id] = forParam.split(":");
+
+  if (id && (kind === "recipes" || kind === "fast-hacks")) return <Workspace key={forParam} kind={kind} id={id} fromCreator={params.get("from") === "creator"} />;
+  if (tab === "generate") return <Generator />;
+  // Other kinds have no dish workspace; the freeform studio takes them.
+  if (forParam && !tab) return <Studio tab="create" forParam={forParam} />;
+  if (tab === "presets") return <Presets />;
+  if (tab === "create" || tab === "needs" || tab === "library" || tab === "style") return <Studio tab={tab} forParam={forParam} />;
+  return <ImageCatalogue />;
+}
+
+function Studio({ tab, forParam }: { tab: Tab; forParam: string }) {
+  const [, setParams] = useSearchParams();
   const needs = useNeedsImage();
   const [uploading, setUploading] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const requiredCount = needs.list.filter((e) => e.required).length;
 
   return (
@@ -70,493 +90,44 @@ export function StudioScreen() {
         subtitle={SUBTITLE[tab]}
         actions={
           tab === "library" && (
-            <Button icon="shareMore" onClick={() => setUploading(true)}>
-              Upload
-            </Button>
+            <>
+              <Button variant="ghost" onClick={() => setSelecting(!selecting)}>
+                {selecting ? "Cancel selection" : "Select"}
+              </Button>
+              <Button icon="arrowUpSmall" onClick={() => setUploading(true)}>
+                Upload
+              </Button>
+            </>
           )
         }
       />
-      <div role="tablist" aria-label="Studio" className={cn(CARD, "flex flex-wrap gap-1 p-1.5")}>
+      <nav aria-label="Studio" className={cn(CARD, "flex flex-wrap gap-1 p-1.5")}>
         {TABS.map((t) => (
           <button
             key={t.id}
-            role="tab"
             type="button"
-            aria-selected={tab === t.id}
-            onClick={() => setParams({ tab: t.id })}
+            aria-current={tab === t.id ? "page" : undefined}
+            onClick={() => setParams(t.id === "catalogue" ? {} : { tab: t.id })}
             className={cn(
               "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium",
-              tab === t.id
-                ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]"
-                : "text-text-primary hover:bg-navy-soft",
+              tab === t.id ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "text-text-primary hover:bg-navy-soft",
             )}
           >
             <Icon name={t.icon} size={15} />
             {t.label}
             {t.id === "needs" && requiredCount > 0 && (
-              <span className={cn("rounded-full px-1.5 text-[10px] font-semibold", tab === t.id ? "bg-white/25" : "bg-accent-soft text-accent-ink")}>
-                {requiredCount}
-              </span>
+              <span className={cn("rounded-full px-1.5 text-[10px] font-semibold", tab === t.id ? "bg-white/25" : "bg-accent-soft text-accent-ink")}>{requiredCount}</span>
             )}
           </button>
         ))}
-      </div>
+      </nav>
 
-      {tab === "create" && <CreateTab needs={needs.list} catalogue={needs.cat.data ? entries(needs.cat.data, ["recipes", "fast-hacks"]) : []} forParam={params.get("for")} />}
+      {tab === "create" && <Freeform initialTarget={forParam} />}
       {tab === "needs" && <NeedsTab needs={needs} />}
-      {tab === "library" && <LibraryTab />}
+      {tab === "library" && <MediaLibrary selecting={selecting} onSelectingChange={setSelecting} />}
       {tab === "style" && <StyleTab />}
       {uploading && <UploadDialog onClose={() => setUploading(false)} onSaved={() => setUploading(false)} />}
     </div>
-  );
-}
-
-/* ---------------- Create ---------------- */
-
-interface Option {
-  src: string;
-  run: number;
-  index: number;
-  /** Set when the image was generated by the image API for a catalogue item. */
-  real?: {
-    entityType: ImageEntityType;
-    entityId: string;
-    stagingKeys: { hero?: string; feed?: string; cook_banner?: string };
-    qaProof?: string;
-    model?: string;
-  };
-}
-
-/** Catalogue kinds the image API can generate and publish for. */
-const REAL_ENTITY: Partial<Record<AdminContentKind, { entityType: ImageEntityType; assetType: "dish_hero" | "fast_hack" }>> = {
-  recipes: { entityType: "recipe", assetType: "dish_hero" },
-  "fast-hacks": { entityType: "fast_hack", assetType: "fast_hack" },
-};
-
-function CreateTab({
-  needs,
-  catalogue,
-  forParam,
-}: {
-  needs: (CatalogueEntry & { required: boolean })[];
-  catalogue: CatalogueEntry[];
-  forParam: string | null;
-}) {
-  const [target, setTarget] = useState<string>(forParam ?? "");
-  const [run, setRun] = useState(0);
-  const [options, setOptions] = useState<Option[]>([]);
-  const [picked, setPicked] = useState<Option | null>(null);
-  const library = useLibrary();
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [customPrompt, setCustomPrompt] = useState("");
-  const [modelKey, setModelKey] = useState("");
-  const [models, setModels] = useState<ImageModel[]>([]);
-  const [refData, setRefData] = useState<{ name: string; uri: string } | null>(null);
-  const [refUrl, setRefUrl] = useState("");
-  const targetEntry = catalogue.find((e) => `${e.kind}:${e.item.id}` === target) ?? null;
-  const isReal = !!(targetEntry && REAL_ENTITY[targetEntry.kind]);
-
-  // The model list is only needed once a real item is chosen.
-  useEffect(() => {
-    if (!isReal || models.length) return;
-    let cancelled = false;
-    adminImagesApi.getConfig().then((r) => !cancelled && setModels(r.models)).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isReal, models.length]);
-
-  function pickReference(file: File | undefined) {
-    if (!file) return setRefData(null);
-    if (!file.type.startsWith("image/")) return toast.error("Choose an image file");
-    if (file.size > 10 * 1024 * 1024) return toast.error("The reference photo must be under 10 MB");
-    const reader = new FileReader();
-    reader.onload = () => setRefData({ name: file.name, uri: String(reader.result) });
-    reader.onerror = () => toast.error("Couldn’t read that file");
-    reader.readAsDataURL(file);
-  }
-
-  const chooseTarget = (v: string) => setTarget(v);
-
-  const stage = picked || options.length ? 3 : targetEntry ? 2 : 1;
-
-  /** Calls the image API. If it fails the error is shown and no placeholder or sample image is substituted. */
-  async function generateReal(entry: CatalogueEntry) {
-    const spec = REAL_ENTITY[entry.kind];
-    if (!spec || generating) return;
-    const next = run + 1;
-    setRun(next);
-    setPicked(null);
-    setOptions([]);
-    setError(null);
-    setGenerating(true);
-    try {
-      const res = await adminImagesApi.preview({
-        entityId: entry.item.id,
-        entityType: spec.entityType,
-        assetType: spec.assetType,
-        ...(customPrompt.trim() && {
-          customPrompt: withRecipeContext(customPrompt, {
-            title: entry.name,
-            description: typeof entry.item.description === "string" ? entry.item.description : undefined,
-            category: typeof entry.item.category === "string" ? entry.item.category : undefined,
-            ingredients: listOf(entry.item.ingredients),
-          }),
-        }),
-        ...(modelKey && { modelKey }),
-        ...(refData ? { referenceImageBase64: refData.uri } : refUrl.trim() ? { referenceImageUrl: refUrl.trim() } : {}),
-      });
-      const src = res.urls?.hero ?? res.urls?.feed;
-      if (!src || !res.stagingKeys) throw new Error("The image service returned no image. Try again.");
-      setOptions([
-        {
-          src,
-          run: next,
-          index: 1,
-          real: { entityType: spec.entityType, entityId: entry.item.id, stagingKeys: res.stagingKeys, qaProof: res.urls?.qa_proof, model: res.usedModelKey },
-        },
-      ]);
-    } catch (e) {
-      setError(getErrorMessage(e));
-    } finally {
-      setGenerating(false);
-    }
-  }
-
-  return (
-    <>
-      <ol className="grid gap-2 md:grid-cols-3">
-        {[
-          ["1. Choose an item", targetEntry ? `For ${targetEntry.name}` : "Pick a recipe or fast hack"],
-          ["2. Generate", "Made by the image service"],
-          ["3. Select and save", picked ? "Review the selected image" : "Select an image to review it"],
-        ].map(([t, s], i) => (
-          <li key={t} className={cn("rounded-xl px-4 py-3", stage === i + 1 ? "bg-navy-100" : "bg-white")}>
-            <p className="text-[13px] font-semibold text-text-primary">{t}</p>
-            <p className="text-xs text-text-secondary">{s}</p>
-          </li>
-        ))}
-      </ol>
-
-      <p className="rounded-xl border border-border-default bg-white px-4 py-2.5 text-xs text-text-secondary">
-        Choose a recipe or fast hack under “For”, generate its image, review it, then publish it to the catalogue. If the image service is unavailable you will see an error — no placeholder images are shown.
-      </p>
-
-      {!targetEntry && needs.filter((e) => REAL_ENTITY[e.kind]).length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {needs.filter((e) => REAL_ENTITY[e.kind]).slice(0, 4).map((e) => (
-            <button
-              key={`${e.kind}:${e.item.id}`}
-              type="button"
-              onClick={() => chooseTarget(`${e.kind}:${e.item.id}`)}
-              className="rounded-full border border-border-default bg-white px-3 py-1.5 text-xs text-text-secondary hover:bg-navy-soft"
-            >
-              <b className="text-text-primary">{e.name}</b> needs an image
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className={cn("grid items-start gap-5", picked && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
-        <div className="flex min-w-0 flex-col gap-5">
-          <form
-            className={CARD}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (targetEntry) void generateReal(targetEntry);
-            }}
-          >
-            <div className="flex items-start gap-3">
-              <span className="grid size-9 place-items-center rounded-lg bg-brand-teal-soft text-positive-ink">
-                <Icon name="sparkles" size={16} />
-              </span>
-              <div>
-                <p className="text-[15px] type-display text-brand-navy">Create an image</p>
-                <p className="text-xs text-text-secondary">Describe the food and choose where it belongs.</p>
-              </div>
-            </div>
-            {targetEntry && REAL_ENTITY[targetEntry.kind] && (
-              <>
-                <label htmlFor="custom-prompt" className="mt-3 block text-xs font-semibold text-text-primary">
-                  Custom prompt <span className="font-normal text-text-secondary">(optional — replaces the house-style prompt)</span>
-                </label>
-                <textarea id="custom-prompt" rows={3} value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} placeholder="Leave empty to use the standard prompt" className={cn(FIELD, "mt-1")} />
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="gen-model" className="block text-xs font-semibold text-text-primary">Model <span className="font-normal text-text-secondary">(this image only)</span></label>
-                    <select id="gen-model" value={modelKey} onChange={(e) => setModelKey(e.target.value)} className={cn(FIELD, "mt-1")}>
-                      <option value="">Studio default</option>
-                      {models.map((m) => (
-                        <option key={m.key} value={m.key} disabled={m.configured === false}>
-                          {(m.label ?? m.key) + (m.configured === false ? " (not set up yet)" : "")}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="ref-file" className="block text-xs font-semibold text-text-primary">Reference photo <span className="font-normal text-text-secondary">(optional, max 10 MB)</span></label>
-                    <input id="ref-file" type="file" accept="image/*" onChange={(e) => { pickReference(e.target.files?.[0]); if (e.target.files?.[0]) setRefUrl(""); }} className="mt-1 block w-full text-xs file:mr-2 file:rounded-full file:border-0 file:bg-navy-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold" />
-                    {!refData && (
-                      <input aria-label="Reference photo link" value={refUrl} onChange={(e) => setRefUrl(e.target.value)} placeholder="…or paste an https:// link" className={cn(FIELD, "mt-1.5 h-8 text-xs")} />
-                    )}
-                    {refData && (
-                      <p className="mt-1.5 flex items-center gap-2 text-[11px] text-text-secondary">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-                        <img src={refData.uri} alt="" className="size-8 rounded object-cover" />
-                        <span className="min-w-0 truncate">{refData.name}</span>
-                        <button type="button" onClick={() => setRefData(null)} className="ml-auto text-brand-navy underline">Remove</button>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-            <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border-divider pt-4">
-              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                For
-                <select value={target} onChange={(e) => chooseTarget(e.target.value)} className="h-8 max-w-56 rounded-full border border-border-default bg-white px-2.5 text-xs font-semibold text-text-primary">
-                  <option value="">No item</option>
-                  {catalogue.map((e) => (
-                    <option key={`${e.kind}:${e.item.id}`} value={`${e.kind}:${e.item.id}`}>
-                      {e.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                type="submit"
-                disabled={!isReal}
-                loading={generating}
-                loadingLabel="Generating…"
-                icon="sparkles"
-                className="ml-auto"
-              >
-                {options.length ? "Generate again" : "Generate"}
-              </Button>
-            </div>
-          </form>
-
-          {error && (
-            <p role="alert" className="rounded-xl border border-border-default bg-white px-4 py-2.5 text-xs text-error-ink">
-              {error}
-            </p>
-          )}
-
-          {generating && (
-            <div role="status" aria-label="Generating options">
-              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden>
-                {[0].map((i) => (
-                  <li key={i} className="grid aspect-[4/3] place-items-center rounded-xl bg-navy-100 motion-safe:animate-pulse">
-                    <Spinner size={22} />
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-center text-xs text-text-secondary">Generating the image — this can take up to a minute…</p>
-            </div>
-          )}
-
-          {options.length > 0 && (
-            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {options.map((o) => (
-                <li key={o.index}>
-                  <button
-                    type="button"
-                    aria-pressed={picked?.index === o.index}
-                    onClick={() => setPicked(o)}
-                    className={cn("relative block w-full overflow-hidden rounded-xl", picked?.index === o.index && "ring-2 ring-[var(--admin-selected)] ring-offset-2")}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- simulated SVG */}
-                    <img src={o.src} alt={`Option ${o.index}`} className="aspect-[4/3] w-full object-cover" />
-                    <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold">
-                      AI
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <LibraryStrip images={library.images} />
-        </div>
-
-        {picked && (
-          <PickedPanel
-            key={`${picked.run}-${picked.index}`}
-            option={picked}
-            target={targetEntry}
-            onRefined={(o) => {
-              setOptions((prev) => [...prev, { ...o, index: prev.length + 1 }]);
-              setPicked({ ...o, index: options.length + 1 });
-            }}
-            onClose={() => setPicked(null)}
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-function LibraryStrip({ images }: { images: LibraryImage[] }) {
-  if (!images.length) return null;
-  return (
-    <section>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[15px] type-display text-brand-navy">From the library</h2>
-        <Link to={`${ROUTES.adminStudio}?tab=library`} className="text-xs type-button text-brand-navy">
-          See all
-        </Link>
-      </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {images.slice(0, 5).map((img) => (
-          <li key={img.id}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-            <img src={img.src} alt={img.alt} className="aspect-[4/3] w-full rounded-xl object-cover" />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function PickedPanel({
-  option,
-  target,
-  onRefined,
-  onClose,
-}: {
-  option: Option;
-  target: CatalogueEntry | null;
-  onRefined: (o: Option) => void;
-  onClose: () => void;
-}) {
-  const [checks, setChecks] = useState([false, false, false]);
-  const [alt, setAlt] = useState(target?.name ?? "");
-  const confirm = IMAGE_CHECKS.filter((c) => ["Recipe fidelity", "Portion integrity", "Artifact check"].includes(c.title));
-  const ready = checks.every(Boolean) && alt.trim().length > 0;
-
-  const [refinement, setRefinement] = useState("");
-  const [refining, setRefining] = useState(false);
-  async function refine() {
-    const real = option.real;
-    const source = real?.stagingKeys.hero ?? real?.stagingKeys.feed;
-    if (!real || !source || !refinement.trim() || refining) return;
-    setRefining(true);
-    try {
-      const spec = REAL_ENTITY[target?.kind ?? "recipes"];
-      const res = await adminImagesApi.preview({
-        entityId: real.entityId,
-        entityType: real.entityType,
-        assetType: spec?.assetType ?? "dish_hero",
-        sourceStagingKey: source,
-        customPrompt: refinement.trim(),
-        editStrength: 0.65,
-      });
-      const src = res.urls?.hero ?? res.urls?.feed;
-      if (!src || !res.stagingKeys) throw new Error("The image service returned no image. Try again.");
-      setRefinement("");
-      onRefined({ src, run: option.run, index: 0, real: { ...real, stagingKeys: res.stagingKeys, qaProof: res.urls?.qa_proof, model: res.usedModelKey } });
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setRefining(false);
-    }
-  }
-
-  const [publishing, setPublishing] = useState(false);
-  async function publish() {
-    if (!option.real || publishing) return;
-    setPublishing(true);
-    try {
-      await adminImagesApi.approve([{ entityType: option.real.entityType, entityId: option.real.entityId, stagingKeys: option.real.stagingKeys }]);
-      toast.success(`Published to the catalogue${target ? ` for ${target.name}` : ""}`);
-      onClose();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setPublishing(false);
-    }
-  }
-
-  return (
-    <aside className={cn(CARD, "flex flex-col gap-4 xl:sticky xl:top-4")} aria-label={`Run ${option.run} · Image ${option.index}`}>
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] font-semibold text-text-primary">
-          Run {option.run} · Image {option.index}
-        </p>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid size-7 place-items-center rounded-lg hover:bg-navy-soft">
-          <Icon name="close" size={14} />
-        </button>
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- simulated SVG */}
-      <img src={option.src} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />
-      {option.real?.qaProof && (
-        <details>
-          <summary className="cursor-pointer text-xs font-semibold text-text-primary">QA proof (safe zones)</summary>
-          {/* eslint-disable-next-line @next/next/no-img-element -- expiring S3 link */}
-          <img src={option.real.qaProof} alt="Image with the safe-zone overlay drawn on top" className="mt-2 aspect-[4/3] w-full rounded-xl object-cover" />
-          <p className="mt-1 text-[11px] text-text-secondary">Check nothing important is cropped or covered by the app’s icons.{option.real.model ? ` Model: ${option.real.model}.` : ""}</p>
-        </details>
-      )}
-      {option.real && (
-        <div>
-          <label htmlFor="refine" className="text-xs font-semibold text-text-primary">Adjust this image</label>
-          <textarea id="refine" rows={2} value={refinement} onChange={(e) => setRefinement(e.target.value)} placeholder="e.g. Keep the same plate and angle, add fresh blueberries on top" className={cn(FIELD, "mt-1")} />
-          <Button
-            variant="secondary"
-            disabled={!refinement.trim()}
-            loading={refining}
-            loadingLabel="Adjusting…"
-            onClick={() => void refine()}
-            className="mt-2"
-          >
-            Apply change
-          </Button>
-        </div>
-      )}
-      <div>
-        <p className="text-xs font-semibold text-text-primary">Where it will be cropped</p>
-        <div className="mt-2 flex items-end gap-2">
-          {[
-            ["4:3 card", "aspect-[4/3] w-24"],
-            ["1:1 list", "aspect-square w-14"],
-            ["16:9 banner", "aspect-video w-28"],
-          ].map(([l, c]) => (
-            <figure key={l}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- simulated SVG */}
-              <img src={option.src} alt="" className={cn(c, "rounded-md object-cover")} />
-              <figcaption className="mt-0.5 text-[10px] text-text-secondary">{l}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </div>
-      <fieldset>
-        <legend className="text-xs font-semibold text-text-primary">Confirm you have looked for</legend>
-        {confirm.map((c, i) => (
-          <label key={c.title} className="mt-2 flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={checks[i]} onChange={() => setChecks(checks.map((v, j) => (j === i ? !v : v)))} className="mt-0.5" />
-            <span>
-              <b className="text-text-primary">{c.title}.</b> <span className="text-text-secondary">{c.body}</span>
-            </span>
-          </label>
-        ))}
-        <p className="mt-2 text-[11px] text-text-secondary">This is your sign-off before using the image. The reviewer runs the full checklist again.</p>
-      </fieldset>
-      <div>
-        <label htmlFor="alt" className="text-xs font-semibold text-text-primary">
-          Alt text <span className="font-normal text-text-secondary">· required</span>
-        </label>
-        <textarea id="alt" rows={2} value={alt} onChange={(e) => setAlt(e.target.value)} className={cn(FIELD, "mt-1")} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
-        <Button disabled={!ready} loading={publishing} loadingLabel="Publishing…" onClick={() => void publish()}>
-          Approve & publish to catalogue
-        </Button>
-      </div>
-      <p className="text-[11px] text-text-secondary">
-        {!ready ? "Tick each check and add alt text to continue. " : ""}Publishing copies the crops to permanent storage and updates the item’s image straight away.
-      </p>
-    </aside>
   );
 }
 
@@ -634,7 +205,10 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
         </div>
       )}
       {shown.length === 0 ? (
-        <div className={cn(CARD, "text-center text-sm text-text-secondary")}>Everything here has a picture.</div>
+        <div className={cn(CARD, "py-10 text-center")}>
+          <p className="text-sm font-bold text-text-primary">Every item has an image.</p>
+          <p className="mx-auto mt-1 max-w-xs text-xs text-text-secondary">New recipes and fast hacks without one will appear here as soon as they are created.</p>
+        </div>
       ) : (
         <ul className={cn(CARD, "divide-y divide-border-divider p-0")}>
           {pg.pageItems.map((e) => (
@@ -665,9 +239,11 @@ function NeedsTab({ needs }: { needs: ReturnType<typeof useNeedsImage> }) {
               <Link to={ROUTES.adminCatalogueItem(e.kind, e.item.id)} className="text-xs type-button text-brand-navy">
                 Open item
               </Link>
-              <Link to={`${ROUTES.adminStudio}?tab=create&for=${e.kind}:${e.item.id}`} className={cn(BTN_DARK, "h-8 text-xs")}>
-                <Icon name="sparkles" size={13} /> Generate
-              </Link>
+              {REAL_ENTITY[e.kind] && (
+                <Link to={`${ROUTES.adminStudio}?for=${e.kind}:${e.item.id}`} className={cn(BTN_DARK, "h-8 text-xs")}>
+                  <Icon name="sparkles" size={13} /> Generate
+                </Link>
+              )}
             </li>
           ))}
         </ul>
@@ -735,7 +311,7 @@ function BatchReview({ rows, onClose }: { rows: BatchResult[]; onClose: () => vo
               )}
               <p className="mt-2 truncate text-[13px] font-semibold text-text-primary">{r.entry.name}</p>
               <div className="mt-1.5 flex items-center gap-2">
-                <Link to={`${ROUTES.adminStudio}?tab=create&for=${r.entry.kind}:${id}`} className="text-xs type-button text-brand-navy">Retry in Create</Link>
+                <Link to={`${ROUTES.adminStudio}?for=${r.entry.kind}:${id}`} className="text-xs type-button text-brand-navy">Try again in the workspace</Link>
                 {src && (
                   <Button
                     size="sm"
@@ -754,68 +330,6 @@ function BatchReview({ rows, onClose }: { rows: BatchResult[]; onClose: () => vo
         })}
       </ul>
     </section>
-  );
-}
-
-/* ---------------- Library ---------------- */
-
-function LibraryTab() {
-  const library = useLibrary();
-  const [q, setQ] = useState("");
-  const [source, setSource] = useState<"all" | "uploaded" | "generated">("all");
-  const [newest, setNewest] = useState(true);
-  const shown = library.images
-    .filter((i) => (source === "all" || i.source === source) && `${i.title} ${i.alt}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (newest ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
-  const pg = usePagination(shown, `${q}|${source}|${newest}`, 10);
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search images" placeholder="Search images" value={q} onChange={(e) => setQ(e.target.value)} className={cn(FIELD, "h-9 max-w-xs")} />
-        <Segmented
-          label="Source"
-          value={source}
-          onChange={setSource}
-          options={[
-            { value: "all", label: "All" },
-            { value: "uploaded", label: "Uploaded" },
-            { value: "generated", label: "Generated" },
-          ]}
-        />
-        <select aria-label="Sort" value={newest ? "new" : "old"} onChange={(e) => setNewest(e.target.value === "new")} className="h-9 rounded-lg border border-border-default bg-white px-2.5 text-xs">
-          <option value="new">Newest</option>
-          <option value="old">Oldest</option>
-        </select>
-        <span className="ml-auto text-xs text-text-secondary">{shown.length} images</span>
-      </div>
-      {shown.length === 0 ? (
-        <div className={cn(CARD, "text-center text-sm text-text-secondary")}>No images yet. Upload one, or generate options on the Create tab.</div>
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {pg.pageItems.map((img) => {
-            const n = usedBy(library, img.id);
-            return (
-              <li key={img.id} className="group relative rounded-xl border border-border-default bg-white p-1.5">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-                <img src={img.src} alt={img.alt} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                <div className="mt-1.5 flex items-center gap-1.5 px-0.5 text-[10px] text-text-secondary">
-                  <span className="rounded border border-border-default px-1 font-semibold uppercase">{img.source}</span>
-                  {n ? `Used by ${n}` : "Unused"}
-                  <button type="button" aria-label={`Delete ${img.title}`} onClick={() => removeImage(img.id)} className="ml-auto grid size-6 place-items-center rounded text-text-secondary hover:bg-navy-soft hover:text-error-ink">
-                    <Icon name="trash" size={12} />
-                  </button>
-                </div>
-                <p className="truncate px-0.5 text-[11px] text-text-primary" title={img.title}>
-                  {img.title}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <Pagination p={pg} label="images" />
-      <p className="text-[11px] text-text-secondary">Stored in this browser only — not shared between machines or people.</p>
-    </>
   );
 }
 

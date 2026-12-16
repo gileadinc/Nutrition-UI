@@ -6,7 +6,6 @@ import { Icon } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
 import { POSITIVE } from "@/components/styles";
 import { Link, useNavigate } from "@/lib/nav";
-import { useIsDesktop } from "@/lib/hooks";
 import { leavesLabel, type Fit } from "@/lib/nutrition";
 import { dietaryMatch, type DietaryRecipe } from "@/lib/nutrition";
 
@@ -203,24 +202,44 @@ export function IngredientsPanel({ items, action }: { items: string[]; action?: 
 
 export function MethodPanel({ steps }: { steps: string[] }) {
   const id = useId();
+  const [done, setDone] = useState<number[]>([]);
   return (
     <section
       aria-labelledby={id}
       data-testid="recipe-method"
       className="border-t border-border-divider pt-5"
     >
-      <h2 id={id} className="text-onb-body type-section-title text-brand-navy">
-        Method
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={id} className="text-onb-body type-section-title text-brand-navy">
+          Method
+        </h2>
+        <p className="text-onb-meta type-meta text-text-secondary">
+          {done.length} of {steps.length} done
+        </p>
+      </div>
       <ol className="mt-3 flex flex-col gap-3">
-        {steps.map((s, i) => (
-          <li key={`${i}-${s}`} className="flex items-start gap-3">
-            <span aria-hidden className={NUM}>
-              {i + 1}
-            </span>
-            <span className="min-w-0 text-onb-body text-text-primary">{s}</span>
-          </li>
-        ))}
+        {steps.map((s, i) => {
+          const ticked = done.includes(i);
+          return (
+            <li key={`${i}-${s}`}>
+              <button
+                type="button"
+                aria-pressed={ticked}
+                onClick={() => setDone((d) => (ticked ? d.filter((n) => n !== i) : [...d, i]))}
+                className="flex min-h-11 w-full items-start gap-3 text-left"
+              >
+                <span aria-hidden className={NUM}>
+                  {ticked ? <Icon name="tick" size={14} color="currentColor" /> : i + 1}
+                </span>
+                <span
+                  className={`min-w-0 text-onb-body ${ticked ? "text-text-secondary line-through" : "text-text-primary"}`}
+                >
+                  {s}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
@@ -450,70 +469,4 @@ export function relatedItems<T extends { id: string; category?: string }>(
     .sort((a, b) => b.sameCategory - a.sameCategory || b.tags - a.tags || a.index - b.index)
     .slice(0, limit)
     .map(({ item }) => item);
-}
-
-/** md+: left list pane of siblings next to the detail content; below md: just the content. */
-export function TwoPaneDetail({
-  items,
-  activeId,
-  listLabel,
-  listTitle,
-  children,
-}: {
-  items: { id: string; title: string; subtitle: string; image?: string | null; to: string }[];
-  activeId: string;
-  listLabel: string;
-  listTitle: string;
-  children: ReactNode;
-}) {
-  const desktop = useIsDesktop();
-  if (!desktop) return <>{children}</>;
-  return (
-    <div className="flex min-h-dvh">
-      <nav
-        aria-label={listLabel}
-        className="sticky top-0 h-[var(--pane-h,100dvh)] w-80 shrink-0 self-start overflow-y-auto border-r border-border-divider bg-white p-4"
-      >
-        <h2 className="px-1 text-[13px] type-section-title text-text-neutral-600">{listTitle}</h2>
-        <ul className="mt-3 flex flex-col gap-1.5">
-          {items.map((it) => {
-            const on = it.id === activeId;
-            return (
-              <li key={it.id}>
-                <Link
-                  to={it.to}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl p-2",
-                    on ? "bg-primary-soft" : "hover:bg-brand-warm-gray",
-                  )}
-                >
-                  <AppImage
-                    src={it.image}
-                    alt=""
-                    sizes="64px"
-                    className="size-12 shrink-0 rounded-lg object-cover"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "block truncate text-[13px] type-item-title",
-                        on ? "text-primary" : "text-text-primary",
-                      )}
-                    >
-                      {it.title}
-                    </span>
-                    <span className="block truncate text-xs type-meta text-text-secondary">
-                      {it.subtitle}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
 }

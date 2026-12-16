@@ -10,8 +10,7 @@ const NAV = [
   { label: "How it works", href: "#features" },
   { label: "What's inside", href: "#tracking" },
   { label: "About us", href: "#team" },
-  // No dedicated FAQ section yet — points at the contact form.
-  { label: "FAQs", href: "#contact" },
+  { label: "FAQs", href: "#faq" },
   { label: "Contact us", href: "#contact" },
 ];
 

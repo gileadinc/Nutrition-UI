@@ -5,7 +5,7 @@ const SIZES = {
   sm: { gap: "gap-2", height: "h-10", monogram: "h-9" },
   md: { gap: "gap-2", height: "h-12", monogram: "h-10" },
   lg: { gap: "gap-2", height: "h-16", monogram: "h-12" },
-  xl: { gap: "gap-3", height: "h-32", monogram: "h-20" },
+  xl: { gap: "gap-3", height: "h-28", monogram: "h-20" },
 } as const;
 
 /** Responsive webp sets in public/img/brand (rendered as `${base}-{640|1024|1600}.webp`). */

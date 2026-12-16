@@ -11,13 +11,14 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { fetchAllPages } from "@/lib/store/catalog";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { authorOf, formatDate, num, statusOf, updatedAt } from "./catalogue";
+import { entries, formatDate, statusOf, updatedAt, useCatalogue } from "./catalogue";
 import { requirements } from "./checks";
 import { CONTENT_TYPES, contentType, itemName, toFormValues, type ContentType } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { useAdminSettings } from "./settingsStore";
 import { Button } from "./primitives";
-import { BTN_DARK, CARD, Chip, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
+import { SideSheet } from "./SideSheet";
+import { BTN_DARK, BTN_LIGHT, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
 type Filter = "all" | "attention" | "review" | "ready" | "live" | "noimage";
 
@@ -33,25 +34,75 @@ const FILTERS: { id: Filter; label: string }[] = [
 export function CatalogueScreen() {
   const [params, setParams] = useSearchParams();
   const type = contentType(params.get("type"));
+  // Counts for the tabs and the overview strip.
+  const all = useCatalogue();
+  const waiting = all.data ? entries(all.data).filter((e) => statusOf(e.item) === "IN_REVIEW").length : null;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
-        title="Catalogue"
-        subtitle="Find and manage recipes, fast hacks, restaurants and menu items."
+        title="Content"
+        subtitle="Manage recipes, fast hacks, restaurants and menu items."
         actions={
-          <Link to={ROUTES.adminCatalogueNew(type.kind)} className={BTN_DARK}>
-            <Icon name="plusSign" size={14} /> New {type.singular}
-          </Link>
+          <>
+            {type.kind !== "recipes" && type.kind !== "fast-hacks" && (
+              <Link to={ROUTES.adminCatalogueNew(type.kind)} className={BTN_LIGHT}>
+                <Icon name="plusSign" size={14} /> New {type.singular}
+              </Link>
+            )}
+            <Link to={ROUTES.adminImport} className={BTN_LIGHT}>
+              Bulk import
+            </Link>
+            <Link to={ROUTES.adminCreate} className={BTN_DARK}>
+              <Icon name="plusSign" size={14} /> Create content
+            </Link>
+          </>
         }
       />
-      <div role="tablist" aria-label="Content type" className="flex flex-wrap gap-2">
-        {CONTENT_TYPES.map((t) => (
-          <Chip key={t.kind} on={t.kind === type.kind} onClick={() => setParams({ type: t.kind })}>
-            {t.label}
-          </Chip>
-        ))}
-      </div>
-      <CatalogueList key={`${type.kind}|${params.get("q") ?? ""}`} type={type} initialSearch={params.get("q") ?? ""} />
+      <p className="flex flex-wrap gap-x-2 rounded-xl border border-border-divider bg-[var(--admin-icon-well)] px-5 py-3 text-[13px] text-text-secondary">
+        <span className="font-semibold text-brand-navy">Content overview</span>
+        {waiting === null ? (
+          <span>Counting what is waiting…</span>
+        ) : waiting ? (
+          <Link to={ROUTES.adminReview} className="hover:underline">
+            {waiting} waiting for review
+          </Link>
+        ) : (
+          <span>Nothing waiting for review</span>
+        )}
+      </p>
+      <section aria-label="Content library" className="rounded-2xl border border-border-default bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+          <h2 className="text-lg type-display text-text-primary">Content library</h2>
+          <Link to={`${ROUTES.adminStudio}?tab=library`} className="text-[13px] type-button text-brand-navy hover:underline">
+            Media library ↗
+          </Link>
+        </div>
+        <div role="tablist" aria-label="Content type" className="flex gap-5 overflow-x-auto border-b border-border-divider px-5 pt-3">
+          {CONTENT_TYPES.map((t) => (
+            <button
+              key={t.kind}
+              type="button"
+              role="tab"
+              aria-selected={t.kind === type.kind}
+              onClick={() => setParams({ type: t.kind })}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-2 border-b-2 pb-2.5 text-[13px]",
+                t.kind === type.kind
+                  ? "border-[var(--admin-indicator)] font-semibold text-brand-navy"
+                  : "border-transparent text-text-secondary hover:text-text-primary",
+              )}
+            >
+              {t.label}
+              {all.data && (
+                <span className="rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-secondary">
+                  {all.data[t.kind].length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <CatalogueList key={`${type.kind}|${params.get("q") ?? ""}`} type={type} initialSearch={params.get("q") ?? ""} />
+      </section>
     </div>
   );
 }
@@ -63,6 +114,9 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState(initialSearch);
   const [desc, setDesc] = useState(true);
+  const [sheet, setSheet] = useState(false);
+  /** Category, cuisine or restaurant, chosen in the Filters sheet. */
+  const [group, setGroup] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<"delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,17 +146,18 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
   );
 
   const q = search.trim().toLowerCase();
+  const groups = [...new Set(tagged.map((r) => groupOf(r.item)).filter(Boolean))].sort();
   const rows = tagged
-    .filter((r) => (filter === "all" || r.tags[filter]) && (!q || r.name.toLowerCase().includes(q)))
+    .filter((r) => (filter === "all" || r.tags[filter]) && (!q || r.name.toLowerCase().includes(q)) && (!group || groupOf(r.item) === group))
     .sort((a, b) => {
       const t = (updatedAt(a.item)?.getTime() ?? 0) - (updatedAt(b.item)?.getTime() ?? 0);
       return desc ? -t : t;
     });
   const count = (f: Filter) => (f === "all" ? tagged.length : tagged.filter((r) => r.tags[f]).length);
-  const pg = usePagination(rows, `${filter}|${q}|${desc}`);
+  const pg = usePagination(rows, `${filter}|${q}|${desc}|${group}`);
   // "Select all" covers the rows on this page; selections made on other pages are kept.
   const allOn = pg.pageItems.length > 0 && pg.pageItems.every((r) => selected.has(r.item.id));
-  const hasMacros = type.fields.some((f) => f.key === "calories");
+  const groupLabel = type.kind === "restaurants" ? "Cuisine" : type.kind === "recipes" ? "Category" : "Restaurant";
 
   async function bulk(action: "review" | "delete") {
     setBusy(true);
@@ -123,27 +178,36 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <Chip key={f.id} on={filter === f.id} onClick={() => setFilter(f.id)} count={list.data ? count(f.id) : undefined}>
-            {f.label}
-          </Chip>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 px-5 py-4">
         <input
           type="search"
           aria-label={`Search ${type.label}`}
-          placeholder="Search title…"
+          placeholder="Search content…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className={cn(FIELD, "h-9 max-w-xs")}
         />
-        <span className="text-xs text-text-secondary">
-          {rows.length} of {tagged.length}
+        <select
+          aria-label="Filter"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as Filter)}
+          className={cn(FIELD, "h-9 w-auto py-0")}
+        >
+          {FILTERS.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+              {list.data ? ` (${count(f.id)})` : ""}
+            </option>
+          ))}
+        </select>
+        <Button variant="secondary" size="sm" onClick={() => setSheet(true)}>
+          Filters{group ? " · 1" : ""}
+        </Button>
+        <span className="ml-auto text-xs text-text-secondary">
+          {rows.length} {rows.length === 1 ? "item" : "items"}
         </span>
         {selected.size > 0 && (
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <span className="text-xs text-text-secondary">{selected.size} selected</span>
             <Button variant="secondary" size="sm" loading={busy} onClick={() => void bulk("review")}>
               Send to review
@@ -156,7 +220,7 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
       </div>
 
       {list.error ? (
-        <div className={CARD}>
+        <div className="px-5 pb-5">
           <p role="alert" className="text-sm text-error-ink">
             {list.error}
           </p>
@@ -167,11 +231,11 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
       ) : !list.data ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <div className={cn(CARD, "text-center text-sm text-text-secondary")}>Nothing matches.</div>
+        <div className="px-5 pb-8 text-center text-sm text-text-secondary">Nothing matches.</div>
       ) : (
-        <div className={cn(CARD, "overflow-x-auto p-0")}>
-          <table className="w-full min-w-[760px] text-left text-[13px]">
-            <thead className="border-b border-border-divider text-xs text-text-secondary">
+        <div className="overflow-x-auto border-t border-border-divider">
+          <table className="w-full min-w-[720px] text-left text-[13px]">
+            <thead className="border-b border-border-divider bg-[var(--admin-icon-well)] text-xs text-text-secondary">
               <tr>
                 <th className="w-10 py-3 pl-4">
                   <input
@@ -192,16 +256,14 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
                 </th>
                 <th className="w-12" />
                 <th className="py-3 font-medium">{type.nameKey === "title" ? "Title" : "Name"}</th>
-                <th className="py-3 font-medium">{type.kind === "restaurants" ? "Cuisine" : type.kind === "recipes" ? "Category" : "Restaurant"}</th>
-                {hasMacros && <th className="py-3 text-right font-medium">Calories</th>}
-                <th className="py-3 pl-6 font-medium">Status</th>
-                <th className="py-3 font-medium">
+                <th className="py-3 font-medium">{groupLabel}</th>
+                <th className="py-3 font-medium">Status</th>
+                <th className="py-3 font-medium">Photo status</th>
+                <th className="py-3 pr-4 font-medium">
                   <button type="button" onClick={() => setDesc(!desc)} className="inline-flex items-center gap-1">
                     Updated <Icon name={desc ? "arrowDownSmall" : "arrowUpSmall"} size={12} />
                   </button>
                 </th>
-                <th className="py-3 font-medium">Author</th>
-                <th className="py-3 pr-4 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-divider">
@@ -211,7 +273,6 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
                   type={type}
                   item={item}
                   name={name}
-                  hasMacros={hasMacros}
                   checked={selected.has(item.id)}
                   onCheck={() =>
                     setSelected((s) => {
@@ -228,7 +289,33 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
           </table>
         </div>
       )}
-      {list.data && rows.length > 0 && <Pagination p={pg} label={type.label.toLowerCase()} />}
+      {list.data && rows.length > 0 && (
+        <div className="px-5 py-3">
+          <Pagination p={pg} label={type.label.toLowerCase()} />
+        </div>
+      )}
+
+      {sheet && (
+        <SideSheet title="Filters" onClose={() => setSheet(false)}>
+          <label className="block text-xs font-semibold text-text-primary">
+            {groupLabel}
+            <select value={group} onChange={(e) => setGroup(e.target.value)} className={cn(FIELD, "mt-1.5")}>
+              <option value="">All</option>
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setGroup("")}>
+              Clear
+            </Button>
+            <Button onClick={() => setSheet(false)}>Done</Button>
+          </div>
+        </SideSheet>
+      )}
 
       {confirm === "delete" && (
         <Dialog title={`Delete ${selected.size} ${selected.size === 1 ? type.singular : type.label.toLowerCase()}?`} role="alertdialog" onClose={() => setConfirm(null)} className="max-w-md">
@@ -247,11 +334,12 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
   );
 }
 
+const groupOf = (item: AdminItem) => String(item.category ?? item.restaurantName ?? item.cuisine ?? "");
+
 function Row({
   type,
   item,
   name,
-  hasMacros,
   checked,
   onCheck,
   onOpen,
@@ -259,14 +347,13 @@ function Row({
   type: ContentType;
   item: AdminItem;
   name: string;
-  hasMacros: boolean;
   checked: boolean;
   onCheck: () => void;
   onOpen: () => void;
 }) {
   const library = useLibrary();
   const img = item.imageUrl || placeholderFor(library, type.kind, item.id)?.src;
-  const second = String(item.category ?? item.restaurantName ?? item.cuisine ?? "") || "—";
+  const second = groupOf(item) || "—";
   return (
     <tr className="hover:bg-navy-soft/50">
       <td className="py-2.5 pl-4">
@@ -287,17 +374,19 @@ function Row({
         </button>
       </td>
       <td className="py-2.5 text-text-secondary">{second}</td>
-      {hasMacros && <td className="py-2.5 text-right tabular-nums text-text-primary">{num(item.calories) ?? "—"}</td>}
-      <td className="py-2.5 pl-6">
+      <td className="py-2.5">
         <StatusBadge status={item.status} />
       </td>
-      <td className="py-2.5 text-text-secondary">{formatDate(updatedAt(item))}</td>
-      <td className="py-2.5 text-text-secondary">{authorOf(item)}</td>
-      <td className="py-2.5 pr-4 text-right">
-        <button type="button" onClick={onOpen} className="text-xs type-button text-brand-navy">
-          Open →
-        </button>
+      <td className="py-2.5">
+        {item.imageUrl ? (
+          <span className="text-xs text-positive-ink">Added</span>
+        ) : (
+          <Link to={`${ROUTES.adminStudio}?for=${type.kind}:${item.id}`} className="text-xs font-semibold text-brand-navy hover:underline">
+            {img ? "Not published ↗" : "Needs photo ↗"}
+          </Link>
+        )}
       </td>
+      <td className="py-2.5 pr-4 text-text-secondary">{formatDate(updatedAt(item))}</td>
     </tr>
   );
 }

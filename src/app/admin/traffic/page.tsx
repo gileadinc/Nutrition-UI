@@ -1,5 +1,7 @@
-import { TrafficScreen } from "@/screens/admin/TrafficScreen";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants/routes";
 
+/** Traffic moved into Debugging as a tab. */
 export default function Page() {
-  return <TrafficScreen />;
+  redirect(ROUTES.adminDebugging);
 }

@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/screens/landing/Landing";
 
+const TITLE = "ForkThis! — healthy made easier";
+const DESCRIPTION =
+  "Practical swaps, everyday recipes, low-pressure tracking, and free browsing — built by a doctor and someone who has lived it.";
+
 export const metadata: Metadata = {
-  title: "ForkThis! — healthy made easier",
-  description:
-    "Practical swaps, everyday recipes, low-pressure tracking, and free browsing — built by a doctor and someone who has lived it.",
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/" },
+  twitter: { title: TITLE, description: DESCRIPTION },
 };
 
 export default function Page() {
