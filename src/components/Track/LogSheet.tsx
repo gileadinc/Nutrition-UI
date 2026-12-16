@@ -120,14 +120,14 @@ const SECTIONS: { label: string; keys: LogTab[] }[] = [
 const TONE: Partial<Record<LogTab, { bg: string; ink: string }>> = {
   meal: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
   macros: { bg: "var(--color-plan-calories)", ink: "var(--color-brand-navy)" },
-  water: { bg: "var(--color-plan-protein)", ink: "var(--color-teal-800)" },
+  water: { bg: "var(--color-track-water-fill)", ink: "var(--color-water)" },
   activity: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
   steps: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  weight: { bg: "var(--color-plan-protein)", ink: "var(--color-teal-800)" },
+  weight: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
   body: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
   sleep: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
   feelings: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  medication: { bg: "var(--color-plan-protein)", ink: "var(--color-teal-800)" },
+  medication: { bg: "var(--color-orange-200)", ink: "var(--color-accent-ink)" },
 };
 
 const OZ_ML = 29.5735;

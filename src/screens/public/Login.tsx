@@ -70,7 +70,7 @@ export function LoginScreen() {
           void submit();
         }}
       >
-        <Logo size="lg" className="mb-4" />
+        <Logo size="xl" className="mb-4" />
         <h1
           className="text-4xl type-display text-primary"
           style={{ letterSpacing: "-1.62px", lineHeight: "38px" }}

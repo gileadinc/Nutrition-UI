@@ -50,19 +50,23 @@
   --color-focus: #1b3a6b;
   --color-brand-navy: #1b3a6b;
   --color-navy-soft: #f4f5f8;
-  --color-teal-action: #0abab5;
-  --color-graphic: #089e9a;
-  --color-brand-teal-soft: #e7f8f8;
-  --color-selected: #0abab5;
+  /* Selection, progress and highlight colours: orange in the 2026-12 designs. The `teal` in two
+     token names is historical; the literal teal-* scale above is only for the landing page. */
+  --color-teal-action: #f2762e;
+  --color-graphic: #1b3a6b;
+  --color-brand-teal-soft: #fef1ea;
+  --color-selected: #f2762e;
   --color-on-selected: #fff;
-  --color-control-on: #089e9a;
-  --color-indicator: #089e9a;
-  --color-eyebrow: #056664;
-  --color-icon-well: #f3fcfb;
-  --color-icon-well-ink: #056664;
-  --color-positive: #e7f8f8;
-  --color-positive-ink: #056664;
-  --color-progress: #089e9a;
+  --color-control-on: #e65e0e;
+  --color-indicator: #e65e0e;
+  --color-eyebrow: #953d09;
+  --color-icon-well: #fef1ea;
+  --color-icon-well-ink: #be4d0c;
+  --color-positive: #fef1ea;
+  --color-positive-ink: #953d09;
+  --color-progress: #e65e0e;
+  --color-macro-protein: #a87000;
+  --color-water: #1e88e5;
   --color-accent: #f2762e;
   --color-accent-soft: #fef8f5;
   --color-accent-graphic: #e65e0e;
@@ -89,9 +93,9 @@
   --color-border-google: #dadce0;
   --color-google-label: #3c4043;
   --color-splash-canvas: #fbfbfb;
-  --color-track-water-fill: #e7f8f8;
+  --color-track-water-fill: #e3f2fd;
   --color-track-water-accent: #1b3a6b;
-  --color-track-medication-fill: #e7f8f8;
+  --color-track-medication-fill: #e8ebf0;
   --color-track-medication-accent: #1b3a6b;
   --color-status-low: #ef4444;
   --color-status-ok: #1b3a6b;

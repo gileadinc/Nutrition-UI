@@ -35,10 +35,10 @@ export function WelcomeScreen() {
     <OnboardingDesktopFrame image="/img/figma-2026-11/auth/welcome">
       <Logo size="lg" className="md:hidden" />
       <div className="hidden h-9 md:block" aria-hidden />
-      <h1 className="pt-6 text-4xl type-numeral leading-9 tracking-[-0.8px] text-primary md:text-justify">
+      <h1 className="pt-6 text-4xl type-numeral leading-9 tracking-[-0.8px] text-primary">
         The first step toward a healthier you starts here.
       </h1>
-      <p className="mt-3 text-sm type-body leading-[18px] tracking-[-0.176px] text-text-secondary md:text-justify">
+      <p className="mt-3 text-sm type-body leading-[18px] tracking-[-0.176px] text-text-secondary">
         ForkThis! brings everything you need to support a healthier lifestyle into one simple place,
         so you can spend less time figuring it out and more time making progress.
       </p>

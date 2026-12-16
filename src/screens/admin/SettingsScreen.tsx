@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { adminImagesApi } from "@/lib/api";
 import { useApiResource } from "@/lib/hooks";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type RuleKey } from "./settingsStore";
+import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type AdminSettings, type RuleKey } from "./settingsStore";
 import { CARD, Chip, EmptyNote, FIELD } from "./ui";
 
 const GROUPS: { label: string; rules: { key: RuleKey; label: string }[] }[] = [
@@ -33,7 +33,7 @@ const GROUPS: { label: string; rules: { key: RuleKey; label: string }[] }[] = [
 
 const ALWAYS: [string, string[]][] = [
   ["Recipe", ["Time", "At least one ingredient", "At least one step"]],
-  ["Fast hack", ["Outcome", "Restaurant"]],
+  ["Fast hack", ["Outcome", "Restaurant", "At least one order-script line", "At least one “why it works” point"]],
   ["Menu item", ["Restaurant", "Name", "Description"]],
   ["Restaurant", ["Name"]],
 ];
@@ -45,14 +45,44 @@ const SECTIONS = [
 ];
 
 export function SettingsScreen() {
-  const settings = useAdminSettings();
-  const [style, setStyle] = useState(settings.houseStyle);
+  const saved = useAdminSettings();
+  // Remounts once the browser's saved settings are read, so the form starts from them.
+  return <SettingsForm key={JSON.stringify(saved)} saved={saved} />;
+}
+
+function SettingsForm({ saved }: { saved: AdminSettings }) {
+  const [settings, setSettings] = useState(saved);
+  const change = (patch: Partial<AdminSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl type-display text-brand-navy">Settings</h1>
-        <p className="mt-1 text-xs text-text-secondary">These settings are saved in this browser and apply to this console only.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl type-display text-brand-navy">Settings</h1>
+          <p className="mt-1 text-xs text-text-secondary">
+            Publishing rules and defaults, saved in this browser. <span role="status">· {dirty ? "Unsaved changes" : "Saved"}</span>
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setSettings(saved)}>
+            Discard
+          </Button>
+          <Button
+            size="sm"
+            disabled={!dirty}
+            onClick={() => updateSettings({ ...settings, houseStyle: settings.houseStyle.trim() || DEFAULT_SETTINGS.houseStyle })}
+          >
+            Save
+          </Button>
+        </div>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[180px_minmax(0,720px)]">
         <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col">
@@ -79,7 +109,7 @@ export function SettingsScreen() {
                         <input
                           type="checkbox"
                           checked={settings.rules[r.key]}
-                          onChange={(e) => updateSettings({ rules: { ...settings.rules, [r.key]: e.target.checked } })}
+                          onChange={(e) => change({ rules: { ...settings.rules, [r.key]: e.target.checked } })}
                           className="size-4 accent-[var(--admin-control-on)]"
                         />
                         {r.label}
@@ -109,10 +139,10 @@ export function SettingsScreen() {
 
           <section id="new-content" className={cn(CARD, "scroll-mt-4")}>
             <h2 className="text-[15px] type-display text-brand-navy">New content</h2>
-            <p className="text-xs text-text-secondary">The category a new recipe starts with in the editor.</p>
+            <p className="text-xs text-text-secondary">The category a new recipe or fast hack starts with — in the editor and for bulk imports.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
-                <Chip key={c} on={settings.defaultCategory === c} onClick={() => updateSettings({ defaultCategory: c })}>
+                <Chip key={c} on={settings.defaultCategory === c} onClick={() => change({ defaultCategory: c })}>
                   {c}
                 </Chip>
               ))}
@@ -129,14 +159,13 @@ export function SettingsScreen() {
               id="house-style"
               rows={3}
               maxLength={300}
-              value={style}
-              onChange={(e) => setStyle(e.target.value)}
-              onBlur={() => updateSettings({ houseStyle: style.trim() || DEFAULT_SETTINGS.houseStyle })}
+              value={settings.houseStyle}
+              onChange={(e) => change({ houseStyle: e.target.value })}
               className={cn(FIELD, "mt-1")}
             />
             <div className="mt-1 flex justify-between text-[11px] text-text-secondary">
-              <span>Shown to editors beside the image field. Saved when you leave the box.</span>
-              <span>{style.length} characters</span>
+              <span>Shown to editors beside the image field.</span>
+              <span>{settings.houseStyle.length} characters</span>
             </div>
             <div className="mt-3">
               <EmptyNote>
@@ -153,10 +182,7 @@ export function SettingsScreen() {
             <Button
               variant="secondary"
               icon="refresh"
-              onClick={() => {
-                updateSettings(DEFAULT_SETTINGS);
-                setStyle(DEFAULT_SETTINGS.houseStyle);
-              }}
+              onClick={() => setSettings(DEFAULT_SETTINGS)}
             >
               Reset to defaults
             </Button>

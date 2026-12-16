@@ -10,7 +10,8 @@ import { useApiResource } from "@/lib/hooks";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { EmptyNote, Loaded, Panel, PeriodPicker, pct, percent, num, RefreshButton, useRange } from "./analyticsUi";
+import { BarList, EmptyNote, Panel, PeriodPicker, pct, percent, num, RefreshButton, sourceLabel, useRange } from "./analyticsUi";
+import { Section, SectionNav } from "./analyticsSections";
 import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
 import { fmt, LiveTotals } from "./liveAnalytics";
 import { BTN_DARK, CARD, CHART_COLORS, CHART_OTHER, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
@@ -137,6 +138,20 @@ export function ContentInsightsScreen() {
     cacheKey: `admin.content.top.fast_hack.${metric}.${days}`,
   });
 
+  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.content.sources.${days}` });
+  const recipeTotals = topRecipes.data?.totals;
+  const hackTotals = topFastHacks.data?.totals;
+  const dishes = recipeTotals && hackTotals ? { views: recipeTotals.views + hackTotals.views, neverOpened: recipeTotals.neverOpened + hackTotals.neverOpened } : null;
+  const kinds =
+    recipeTotals && hackTotals
+      ? ([["Recipes", recipeTotals], ["Fast hacks", hackTotals]] as const).map(([label, t]) => ({
+          label,
+          views: t.views,
+          saves: t.saves,
+          rate: t.views ? Math.round((t.saves / t.views) * 100) : 0,
+        }))
+      : null;
+
   const live = useMemo(
     () => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]).filter((e) => statusOf(e.item) === "PUBLISHED").length : null),
     [cat.data],
@@ -178,8 +193,8 @@ export function ContentInsightsScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Content"
-        subtitle="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet. Every figure here is live from the API."
+        title="Content analytics"
+        subtitle="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet."
       >
         <PeriodPicker days={days} onChange={setDays} />
         <div className="mt-3">
@@ -187,35 +202,83 @@ export function ContentInsightsScreen() {
         </div>
       </PageHeader>
 
-      <LiveTotals
-        title="Catalogue and saves"
-        keys={[
-          { key: "recipes", label: "Recipes" },
-          { key: "fastHacks", label: "Fast hacks" },
-          { key: "restaurants", label: "Restaurants" },
-          { key: "savedItems", label: "Saved items", caption: "Across all people" },
+      <SectionNav
+        items={[
+          ["summary", "Summary"],
+          ["readers", "Who reads and saves"],
+          ["working", "What is working"],
+          ["missing", "What is missing"],
         ]}
       />
 
-      <Loaded res={empty}>
-        {(e) => (
-          <div className="grid gap-4 md:grid-cols-3">
-            <StatCard label="Live in the app" value={live ?? "–"} caption="Recipes and fast hacks people can see" />
-            <StatCard
-              label="Never opened"
-              value={num(content.data?.totals.neverOpened)}
-              caption={content.data ? `Of ${num(content.data.totals.items)} items, none viewed in this period` : undefined}
-            />
-            <StatCard
-              label="Searches that found nothing"
-              value={percent(e?.emptyRate)}
-              change={pct(e?.emptySearches)}
-              caption="Share of everything people searched for"
-            />
-          </div>
-        )}
-      </Loaded>
+      <div id="summary" className="grid scroll-mt-4 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Live in the app" value={live ?? "–"} caption="Recipes and fast hacks people can see" />
+        <StatCard label="Dish opens" value={num(dishes?.views)} caption="Recipes and fast hacks opened in this period" />
+        <StatCard label="Never opened" value={num(dishes?.neverOpened)} caption="Not viewed in this period" />
+        <StatCard
+          label="Searches that found nothing"
+          value={percent(empty.data?.emptyRate)}
+          change={pct(empty.data?.emptySearches)}
+          caption="Share of everything people searched for"
+        />
+      </div>
 
+      <Section
+        id="readers"
+        title="Who reads and saves"
+        description="How often people open a recipe or fast hack, how often they save one, and where visits come from."
+        aside={<Link to={ROUTES.adminPeople} className="text-xs type-button text-brand-navy">See where people come from →</Link>}
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className={CARD}>
+            <p className="text-xs font-semibold text-text-secondary">From opening to saving</p>
+            {kinds ? (
+              <>
+                <p className="mt-2 text-base font-bold text-text-primary">
+                  {kinds.map((k) => `${k.rate} saves for every 100 ${k.label.toLowerCase().replace(/s$/, "")} opens`).join("; ")}.
+                </p>
+                <table className="mt-3 w-full text-left text-xs">
+                  <thead className="text-text-secondary">
+                    <tr>
+                      {["Content", "Opens", "Saves", "Per 100 opens"].map((h) => (
+                        <th key={h} scope="col" className="py-1 font-medium">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-divider">
+                    {kinds.map((k) => (
+                      <tr key={k.label}>
+                        <th scope="row" className="py-2 font-semibold text-text-primary">{k.label}</th>
+                        <td className="tabular-nums">{k.views}</td>
+                        <td className="tabular-nums">{k.saves}</td>
+                        <td className="tabular-nums">{k.rate}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <Loading compact />
+            )}
+          </div>
+          <Panel title="Which sources bring people" res={sources}>
+            {(d) =>
+              d.items.length ? (
+                <>
+                  <BarList rows={d.items.slice(0, 8).map((i) => ({ label: sourceLabel(i.source), value: i.visits, share: i.share }))} />
+                  <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">
+                    Visits by source. Which source led to a save isn’t reported yet.
+                  </p>
+                </>
+              ) : (
+                <EmptyNote>No visits recorded in this period.</EmptyNote>
+              )
+            }
+          </Panel>
+        </div>
+      </Section>
+
+      <Section id="working" title="What is working" description="The recipes and fast hacks people open and save most, and the live items they overlook.">
       <div className="flex items-center gap-2 text-xs text-text-secondary">
         Show
         <Segmented label="Metric" value={metric} onChange={setMetric} options={[{ value: "views", label: "Most viewed" }, { value: "saves", label: "Most saved" }]} />
@@ -252,9 +315,9 @@ export function ContentInsightsScreen() {
         )}
       </Panel>
 
-      <section>
-        <SectionTitle>What is missing</SectionTitle>
-        <p className="-mt-2 mb-3 text-xs text-text-secondary">What people search for, and where the catalogue is thin.</p>
+      </Section>
+
+      <Section id="missing" title="What is missing" description="What people search for, and where the catalogue is thin.">
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Searches that found nothing" res={empty}>
             {(d) =>
@@ -294,7 +357,7 @@ export function ContentInsightsScreen() {
             )}
           </div>
         </div>
-      </section>
+      </Section>
 
       <div className={CARD}>
         <SectionTitle>Highest rated recipes</SectionTitle>
@@ -317,6 +380,16 @@ export function ContentInsightsScreen() {
           <p className="text-xs text-text-secondary">No recipe has been rated yet.</p>
         )}
       </div>
+
+      <LiveTotals
+        title="Catalogue and saves"
+        keys={[
+          { key: "recipes", label: "Recipes" },
+          { key: "fastHacks", label: "Fast hacks" },
+          { key: "restaurants", label: "Restaurants" },
+          { key: "savedItems", label: "Saved items", caption: "Across all people" },
+        ]}
+      />
     </div>
   );
 }

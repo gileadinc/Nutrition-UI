@@ -79,6 +79,11 @@ export function addImage(img: Omit<LibraryImage, "id" | "createdAt">): {
   return { image, error: write({ ...s, images: [image, ...s.images] }) };
 }
 
+export function updateImage(id: string, patch: Partial<Pick<LibraryImage, "alt" | "title">>) {
+  const s = read();
+  write({ ...s, images: s.images.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
+}
+
 export function removeImage(id: string) {
   const s = read();
   const links = Object.fromEntries(Object.entries(s.links).filter(([, v]) => v !== id));

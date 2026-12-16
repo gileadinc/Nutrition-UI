@@ -1,56 +1,30 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
+import { TrackArt } from "@/components/Onboarding/TrackArt";
 import { useNavigate } from "@/lib/nav";
 
 const ONB = "/img/figma-2026-11/onboarding";
 
 const PAGES = [
   {
-    image: `${ONB}/intro-cook-v3`,
+    image: `${ONB}/intro-cook-cutout`,
     heading: "CookThis!",
-    body: "From meal prep to family dinners, find low calorie, high protein recipes that work for your real life.",
+    body: "From meal-preps to family dinners, find low calorie, high protein recipes that work for your real life.",
   },
   {
-    image: `${ONB}/intro-hack-v3`,
+    image: `${ONB}/intro-hack-cutout`,
     heading: "HackThis!",
     body: "Restaurant hacks that allow you to eat healthier at the places you already love!",
   },
   {
-    image: `${ONB}/intro-track-v3`,
     heading: "TrackThis!",
     body: "ForkThis! allows you to customize your profile around your goals and move at your own pace by tracking meals, movement, and the habits that matter most to you!",
   },
 ];
 
 const STEPS = ["01 · Your goals", "02 · Your routine", "03 · Your plan"];
-
-function Tile({
-  page,
-  className,
-  focus = "",
-  children,
-}: {
-  page: (typeof PAGES)[number];
-  className: string;
-  focus?: string;
-  children: ReactNode;
-}) {
-  return (
-    <article className={`relative min-w-0 overflow-hidden ${className}`}>
-      <AppImage
-        src={page.image}
-        alt=""
-        priority
-        sizes="(min-width: 1024px) 340px, 100vw"
-        className={`absolute inset-0 size-full object-cover ${focus}`}
-      />
-      {children}
-    </article>
-  );
-}
 
 /** Pre-quiz intro: three feature tiles beside the "A plan that fits your real life" pitch. */
 export function OnboardingCarousel() {
@@ -65,32 +39,33 @@ export function OnboardingCarousel() {
         >
           <div className="grid flex-1 gap-3 sm:grid-cols-2">
             {[cook, hack].map((p) => (
-              <Tile
+              <article
                 key={p.heading}
-                page={p}
-                className="min-h-[26rem] rounded-[17px] bg-brand-cream lg:min-h-0"
+                className="flex min-h-[26rem] min-w-0 flex-col rounded-[17px] bg-[#e7f5fd] p-[17px] lg:min-h-0"
               >
-                <div className="absolute inset-x-[17px] bottom-4 text-primary">
-                  <h2 className="text-[32px] type-section-title leading-none tracking-[-0.6px]">
-                    {p.heading}
-                  </h2>
-                  <p className="mt-1 min-h-[4.5rem] max-w-[min(18rem,100%)] text-base type-extra-light leading-6 tracking-[-0.176px] text-text-primary md:max-w-[24rem] md:text-lg md:leading-7 lg:max-w-[min(26rem,100%)]">
-                    {p.body}
-                  </p>
+                <div className="relative min-h-0 flex-1">
+                  <AppImage
+                    src={p.image}
+                    alt=""
+                    priority
+                    sizes="(min-width: 1024px) 340px, 100vw"
+                    className="absolute inset-0 size-full object-contain p-2"
+                  />
                 </div>
-              </Tile>
+                <h2 className="mt-3 text-2xl type-section-title leading-none text-text-primary">
+                  {p.heading}
+                </h2>
+                <p className="mt-2 min-h-[3.75rem] text-sm leading-5 text-text-secondary">{p.body}</p>
+              </article>
             ))}
           </div>
-          <Tile page={track} className="h-[418px] shrink-0 rounded-2xl" focus="object-[28%_center]">
-            <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-white/90 p-4 sm:inset-x-auto sm:bottom-0 sm:right-4 sm:top-0 sm:flex sm:w-[min(331px,55%)] sm:flex-col sm:justify-center sm:rounded-none sm:bg-transparent sm:p-0">
-              <h2 className="text-[32px] type-section-title leading-none tracking-[-0.6px] text-text-primary">
-                {track.heading}
-              </h2>
-              <p className="mt-1 text-base type-extra-light leading-6 tracking-[-0.176px] text-text-primary md:text-lg md:leading-7 xl:text-xl xl:leading-8">
-                {track.body}
-              </p>
-            </div>
-          </Tile>
+          <article className="flex min-h-[380px] shrink-0 flex-col justify-end rounded-2xl bg-gradient-to-br from-white via-[#f0f8ff] to-[#cde8fe] p-[17px]">
+            <TrackArt className="mb-6 self-center sm:self-end" />
+            <h2 className="text-2xl type-section-title leading-none text-text-primary">
+              {track.heading}
+            </h2>
+            <p className="mt-2 text-sm leading-5 text-text-secondary">{track.body}</p>
+          </article>
         </section>
         <section
           aria-labelledby="quiz-intro-heading"

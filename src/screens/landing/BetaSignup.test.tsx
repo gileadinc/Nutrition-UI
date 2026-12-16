@@ -43,6 +43,39 @@ describe("BetaSignupButton", () => {
   });
 });
 
+describe("BetaSignupButton validation", () => {
+  it("rejects an email with no dot in the domain", async () => {
+    const user = userEvent.setup();
+    render(<BetaSignupButton>Sign up as beta tester</BetaSignupButton>);
+    await user.click(screen.getByRole("button", { name: /sign up as beta tester/i }));
+    await user.type(screen.getByLabelText(/first name/i), "Ada");
+    await user.type(screen.getByLabelText(/last name/i), "Lovelace");
+    await user.type(screen.getByLabelText(/^email/i), "ada@x");
+    await user.type(screen.getByLabelText(/phone/i), "+15550100");
+    await user.click(screen.getByRole("button", { name: /join the beta/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid email/i);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a phone number that is too short", async () => {
+    const user = await openAndFillWithPhone("12345");
+    await user.click(screen.getByRole("button", { name: /join the beta/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid phone/i);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+async function openAndFillWithPhone(phone: string) {
+  const user = userEvent.setup();
+  render(<BetaSignupButton>Sign up as beta tester</BetaSignupButton>);
+  await user.click(screen.getByRole("button", { name: /sign up as beta tester/i }));
+  await user.type(screen.getByLabelText(/first name/i), "Ada");
+  await user.type(screen.getByLabelText(/last name/i), "Lovelace");
+  await user.type(screen.getByLabelText(/^email/i), "ada@x.com");
+  await user.type(screen.getByLabelText(/phone/i), phone);
+  return user;
+}
+
 describe("BetaSignupButton dismissal", () => {
   it("stays open on Escape and outside click, closes with the X button", async () => {
     const user = userEvent.setup();

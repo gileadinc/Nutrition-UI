@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { PrimaryButton } from "@/components/Button";
+import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 import { OnboardingFrame } from "@/components/Onboarding";
 import { Logo } from "@/components/Shell/Logo";
 import { AppTextField } from "@/components/TextField";
-import { authApi, getErrorMessage } from "@/lib/api";
+import { authApi, getErrorMessage, isApiError } from "@/lib/api";
 import { useNavigate } from "@/lib/nav";
 import { isValidEmail } from "@/lib/nutrition";
 import { startGuestSession, toast } from "@/lib/store";
@@ -15,18 +16,22 @@ export function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [unregistered, setUnregistered] = useState(false);
 
   const submit = async () => {
     if (busy) return;
     const err = isValidEmail(email) ? undefined : "Enter a valid email address.";
     setError(err);
+    setUnregistered(false);
     if (err) return;
     setBusy(true);
     try {
       await authApi.forgotPassword({ email: email.trim() });
       navigate(`/reset-link-sent?email=${encodeURIComponent(email.trim())}`);
     } catch (e) {
-      setError(getErrorMessage(e));
+      // 404 = no account uses this email, so there is no reset email to wait for.
+      if (isApiError(e) && e.status === 404) setUnregistered(true);
+      else setError(getErrorMessage(e));
       setBusy(false);
     }
   };
@@ -77,9 +82,21 @@ export function ForgotPasswordScreen() {
             onChange={(v) => {
               setEmail(v);
               setError(undefined);
+              setUnregistered(false);
             }}
           />
         </div>
+        {unregistered && (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-navy-50 p-3">
+            <div role="alert" className="flex items-start gap-2">
+              <Icon name="info" size={18} color="var(--color-text-secondary)" />
+              <p className="type-meta text-[13px] leading-5 text-text-primary">
+                This email is not registered. Please create an account to continue.
+              </p>
+            </div>
+            <SecondaryButton label="Create account" onPress={() => navigate("/signup")} />
+          </div>
+        )}
         <div className="mt-6">
           <PrimaryButton
             label={busy ? "Sending..." : "Send reset link"}

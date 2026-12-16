@@ -247,7 +247,7 @@ export interface MealMacros {
   calories: number;
 }
 const MACROS = [
-  { key: "protein", label: "Protein", color: "var(--color-graphic)" },
+  { key: "protein", label: "Protein", color: "var(--color-macro-protein)" },
   { key: "carbs", label: "Carbs", color: "var(--color-accent-graphic)" },
   { key: "fat", label: "Fat", color: "var(--color-badge-gold)" },
 ] as const;

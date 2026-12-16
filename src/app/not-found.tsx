@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { CenteredShell, StatePanel } from "@/components/Feedback";
 import { RedirectToNotFound } from "@/components/Feedback/RedirectToNotFound";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (

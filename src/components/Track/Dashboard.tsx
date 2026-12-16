@@ -69,14 +69,20 @@ export function TrackHeader({
 }) {
   const { budget } = useDayBudget();
   const { goal, remaining } = budget.calories;
+  const [params, setParams] = useSearchParams();
+  const openLog = (tab: "meal" | "water") => {
+    const next = new URLSearchParams(params);
+    next.set("log", tab);
+    setParams(next, { replace: true });
+  };
   const summary =
     eaten === 0
-      ? "Nothing logged yet today. A meal or a glass of water is a good start."
+      ? "A little at a time, at your own pace."
       : remaining > 0
         ? `${fmt(remaining)} kcal left of your ${fmt(goal)} kcal goal today.`
         : `You've reached today's ${fmt(goal)} kcal goal. Anything more can wait for tomorrow.`;
   return (
-    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header className="flex flex-col">
       <div className="flex min-w-0 flex-col">
         <p className="eyebrow text-[12px]">{longDate}</p>
         <h1 className={cn(PAGE_TITLE, "mt-1")}>
@@ -86,24 +92,45 @@ export function TrackHeader({
         <p className="mt-1.5 max-w-xl text-[14px] leading-5 type-meta text-text-secondary">
           {summary}
         </p>
-        <Link
-          to={`/questionnaire?step=goal&returnTo=${encodeURIComponent("/track")}`}
-          aria-label={`Goal: ${goalLabel ?? "not set"}. Edit Goal`}
-          className="tap-44 relative mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-full border border-border-default bg-white pl-3 pr-2.5 text-[13px] type-button text-text-primary transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <Icon name="target" size={14} color="var(--color-primary)" />
-          {goalLabel ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {eaten > 0 && (
             <>
-              <span className="text-text-secondary">Goal</span>
-              {goalLabel}
+              <button
+                type="button"
+                onClick={() => openLog("meal")}
+                className="flex h-11 items-center gap-2 rounded-full bg-brand-navy px-5 text-[14px] type-button text-white hover:bg-primary-hover"
+              >
+                <Icon name="plusSign" size={16} color="currentColor" />
+                Log a meal
+              </button>
+              <button
+                type="button"
+                onClick={() => openLog("water")}
+                className="flex h-11 items-center gap-2 rounded-full border border-border-default bg-white px-5 text-[14px] type-button text-brand-navy hover:bg-navy-soft"
+              >
+                <Icon name="droplet" size={16} color="currentColor" />
+                Add water
+              </button>
             </>
-          ) : (
-            "Set a goal"
           )}
-          <Icon name="chevronRight" size={12} color="var(--color-text-neutral-400)" />
-        </Link>
+          <Link
+            to={`/questionnaire?step=goal&returnTo=${encodeURIComponent("/track")}`}
+            aria-label={`Goal: ${goalLabel ?? "not set"}. Edit Goal`}
+            className="tap-44 relative inline-flex h-9 w-fit items-center gap-1.5 rounded-full px-3 text-[13px] type-button text-text-primary transition-colors hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <Icon name="target" size={14} color="var(--color-primary)" />
+            {goalLabel ? (
+              <>
+                <span className="text-text-secondary">Goal</span>
+                {goalLabel}
+              </>
+            ) : (
+              "Set a goal"
+            )}
+            <Icon name="chevronRight" size={12} color="var(--color-text-neutral-400)" />
+          </Link>
+        </div>
       </div>
-      <TrackSwitch current="today" />
     </header>
   );
 }
@@ -342,7 +369,7 @@ const METRICS = [
 ];
 const COLORS = {
   Calories: { today: "var(--color-accent-graphic)", other: "var(--color-orange-300)" },
-  Protein: { today: "var(--color-graphic)", other: "var(--color-teal-300)" },
+  Protein: { today: "var(--color-graphic)", other: "var(--color-navy-200)" },
 };
 const CHART_H = 120;
 

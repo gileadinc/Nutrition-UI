@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import type { Change } from "@/lib/api/endpoints/adminAnalytics";
 import { withReference } from "@/lib/api/requestRef";
@@ -197,64 +196,5 @@ export function ChangeText({ c, suffix = "vs the period before" }: { c: Change |
       </b>{" "}
       {suffix}
     </span>
-  );
-}
-
-const SERIES = {
-  activePeople: "Active people",
-  newPeople: "New people",
-  visits: "Visits",
-} as const;
-
-/** Daily line chart with a metric switch. */
-export function DailyChart({
-  items,
-  title = "People each day",
-}: {
-  items: { date: string; activePeople: number; newPeople: number; visits: number }[];
-  title?: string;
-}) {
-  const [metric, setMetric] = useState<keyof typeof SERIES>("activePeople");
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-semibold text-text-primary">{title}</p>
-        <Segmented
-          label="Metric"
-          value={metric}
-          onChange={setMetric}
-          options={(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((k) => ({ value: k, label: SERIES[k] }))}
-        />
-      </div>
-      {items.length === 0 ? (
-        <EmptyNote>No activity recorded in this period.</EmptyNote>
-      ) : (
-        <div className="mt-4 h-60" role="img" aria-label={`${SERIES[metric]} each day`}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={items} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--color-border-default)" />
-              <XAxis
-                dataKey="date"
-                tickFormatter={shortDate}
-                tick={{ fontSize: 10, fill: "var(--color-text-secondary)" }}
-                tickLine={false}
-                axisLine={false}
-                minTickGap={40}
-              />
-              <YAxis
-                orientation="right"
-                allowDecimals={false}
-                tick={{ fontSize: 10, fill: "var(--color-text-secondary)" }}
-                tickLine={false}
-                axisLine={false}
-                width={32}
-              />
-              <Tooltip labelFormatter={(l) => shortDate(String(l))} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-              <Line dataKey={metric} name={SERIES[metric]} stroke="var(--color-accent-graphic)" dot={false} strokeWidth={1.75} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </>
   );
 }

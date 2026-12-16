@@ -898,7 +898,15 @@ export function TrackOverview() {
   const hide = (k: OverviewKey) => setKeys([...keys].filter((x) => x !== k));
   const headingId = useId();
   const statuses = useStatuses(day ?? EMPTY_DAY);
+  const { open: openLog } = useLogSheet();
+  const { todayCalories } = useActivity();
+  const meds = useMedications();
   if (!day) return null;
+  const fresh =
+    dayCalories(day) === 0 &&
+    dayWaterOz(day) === 0 &&
+    todayCalories === 0 &&
+    meds.meds.length === 0;
   const has = (k: OverviewKey) => keys.has(k);
   const status = statuses;
   const shown = (
@@ -927,7 +935,7 @@ export function TrackOverview() {
             Overview
           </h2>
           <p className="mt-1 text-[13px] type-meta text-text-secondary">
-            Your daily signals, arranged your way.
+            {fresh ? "A fresh space for your day." : "Your recorded metrics, arranged your way."}
           </p>
         </div>
         <button
@@ -946,69 +954,110 @@ export function TrackOverview() {
           </span>
         </button>
       </div>
-      <div
-        aria-label="Today at a glance"
-        className="@container mt-3 grid grid-flow-dense grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-12"
-      >
-        {shown.length > 0 && (
-          <ul
-            aria-label="Where today stands"
-            className="flex flex-wrap items-center gap-2 @2xl:col-span-2 @5xl:col-span-12"
+      {fresh ? (
+        <div className="panel mt-3 overflow-hidden">
+          <div
+            aria-hidden
+            className="flex items-center justify-center gap-4 bg-brand-teal-soft py-7"
           >
-            {(
-              [
-                ["limit", "past a limit", "bg-error-soft text-error-ink", "alert"],
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-white/70 text-accent-ink">
+              <Icon name="forkSpoon" size={24} color="currentColor" />
+            </span>
+            <span className="h-px w-10 bg-border-default sm:w-14" />
+            <span className="flex size-16 items-center justify-center rounded-full bg-orange-200 text-accent-ink">
+              <Icon name="droplet" size={28} color="currentColor" />
+            </span>
+            <span className="h-px w-10 bg-border-default sm:w-14" />
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-navy-50 text-brand-navy">
+              <Icon name="walking" size={24} color="currentColor" />
+            </span>
+          </div>
+          <div className="p-5 sm:p-8">
+            <p className="text-[13px] type-meta text-accent-ink">Ready when you are</p>
+            <p className="mt-2 text-[28px] type-display leading-9 text-brand-navy">
+              Your day starts here.
+            </p>
+            <p className="mt-2 max-w-md text-[15px] leading-6 text-text-secondary">
+              A meal, a drink, a walk or a check-in. Your metrics will appear here as you go.
+            </p>
+            <button
+              type="button"
+              onClick={() => openLog("home")}
+              className="mt-5 flex h-14 items-center rounded-full bg-brand-navy px-6 type-button text-white hover:bg-primary-hover"
+            >
+              Log something
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          aria-label="Today at a glance"
+          className="@container mt-3 grid grid-flow-dense grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-12"
+        >
+          {shown.length > 0 && (
+            <ul
+              aria-label="Where today stands"
+              className="flex flex-wrap items-center gap-2 @2xl:col-span-2 @5xl:col-span-12"
+            >
+              {(
                 [
-                  "goal",
-                  "past a goal",
-                  "bg-missed-dose-surface text-badge-apricot-text",
-                  "arrowUpSmall",
-                ],
-                [
-                  "done",
-                  counts.done === 1 ? "goal reached" : "goals reached",
-                  "bg-positive text-positive-ink",
-                  "checkCircle",
-                ],
-              ] as [StatusTone, string, string, IconName][]
-            ).map(([tone, label, cls, icon]) =>
-              counts[tone] > 0 ? (
-                <li key={tone}>
-                  <button
-                    type="button"
-                    onClick={jump(tone)}
-                    className={cn(
-                      "tap-44 relative flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] type-button transition-opacity hover:opacity-80",
-                      cls,
-                    )}
-                  >
-                    <Icon name={icon} size={14} color="currentColor" />
-                    {counts[tone]} {label}
-                  </button>
-                </li>
-              ) : null,
-            )}
-          </ul>
-        )}
-        {has("calories") && (
-          <CaloriesByMeal day={day} status={status.calories} onHide={() => hide("calories")} />
-        )}
-        {has("calories") && (
-          <CaloriesThroughDay day={day} status={status.calories} onHide={() => hide("calories")} />
-        )}
-        {has("protein") && (
-          <Macros day={day} status={status.protein} onHide={() => hide("protein")} />
-        )}
-        {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
-        {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
-        {has("limits") && (
-          <DailyLimits day={day} status={status.limits} onHide={() => hide("limits")} />
-        )}
-        {has("weight") && <WeightWidget onHide={() => hide("weight")} />}
-        {has("medication") && <MedicationWidget onHide={() => hide("medication")} />}
-        {/* Full-width slot (extra signals in the live app). Spanning 12 columns is what gives the cards above a 12-column track grid. */}
-        <div className="@2xl:col-span-2 @5xl:col-span-12" />
-      </div>
+                  ["limit", "past a limit", "bg-error-soft text-error-ink", "alert"],
+                  [
+                    "goal",
+                    "past a goal",
+                    "bg-missed-dose-surface text-badge-apricot-text",
+                    "arrowUpSmall",
+                  ],
+                  [
+                    "done",
+                    counts.done === 1 ? "goal reached" : "goals reached",
+                    "bg-positive text-positive-ink",
+                    "checkCircle",
+                  ],
+                ] as [StatusTone, string, string, IconName][]
+              ).map(([tone, label, cls, icon]) =>
+                counts[tone] > 0 ? (
+                  <li key={tone}>
+                    <button
+                      type="button"
+                      onClick={jump(tone)}
+                      className={cn(
+                        "tap-44 relative flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] type-button transition-opacity hover:opacity-80",
+                        cls,
+                      )}
+                    >
+                      <Icon name={icon} size={14} color="currentColor" />
+                      {counts[tone]} {label}
+                    </button>
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          )}
+          {has("calories") && (
+            <CaloriesByMeal day={day} status={status.calories} onHide={() => hide("calories")} />
+          )}
+          {has("calories") && (
+            <CaloriesThroughDay
+              day={day}
+              status={status.calories}
+              onHide={() => hide("calories")}
+            />
+          )}
+          {has("protein") && (
+            <Macros day={day} status={status.protein} onHide={() => hide("protein")} />
+          )}
+          {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
+          {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
+          {has("limits") && (
+            <DailyLimits day={day} status={status.limits} onHide={() => hide("limits")} />
+          )}
+          {has("weight") && <WeightWidget onHide={() => hide("weight")} />}
+          {has("medication") && <MedicationWidget onHide={() => hide("medication")} />}
+          {/* Full-width slot (extra signals in the live app). Spanning 12 columns is what gives the cards above a 12-column track grid. */}
+          <div className="@2xl:col-span-2 @5xl:col-span-12" />
+        </div>
+      )}
       {keys.size === 0 && (
         <p className="mt-3 text-[13px] text-text-secondary">
           Nothing is shown. Tap Customize to bring metrics back.

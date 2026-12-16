@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { PrimaryButton, SocialButton } from "@/components/Button";
+import { PrimaryButton } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
 import { GoalCards, OptionRadioGroup, type GoalChoice } from "@/components/Onboarding/OptionGroup";
 import {
@@ -21,11 +21,9 @@ import {
   UnitToggle,
   dobComplete,
 } from "@/components/Onboarding/QuestionnaireParts";
-import { AppleLogo, GoogleLogo } from "@/components/TextField";
 import { RunnerIcon } from "@/components/Quiz/RunnerIcon";
 import { goalKeyFor, type GoalCardId } from "@/components/Quiz/quizData";
 import { getErrorMessage } from "@/lib/api";
-import { APPLE_SIGN_IN_ENABLED } from "@/lib/auth";
 import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import {
   ACTIVITY_HINT,
@@ -54,7 +52,6 @@ import {
   type QuestionnairePosition,
 } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { useSocialSignIn } from "./useSocialSignIn";
 
 /* ------------------------------------------------------------------ data */
 
@@ -146,7 +143,7 @@ const HEALTH: { value: Health; title: string; subtitle: string; icon: IconName }
   { value: "peptide", title: "Peptides are part of my routine", subtitle: "", icon: "molecules" },
   {
     value: "none",
-    title: "None of the above",
+    title: "None of these apply",
     subtitle: "Choose this if the other options do not describe you.",
     icon: "leaf",
   },
@@ -443,8 +440,7 @@ function Reveal({
         />
       }
     >
-      <p className="type-eyebrow uppercase tracking-[.1em] text-teal-800">Plan ready</p>
-      <h1 tabIndex={-1} className={cn("mt-3 type-display text-brand-navy outline-none", E.chapter)}>
+      <h1 tabIndex={-1} className={cn("type-display text-brand-navy outline-none", E.chapter)}>
         Your starting plan
       </h1>
       <p className="mt-2 text-base leading-6 text-text-secondary">
@@ -495,10 +491,11 @@ function Reveal({
         type="button"
         onClick={onReview}
         className={cn(
-          "mt-4 min-h-11 rounded-full px-3 type-button-secondary text-brand-navy underline underline-offset-4 hover:bg-navy-soft",
+          "mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-border-default bg-white px-4 type-button-secondary text-brand-navy hover:bg-navy-soft",
           E.body,
         )}
       >
+        <Icon name="pencilEdit" size={17} color="currentColor" />
         Review your details
       </button>
     </StepLayout>
@@ -534,21 +531,15 @@ function SavePlan({
   calories,
   protein,
   busy,
-  error,
   onBack,
-  onApple,
-  onGoogle,
-  onEmail,
+  onCreate,
   onGuest,
 }: {
   calories: number | null;
   protein: number | null;
   busy: boolean;
-  error?: string;
   onBack: () => void;
-  onApple: () => void;
-  onGoogle: () => void;
-  onEmail: () => void;
+  onCreate: () => void;
   onGuest: () => void;
 }) {
   return (
@@ -603,45 +594,18 @@ function SavePlan({
             </div>
           </dl>
         </section>
-        <div className="mt-7 flex flex-col gap-3">
-          <SocialButton
-            label="Continue with email"
-            icon={<Icon name="shareEmail" size={20} color="currentColor" />}
-            onPress={onEmail}
-            disabled={busy}
-            className={cn("h-14 border-brand-navy bg-brand-navy text-white", E.body)}
-          />
-          <p className="py-1 text-center text-xs text-text-secondary">Or continue with</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SocialButton
-              label="Continue with Apple"
-              dark
-              icon={<AppleLogo color="currentColor" />}
-              onPress={onApple}
-              disabled={!APPLE_SIGN_IN_ENABLED || busy}
-              title={APPLE_SIGN_IN_ENABLED ? undefined : "Apple sign-in is coming soon"}
-              className={cn("h-14", E.body)}
-            />
-            <SocialButton
-              label="Continue with Google"
-              icon={<GoogleLogo />}
-              onPress={onGoogle}
-              disabled={busy}
-              className={cn("h-14", E.body)}
-            />
-          </div>
-        </div>
-        {error && (
-          <p role="status" className="mt-3 text-center text-xs text-text-secondary">
-            {error}
-          </p>
-        )}
+        <PrimaryButton
+          className={cn("mt-7", E.body)}
+          label="Create a free account"
+          onPress={onCreate}
+          disabled={busy}
+        />
         <button
           type="button"
           onClick={onGuest}
           disabled={busy}
           className={cn(
-            "mt-5 min-h-12 w-full rounded-full border border-border-default bg-white px-4 type-button-secondary text-brand-navy hover:bg-navy-soft disabled:opacity-60",
+            "mt-3 min-h-12 w-full rounded-full px-4 type-button-secondary text-brand-navy hover:bg-navy-soft disabled:opacity-60",
             E.body,
           )}
         >
@@ -895,8 +859,6 @@ function Flow() {
     weightImperial,
   ]);
 
-  const social = useSocialSignIn(AFTER);
-
   const go = (s: Screen, st: Step = step, dir: "forward" | "back" = "forward") => {
     focusPlan.current = "step";
     setDirection(dir);
@@ -996,7 +958,7 @@ function Flow() {
         calories={target}
         protein={protein}
         goalLabel={goalLabel}
-        primaryLabel={isSignedIn ? "Start using ForkThis" : "Save your plan"}
+        primaryLabel="Start using ForkThis"
         onBack={() => go("setup", "surgery", "back")}
         onReview={() => {
           setSeenReveal(true);
@@ -1015,12 +977,9 @@ function Flow() {
       <SavePlan
         calories={target}
         protein={protein}
-        busy={busy || social.busy !== null}
-        error={social.error}
+        busy={busy}
         onBack={() => go("reveal", step, "back")}
-        onApple={() => void social.start("apple", finish)}
-        onGoogle={() => void social.start("google", finish)}
-        onEmail={() =>
+        onCreate={() =>
           void finish().then((ok) => ok && navigate(`/signup?next=${encodeURIComponent(AFTER)}`))
         }
         onGuest={() =>
@@ -1060,7 +1019,7 @@ function Flow() {
           ? health
               .map((h) => HEALTH.find((x) => x.value === h)?.title ?? "Prefer not to say")
               .join(" · ")
-          : "None of the above",
+          : "None of these apply",
         step: "surgery" as Step,
       },
     ];
@@ -1100,12 +1059,27 @@ function Flow() {
           size="chapter"
           eyebrow="Your plan summary"
           title="Review"
-          helper="Check your details before continuing. Use Edit to change anything; your plan will update."
+          helper="A quick check before you begin. Tap any detail to edit it — your targets update with you."
         />
-        <section
-          aria-labelledby={`${uid}-plan`}
-          className="mt-6 rounded-2xl bg-onboarding-choice p-5"
-        >
+        <nav aria-label="Review sections" className="mt-6 flex flex-wrap gap-2">
+          {[
+            ["Daily targets", `${uid}-plan`],
+            ["Your details", `${uid}-details`],
+            ["Preferences", `${uid}-preferences`],
+          ].map(([label, id]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() =>
+                document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              className="min-h-11 rounded-full bg-white px-4 type-meta text-[13px] text-brand-navy hover:bg-navy-soft"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <section aria-labelledby={`${uid}-plan`} className="panel mt-4 p-5">
           <h2 id={`${uid}-plan`} className={cn("type-section-title text-brand-navy", E.body)}>
             Your starting plan
           </h2>
@@ -1127,27 +1101,32 @@ function Flow() {
           <p className={cn(D.notes, "type-meta text-text-secondary", E.meta)}>
             Water is a general guide — drink more on hot days and when you train.
           </p>
-          <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-border-default pt-4">
-            <div>
-              <dt className={cn("type-meta text-text-secondary", E.meta)}>TDEE</dt>
-              <dd className={cn("mt-0.5 type-row-figure text-text-primary", E.body)}>
-                {energy === null ? "Not enough info" : `${fmt(energy)} kcal/day`}
-              </dd>
-            </div>
-            <div>
-              <dt className={cn("type-meta text-text-secondary", E.meta)}>BMI</dt>
-              <dd className={cn("mt-0.5 type-row-figure text-text-primary", E.body)}>
-                {Number.isFinite(bmi) ? bmi.toFixed(1) : "Not enough info"}
-              </dd>
-            </div>
-          </dl>
+          <details open className="mt-4 rounded-xl border border-border-divider px-3 py-1">
+            <summary className="flex min-h-11 cursor-pointer items-center type-meta text-[13px] text-brand-navy">
+              How these targets are estimated
+            </summary>
+            <dl className="grid grid-cols-2 gap-4 pb-3 pt-1">
+              <div>
+                <dt className={cn("type-meta text-text-secondary", E.meta)}>TDEE</dt>
+                <dd className={cn("mt-0.5 type-row-figure text-text-primary", E.body)}>
+                  {energy === null ? "Not enough info" : `${fmt(energy)} kcal/day`}
+                </dd>
+              </div>
+              <div>
+                <dt className={cn("type-meta text-text-secondary", E.meta)}>BMI</dt>
+                <dd className={cn("mt-0.5 type-row-figure text-text-primary", E.body)}>
+                  {Number.isFinite(bmi) ? bmi.toFixed(1) : "Not enough info"}
+                </dd>
+              </div>
+            </dl>
+          </details>
         </section>
         {[
-          { title: "About you", rows: about },
-          { title: "Your plan inputs", rows: inputs },
+          { id: `${uid}-details`, title: "Your details", rows: about },
+          { id: `${uid}-preferences`, title: "Preferences", rows: inputs },
         ].map((sec) => (
-          <section key={sec.title} className="mt-6">
-            <h2 className="onb-eyebrow">{sec.title}</h2>
+          <section key={sec.title} id={sec.id} className="mt-6">
+            <h2 className={cn("type-section-title text-brand-navy", E.body)}>{sec.title}</h2>
             <div className="panel mt-2.5 px-4">
               {sec.rows.map((r) => (
                 <ReviewRow

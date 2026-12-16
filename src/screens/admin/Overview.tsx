@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi } from "@/lib/api";
 import type { AdminContentKind, AdminItem } from "@/lib/api/endpoints/admin";
@@ -9,7 +9,8 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, DailyChart, Loaded, num, Panel, PeriodPicker, percent, RefreshButton, useRange } from "./analyticsUi";
+import { ChangeText, Loaded, num, Panel, PeriodPicker, percent, RefreshButton, sourceLabel, useRange } from "./analyticsUi";
+import { AreaCard, TrendChart } from "./analyticsSections";
 import { LiveTotals } from "./liveAnalytics";
 
 /** How many items per type the overview reads to count photos and statuses. */
@@ -19,8 +20,6 @@ const KINDS: AdminContentKind[] = ["recipes", "fast-hacks", "restaurants", "menu
 const CARD = "rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_4px_16px_rgba(16,24,40,0.05)]";
 const PILL =
   "inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-white px-3 text-xs text-text-primary";
-const DARK_BUTTON =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs type-button text-white hover:bg-primary-hover";
 
 interface CatalogueStats {
   totals: Record<AdminContentKind, number>;
@@ -50,35 +49,98 @@ async function loadCatalogue(): Promise<CatalogueStats> {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-3 text-[15px] type-display text-brand-navy">{children}</h2>;
+type Verdict = "good" | "watch" | "act";
+
+/** At or above `good` is going well; below `act` needs help. The targets come from the design. */
+const TARGETS = {
+  activeGrowth: { good: 0, act: -10 },
+  onboarding: { good: 60, act: 40 },
+  retention: { good: 30, act: 15 },
+  logging: { good: 50, act: 25 },
+};
+
+function verdictFor(value: number | null | undefined, band: { good: number; act: number }): Verdict | null {
+  if (value === null || value === undefined) return null;
+  return value >= band.good ? "good" : value < band.act ? "act" : "watch";
 }
 
-function WaitingCard({
-  icon,
-  value,
-  title,
-  body,
-  action,
-}: {
+const VERDICT: Record<Verdict, { label: string; glyph: string; tone: string }> = {
+  good: { label: "Going well", glyph: "✓", tone: "bg-positive-ink/10 text-positive-ink" },
+  watch: { label: "Keep an eye on it", glyph: "●", tone: "bg-[#fef3c7] text-[#92400e]" },
+  act: { label: "Needs help", glyph: "!", tone: "bg-error-red/10 text-error-red" },
+};
+
+const CHIP = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold";
+
+interface Attention {
+  key: string;
+  count: number;
+  label: string;
+  detail: string;
+  to: string;
+  cta: string;
   icon: IconName;
-  value: ReactNode;
-  title: string;
-  body: string;
-  action: ReactNode;
-}) {
+}
+
+const DISMISSED_KEY = "forkthis.admin.overview-dismissed";
+
+/**
+ * What is waiting, as a slim list. A dismissal is remembered against the count at the time, so a row
+ * comes back by itself when there is more to do than when it was put away.
+ */
+function WaitingStrip({ items }: { items: Attention[] }) {
+  const [dismissed, setDismissed] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "{}") as Record<string, number>;
+    } catch {
+      return {};
+    }
+  });
+  const save = (next: Record<string, number>) => {
+    setDismissed(next);
+    try {
+      window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+    } catch {
+      // Storage blocked: the dismissal lasts for this visit only.
+    }
+  };
+  const visible = items.filter((a) => dismissed[a.key] !== a.count);
+  const hidden = items.length - visible.length;
+  if (items.length === 0) return null;
   return (
-    <div className={CARD}>
-      <div className="flex items-center gap-3">
-        <span className="grid size-8 place-items-center rounded-lg bg-navy-soft text-brand-navy">
-          <Icon name={icon} size={16} />
-        </span>
-        <span className="text-2xl type-numeral text-brand-navy">{value}</span>
+    <section aria-label="Waiting for you" className="rounded-2xl border border-border-default bg-white">
+      <div className="flex items-center justify-between gap-3 px-4 pt-3">
+        <h2 className="text-xs font-semibold text-accent-ink">Waiting for you · {visible.length}</h2>
+        {hidden > 0 && (
+          <button type="button" onClick={() => save({})} className="text-xs text-text-secondary underline">
+            Show {hidden} dismissed
+          </button>
+        )}
       </div>
-      <p className="mt-3 text-[13px] font-semibold text-text-primary">{title}</p>
-      <p className="mt-1 text-xs text-text-secondary">{body}</p>
-      <div className="mt-4">{action}</div>
-    </div>
+      <ul className="divide-y divide-border-divider pb-1">
+        {visible.map((a) => (
+          <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--admin-icon-well)] text-[var(--admin-icon-well-ink)]">
+              <Icon name={a.icon} size={16} />
+            </span>
+            <p className="min-w-0 flex-1 text-[13px] text-text-secondary">
+              <span className="font-semibold text-text-primary">{a.label}</span> — {a.detail}
+            </p>
+            <Link to={a.to} className={PILL}>
+              {a.cta}
+            </Link>
+            <button
+              type="button"
+              aria-label={`Dismiss: ${a.label}`}
+              onClick={() => save({ ...dismissed, [a.key]: a.count })}
+              className="grid size-7 place-items-center rounded-full text-text-secondary hover:bg-navy-soft"
+            >
+              <Icon name="close" size={13} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -86,27 +148,33 @@ function MetricCard({
   title,
   value,
   caption,
-  note,
+  verdict,
   change,
 }: {
   title: string;
   value: string;
   caption: string;
-  note: string;
+  verdict: Verdict | null;
   change?: analytics.Change;
 }) {
+  const v = verdict ? VERDICT[verdict] : null;
   return (
-    <div className={cn(CARD, "flex flex-col")}>
-      <p className="text-[13px] font-semibold text-text-primary">{title}</p>
-      <p className="mt-2 text-4xl type-numeral text-brand-navy">{value}</p>
-      <p className="mt-1 text-xs text-text-secondary">{caption}</p>
-      {change && (
-        <p className="mt-2">
-          <ChangeText c={change} />
-        </p>
-      )}
-      <p className="mt-auto pt-4 text-[11px] text-text-secondary">{note}</p>
-    </div>
+    <section aria-label={title} className={cn(CARD, "flex flex-col")}>
+      <h3 className="text-xs font-semibold text-text-secondary">{title}</h3>
+      <p className="mt-1.5 text-[32px] type-numeral leading-none text-brand-navy">{value}</p>
+      <p className="mt-1.5 text-xs text-text-secondary">{caption}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {v ? (
+          <span className={cn(CHIP, v.tone)}>
+            <span aria-hidden>{v.glyph}</span>
+            {v.label}
+          </span>
+        ) : (
+          <span className="text-xs font-semibold text-text-secondary">Not enough data yet</span>
+        )}
+        {change && <ChangeText c={change} suffix="vs before" />}
+      </div>
+    </section>
   );
 }
 
@@ -161,39 +229,89 @@ export function OverviewScreen() {
   const retention = useApiResource(() => analytics.peopleRetention({ days }), [days], { cacheKey: `admin.overview.retention.${days}` });
   const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.overview.daily.${days}` });
   const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days], { cacheKey: `admin.overview.empty.${days}` });
+  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.overview.sources.${days}` });
+  const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 5 }), [days], { cacheKey: `admin.overview.content.${days}` });
+  const topSource = sources.data?.items.slice().sort((a, b) => b.visits - a.visits)[0];
   const stats = catalogue.data;
   const sm = summary.data;
   const rt = retention.data;
   const emptyCount = empty.data?.emptySearches.value ?? null;
 
-  const metrics: { title: string; value: string; caption: string; note: string; change?: analytics.Change }[] = [
+  const retained = rt?.cameBackAfterWeek.eligible ? rt.cameBackAfterWeek.rate : null;
+  const metrics: { title: string; value: string; caption: string; verdict: Verdict | null; change?: analytics.Change }[] = [
     {
       title: "People using the app",
       value: num(sm?.activePeople.value),
       caption: `in the last ${days} days`,
+      verdict: verdictFor(sm?.activePeople.changePercent, TARGETS.activeGrowth),
       change: sm?.activePeople,
-      note: "Different people who opened the app.",
     },
     {
       title: "Finished setting up",
       value: percent(rt?.finishedSetup.rate),
       caption: "of new people complete the sign-up questions",
-      note: "The first questions people answer when they join.",
+      verdict: verdictFor(rt?.finishedSetup.rate, TARGETS.onboarding),
     },
     {
       title: "Coming back",
-      value: rt?.cameBackAfterWeek.eligible ? percent(rt.cameBackAfterWeek.rate) : "–",
+      value: percent(retained),
       caption: "return the week after they join",
-      note: rt && !rt.cameBackAfterWeek.eligible ? "Nobody has been signed up for a week yet." : "A good sign that the app is useful.",
+      verdict: verdictFor(retained, TARGETS.retention),
     },
     {
       title: "Logging their food",
       value: percent(sm?.loggingRate.value),
       caption: "of active people log what they eat",
+      verdict: verdictFor(sm?.loggingRate.value, TARGETS.logging),
       change: sm?.loggingRate,
-      note: "Logging is the habit the app is built around.",
     },
   ];
+  const verdicts = metrics.map((m) => m.verdict);
+  const health: Verdict | null = verdicts.includes("act")
+    ? "act"
+    : verdicts.includes("watch")
+      ? "watch"
+      : verdicts.includes("good")
+        ? "good"
+        : null;
+  const headline = {
+    act: "Some things need your attention",
+    watch: "Mostly on track",
+    good: "ForkThis is going well",
+  };
+
+  const topTerm = empty.data?.topTerms[0]?.term;
+  const attention: Attention[] = stats
+    ? [
+        {
+          key: "review",
+          count: stats.inReview,
+          label: `${plural(stats.inReview, "item")} to review`,
+          detail: "New recipes and hacks waiting for your OK.",
+          to: ROUTES.adminReview,
+          cta: "Review them",
+          icon: "task" as const,
+        },
+        {
+          key: "images",
+          count: stats.missingPhoto,
+          label: `${plural(stats.missingPhoto, "item")} missing a photo`,
+          detail: "These cannot go live until they have an image.",
+          to: `${ROUTES.adminStudio}?tab=needs`,
+          cta: "Add photos",
+          icon: "image" as const,
+        },
+        {
+          key: "searches",
+          count: emptyCount ?? 0,
+          label: `${plural(emptyCount ?? 0, "search", "searches")} found nothing`,
+          detail: topTerm ? `People most wanted “${topTerm}”. Writing it would help.` : "Writing what people look for would help.",
+          to: ROUTES.adminCreate,
+          cta: "Write it",
+          icon: "search" as const,
+        },
+      ].filter((a) => a.count > 0)
+    : [];
 
   const copySummary = async () => {
     const lines = [
@@ -214,20 +332,91 @@ export function OverviewScreen() {
   };
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl type-display text-brand-navy">Overview</h1>
-          <p className="mt-1 text-xs text-text-secondary">How ForkThis is doing, in plain words. Every figure here is live from the API.</p>
-          <PeriodPicker days={days} onChange={setDays} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-brand-navy">Overview</h1>
+          {health && (
+            <span className={cn(CHIP, VERDICT[health].tone)}>
+              <span aria-hidden>{VERDICT[health].glyph}</span>
+              {headline[health]}
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          <RefreshButton resources={[catalogue, summary, retention, daily, empty]} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="[&>div]:mt-0">
+            <PeriodPicker days={days} onChange={setDays} />
+          </div>
+          <RefreshButton resources={[catalogue, summary, retention, daily, empty, sources, content]} />
           <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
             <Icon name={copied ? "tick" : "copy"} size={13} />
             {copied ? "Copied" : "Copy summary"}
           </button>
         </div>
+      </div>
+
+      <WaitingStrip items={attention} />
+
+      <Loaded res={summary}>
+        {() => (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {metrics.map((m) => (
+              <MetricCard key={m.title} {...m} />
+            ))}
+          </div>
+        )}
+      </Loaded>
+
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel res={daily}>
+          {(d) => <TrendChart data={d} metric="activePeople" title="People using the app each day" days={days} change={sm?.activePeople} />}
+        </Panel>
+        <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
+      </section>
+
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="text-xl font-bold text-brand-navy">The detail behind these figures</h2>
+        <p className="text-xs text-text-secondary">Each card opens the full analysis.</p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <AreaCard
+          title="People"
+          icon="person"
+          to={ROUTES.adminPeople}
+          headline={
+            topSource
+              ? `${num(sm?.activePeople.value)} people used the app. Most visits came from ${sourceLabel(topSource.source)}.`
+              : `${num(sm?.activePeople.value)} people used the app in the last ${days} days.`
+          }
+          metrics={[
+            { label: "Active people", value: num(sm?.activePeople.value), change: sm?.activePeople },
+            { label: "New people", value: num(sm?.newPeople.value), change: sm?.newPeople },
+            { label: "Visits", value: num(sm?.visits.value), change: sm?.visits },
+          ]}
+          highlights={[
+            ...(topSource
+              ? [{ label: `${sourceLabel(topSource.source)} brings the most visits`, detail: `${Math.round(topSource.share)}% of all visits.`, to: ROUTES.adminPeople }]
+              : []),
+            { label: "Who they are and what they log", detail: "Countries, devices and the meals people record.", to: ROUTES.adminPeople },
+          ]}
+        />
+        <AreaCard
+          title="Content analytics"
+          icon="chartBar"
+          to={ROUTES.adminContent}
+          headline="Which recipes and fast hacks people open, save and look for."
+          metrics={[
+            { label: "Views", value: num(content.data?.totals.views) },
+            { label: "Saves", value: num(content.data?.totals.saves) },
+            { label: "Searches with no result", value: percent(empty.data?.emptyRate) },
+          ]}
+          highlights={[
+            ...(content.data?.mostOpened[0]
+              ? [{ label: `${content.data.mostOpened[0].title} is opened most`, detail: `${content.data.mostOpened[0].views} views in this period.`, to: ROUTES.adminContent }]
+              : []),
+            ...(topTerm ? [{ label: `People searched “${topTerm}”`, detail: "Nothing matched. Writing it would answer a real request.", to: ROUTES.adminCreate }] : []),
+          ]}
+        />
       </div>
 
       <LiveTotals
@@ -238,67 +427,6 @@ export function OverviewScreen() {
           { key: "savedItems", label: "Saved items", caption: "Recipes and hacks people saved" },
         ]}
       />
-
-      <section>
-        <SectionTitle>Waiting for you</SectionTitle>
-        <div className="grid gap-4 md:grid-cols-3">
-          <WaitingCard
-            icon="tick"
-            value={stats ? stats.inReview : "–"}
-            title={`${stats ? plural(stats.inReview, "item") : "Items"} waiting for review`}
-            body="Approve each one or send it back with a note."
-            action={
-              <Link to={ROUTES.adminReview} className={DARK_BUTTON}>
-                Open the review queue →
-              </Link>
-            }
-          />
-          <WaitingCard
-            icon="image"
-            value={stats ? `${stats.missingPhoto}${stats.partial ? "+" : ""}` : "–"}
-            title={`${stats ? plural(stats.missingPhoto, "item") : "Items"} missing a photo`}
-            body="These cannot go live until they have an image."
-            action={
-              <Link to={`${ROUTES.adminStudio}?tab=needs`} className={DARK_BUTTON}>
-                Add photos →
-              </Link>
-            }
-          />
-          <WaitingCard
-            icon="search"
-            value={emptyCount ?? "–"}
-            title={`${emptyCount === null ? "Searches" : plural(emptyCount, "search", "searches")} found nothing`}
-            body={
-              empty.data?.topTerms[0]
-                ? `People most wanted “${empty.data.topTerms[0].term}”. Writing it would help.`
-                : "Every search found something in this period."
-            }
-            action={
-              <Link to={ROUTES.adminCatalogueNew("recipes")} className={DARK_BUTTON}>
-                Write a recipe →
-              </Link>
-            }
-          />
-        </div>
-      </section>
-
-      <section>
-        <SectionTitle>How people are using the app</SectionTitle>
-        <Loaded res={summary}>
-          {() => (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {metrics.map((m) => (
-                <MetricCard key={m.title} {...m} />
-              ))}
-            </div>
-          )}
-        </Loaded>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Panel res={daily}>{(d) => <DailyChart items={d.items} title="People using the app each day" />}</Panel>
-        <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
-      </section>
     </div>
   );
 }

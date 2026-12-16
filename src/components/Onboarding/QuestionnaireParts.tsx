@@ -421,7 +421,7 @@ export function ReviewRow({
   onEdit?: () => void;
 }) {
   return (
-    <div className="flex min-h-14 items-center gap-3 border-b border-border-divider py-1.5 last:border-b-0">
+    <div className="flex min-h-[72px] items-center gap-3 py-2">
       <span className="min-w-0 flex-1">
         <span className={cn("block type-meta text-text-secondary", E.meta)}>{label}</span>
         <span className={cn("block type-item-title text-text-primary", E.body)}>{value}</span>
@@ -431,12 +431,9 @@ export function ReviewRow({
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${label}`}
-          className={cn(
-            "-mr-2 flex h-11 items-center rounded-full px-3 type-button text-primary hover:bg-primary-soft",
-            E.body,
-          )}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-50 text-brand-navy hover:bg-navy-soft"
         >
-          Edit
+          <Icon name="pencilEdit" size={17} color="currentColor" />
         </button>
       )}
     </div>

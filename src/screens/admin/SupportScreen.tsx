@@ -2,13 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections";
+import { Icon } from "@/components/Icon";
 import { getErrorMessage } from "@/lib/api";
 import * as support from "@/lib/api/endpoints/support";
 import { useApiResource } from "@/lib/hooks";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { ISSUE_TYPES, PRIORITIES, ReportIssueDialog, TICKET_SAVED, isWebLink } from "./ReportIssueDialog";
+import { ISSUE_TYPES, PRIORITIES, TICKET_SAVED, isWebLink } from "./ReportIssueDialog";
+import { SupportReport, TOPICS, type Topic } from "./SupportReport";
 import {
   CARD,
   Chip,
@@ -189,7 +191,8 @@ export function SupportScreen() {
   const [view, setView] = useState<View>("mine");
   const [failedOnly, setFailedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [reporting, setReporting] = useState(false);
+  /** The topic of the report being written; null on the Support home. */
+  const [reporting, setReporting] = useState<Topic | null>(null);
   const [resending, setResending] = useState(false);
   const admin = view === "all";
 
@@ -208,6 +211,20 @@ export function SupportScreen() {
   const tickets = res.data?.view === view ? res.data.tickets : [];
   const pg = usePagination(tickets, `${view}:${failedOnly}`, 25);
   const open = tickets.find((t) => t.ticketId === openId);
+
+  if (reporting)
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeader title="Report an issue" subtitle="Tell us what happened and where you saw it." />
+        <SupportReport
+          initialTopic={reporting}
+          onBack={() => {
+            setReporting(null);
+            refetch();
+          }}
+        />
+      </div>
+    );
 
   async function resendAll() {
     setResending(true);
@@ -228,16 +245,38 @@ export function SupportScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Support"
-        subtitle="Reported issues. Each one is turned into a Jira issue on the NLA board."
-        actions={
-          <Button onClick={() => setReporting(true)}>
-            Report an issue
-          </Button>
-        }
-      />
+      <PageHeader title="Support" subtitle="Report a problem or ask for help." />
 
+      <section className="relative overflow-hidden rounded-2xl bg-brand-navy px-6 py-6 text-white">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">Help center</p>
+        <h2 className="mt-1 text-2xl font-bold">What can we help with?</h2>
+        <p className="text-sm text-white/80">Tell us what happened and where you saw it.</p>
+        <button type="button" onClick={() => setReporting("bug")} className="mt-4 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-brand-navy">
+          Report an issue →
+        </button>
+      </section>
+
+      <section aria-labelledby="support-topics">
+        <h2 id="support-topics" className="mb-2 text-sm font-bold text-text-primary">Choose a topic</h2>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {TOPICS.map((t) => (
+            <li key={t.id}>
+              <button type="button" onClick={() => setReporting(t.id)} className="flex size-full flex-col items-start rounded-xl border border-border-default bg-white p-4 text-left hover:bg-navy-soft">
+                <span className="flex w-full items-center justify-between text-brand-navy">
+                  <span className="grid size-8 place-items-center rounded-lg bg-[var(--admin-icon-well)]">
+                    <Icon name={t.icon} size={16} />
+                  </span>
+                  <span aria-hidden>→</span>
+                </span>
+                <span className="mt-2 text-sm font-bold text-text-primary">{t.label}</span>
+                <span className="text-xs text-text-secondary">{t.blurb}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <h2 className="mt-2 text-sm font-bold text-text-primary">Your reports</h2>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="Which tickets"
@@ -312,7 +351,6 @@ export function SupportScreen() {
       )}
 
       {open && <TicketDialog ticket={open} admin={admin} onClose={() => setOpenId(null)} onChanged={refetch} />}
-      {reporting && <ReportIssueDialog page="" onClose={() => setReporting(false)} />}
     </div>
   );
 }
