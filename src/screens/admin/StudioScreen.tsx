@@ -13,6 +13,7 @@ import { UploadDialog } from "./ImageDialogs";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
+import { Chat } from "./studio/Chat";
 import { Freeform } from "./studio/Freeform";
 import { Generator } from "./studio/Generator";
 import { ImageCatalogue } from "./studio/ImageCatalogue";
@@ -69,6 +70,7 @@ export function StudioScreen() {
 
   if (id && (kind === "recipes" || kind === "fast-hacks")) return <Workspace key={forParam} kind={kind} id={id} fromCreator={params.get("from") === "creator"} />;
   if (tab === "generate") return <Generator />;
+  if (tab === "chat") return <Chat />;
   // Other kinds have no dish workspace; the freeform studio takes them.
   if (forParam && !tab) return <Studio tab="create" forParam={forParam} />;
   if (tab === "presets") return <Presets />;

@@ -5,11 +5,12 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-/** Header of the image catalogue and the presets page. */
-export function ProductionNav({ active }: { active: "catalogue" | "presets" }) {
+/** Header of the image catalogue, presets and chat pages. */
+export function ProductionNav({ active }: { active: "catalogue" | "presets" | "chat" }) {
   const links: [string, string, boolean][] = [
     ["Content", ROUTES.adminCatalogue, false],
     ["Image catalogue", ROUTES.adminStudio, active === "catalogue"],
+    ["Image chat", `${ROUTES.adminStudio}?tab=chat`, active === "chat"],
     ["Needs an image", `${ROUTES.adminStudio}?tab=needs`, false],
     ["Presets & flags", `${ROUTES.adminStudio}?tab=presets`, active === "presets"],
     ["Media library", `${ROUTES.adminStudio}?tab=library`, false],
