@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
-import { Faq } from "./Faq";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
 
@@ -169,68 +168,32 @@ const FEATHER = {
   WebkitMaskComposite: "source-in",
 } as const;
 
-/** A food photo, centred in the space above the card text. */
-function CardPhoto({ src, className }: { src: string; className?: string }) {
+/** A food photo, centred in the space above the card text. Pass `feather={false}` for flat-background graphics (no photo edges to blend). */
+function CardPhoto({
+  src,
+  className,
+  feather = true,
+  fit = "contain",
+}: {
+  src: string;
+  className?: string;
+  feather?: boolean;
+  fit?: "contain" | "cover";
+}) {
+  if (fit === "cover") {
+    return (
+      <div className="size-full overflow-hidden pb-[11.5cqw]">
+        <div className="relative size-full">
+          <AppImage src={src} alt="" className={cn("absolute inset-0 size-full object-cover", className)} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex size-full items-center justify-center px-[5cqw] pt-[9cqw]">
-      <div className={cn("max-h-full w-full", className)} style={FEATHER}>
+      <div className={cn("max-h-full w-full", className)} style={feather ? FEATHER : undefined}>
         <AppImage src={src} alt="" className="block h-auto max-h-full w-full object-contain" />
       </div>
-    </div>
-  );
-}
-
-const TRACK_TILE =
-  "rounded-[5cqw] bg-white/80 px-[5cqw] py-[4.5cqw] shadow-[0_1.5cqw_5cqw_-2.5cqw_rgba(40,80,160,0.35)]";
-const TRACK_CHIPS = ["Move", "Eat", "Weigh", "Water"];
-
-/** The Track card's tiles, built in code (the design's flat tiles, not a picture). They bleed off the right edge. */
-function TrackVisual() {
-  return (
-    <div className="relative size-full overflow-hidden">
-      <div className="grid w-[104%] grid-cols-2 items-start gap-[2.2cqw] pt-[19cqw] [&>div]:min-w-0">
-        <div className={cn(TRACK_TILE, "min-h-[37cqw]")}>
-          <p className="text-[4.4cqw] text-[#3f5f93]">Food</p>
-          <p className="mt-[1.5cqw] whitespace-nowrap text-[8.4cqw] font-semibold leading-none text-[#0f2a60]">
-            1,250 <span className="text-[4.8cqw]">kcal</span>
-          </p>
-          <p className="mt-[2.5cqw] text-[4cqw] text-[#3f5f93]">of 2,000 kcal</p>
-        </div>
-        <div className={cn(TRACK_TILE, "min-h-[37cqw]")}>
-          <p className="text-[4.4cqw] text-[#3f5f93]">Weight</p>
-          <p className="mt-[1.5cqw] whitespace-nowrap text-[8.4cqw] font-semibold leading-none text-[#0f2a60]">
-            72.5 <span className="text-[4.8cqw]">kg</span>
-          </p>
-          <p className="mt-[3cqw] inline-block whitespace-nowrap rounded-full bg-[#d3e5fc] px-[2.6cqw] py-[1cqw] text-[3.4cqw] text-[#0f2a60]">
-            ↓ −1.5 kg this month
-          </p>
-        </div>
-        <div className="rounded-[5cqw] bg-gradient-to-br from-[#0b2a7d] to-[#1c4db5] px-[5cqw] py-[4.5cqw] text-white shadow-[0_1.5cqw_5cqw_-2.5cqw_rgba(11,42,125,0.6)]">
-          <p className="text-[4.4cqw] text-white/80">Activity</p>
-          <p className="mt-[1.5cqw] whitespace-nowrap text-[8.4cqw] font-semibold leading-none">
-            36 <span className="text-[4.8cqw]">min</span>
-          </p>
-          <p className="mt-[2.5cqw] text-[4cqw] text-white/85">312 kcal burned</p>
-        </div>
-        <div className={cn(TRACK_TILE, "overflow-hidden")}>
-          <p className="text-[6cqw] font-semibold leading-none text-[#0f2a60]">Track</p>
-          <p className="mt-[1.5cqw] text-[4.3cqw] text-[#3f5f93]">3 of 4 goals</p>
-          <div className="mt-[4cqw] flex gap-[1.6cqw] whitespace-nowrap">
-            {TRACK_CHIPS.map((c, i) => (
-              <span
-                key={c}
-                className={cn(
-                  "rounded-full px-[2.4cqw] py-[1.2cqw] text-[3.3cqw]",
-                  i < 3 ? "bg-[#112c78] text-white" : "bg-[#d3e5fc] text-[#0f2a60]",
-                )}
-              >
-                {c}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[24cqw] bg-gradient-to-b from-white to-transparent" />
     </div>
   );
 }
@@ -241,11 +204,14 @@ function Features() {
       <div className="md:text-center">
         <h2 className={cn(H2, "text-[34px] tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
           <span className="text-accent-graphic">ForkThis!</span>{" "}
-          <span className="font-medium text-black">makes healthy easier</span>
+          <span className="font-medium text-black">
+            makes <span className="md:hidden">eating </span>healthy easier
+          </span>
         </h2>
         <p className={cn(SUB, "mt-5 md:mx-auto md:max-w-[46rem] md:text-base")}>
-          Recipes, restaurant swaps, and simple tracking for real life. Join our beta and help shape
-          what comes next.
+          Recipes, restaurant swaps, and simple tracking for real life. Join our beta{" "}
+          <span className="md:hidden">to</span>
+          <span className="hidden md:inline">and</span> help shape what comes next.
         </p>
       </div>
       <div className="-mx-6 mt-8 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto">
@@ -264,12 +230,12 @@ function Features() {
           <CardPhoto src={`${IMG}/card-hack.webp`} className="scale-[0.86]" />
         </FeatureCard>
         <FeatureCard
-          lead="Track"
+          lead="Log"
           leadClass="text-[#14a39e]"
           body="ForkThis! allows you to customize your profile around your goals and move at your own pace by tracking meals, movement, and the habits that matter most to you!"
           className="bg-gradient-to-br from-[#cde7fd] to-[#dcecff]"
         >
-          <TrackVisual />
+          <CardPhoto src={`${IMG}/card-log.webp`} fit="cover" className="scale-[1.08] object-[0%_53%]" />
         </FeatureCard>
       </div>
     </section>
@@ -365,7 +331,7 @@ function RecipesAndHacks() {
           wordClass="text-accent md:left-[2.65vw] md:text-[#fbd0b8]"
           image={`${IMG}/hacks-box.webp`}
           imageClass="ml-3 w-[20rem] max-w-none md:ml-[17%] md:w-[87.6%]"
-          cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:mt-0"
+          cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:-mt-[12.3vw]"
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
           <h3 className="text-[2rem] type-body leading-[1.02] tracking-[-0.05em] text-text-primary md:text-[2.25rem] md:leading-[1.05] md:tracking-[-0.04em]">
@@ -547,29 +513,6 @@ function InfoCard({
   );
 }
 
-function FaqSection() {
-  return (
-    <section id="faq" className={cn(WRAP, "px-6 py-12 md:px-8 md:py-24")}>
-      <div className="md:max-w-2xl">
-        <Eyebrow n="05" label="FAQs" lineFirst />
-        <h2 className={cn(H2, "text-[32px] md:text-[clamp(44px,4.4vw,64px)]")}>
-          Questions, answered.
-        </h2>
-        <p className={cn(SUB, "mt-5 md:text-[clamp(12px,1vw,17px)]")}>
-          Can&apos;t find what you&apos;re looking for?{" "}
-          <a href="#contact" className="underline underline-offset-2 hover:text-text-primary">
-            Reach out
-          </a>{" "}
-          and we&apos;ll help directly.
-        </p>
-      </div>
-      <div className="mt-8 border-t border-border-divider md:mt-12 md:max-w-3xl">
-        <Faq />
-      </div>
-    </section>
-  );
-}
-
 function Contact() {
   return (
     <section
@@ -584,7 +527,7 @@ function Contact() {
           )}
         >
           <div>
-            <Eyebrow n="06" label="Beta testers" lineFirst />
+            <Eyebrow n="05" label="Beta testers" lineFirst />
             <h2 className={cn(H2, "md:text-[clamp(44px,4.4vw,68px)]")}>
               Help us make
               <br />
@@ -606,6 +549,12 @@ function Contact() {
                 icon={<Icon name="shareEmail" size={20} />}
                 title="hello@forkthis.app"
                 sub="Write to us anytime"
+              />
+              <InfoCard
+                tone="bg-navy-100 text-brand-navy"
+                icon={<Icon name="location" size={20} />}
+                title="Remote-first team"
+                sub="Built across time zones"
               />
             </ul>
           </div>
@@ -677,7 +626,6 @@ export function LandingPage() {
       <RecipesAndHacks />
       <TrackingSection />
       <Team />
-      <FaqSection />
       <Contact />
       <Footer />
     </main>

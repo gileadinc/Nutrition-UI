@@ -315,6 +315,21 @@ export function TrackingSection() {
             <p className={cn(BODY, "mt-1 text-xs")}>Set a goal and track your daily progress.</p>
           </div>
 
+          <div className="rounded-3xl bg-gradient-to-b from-[#0aa39e] via-[#4ce6d8] to-[#e6fffb] p-5 text-white md:col-span-3">
+            <p className="text-sm type-meta">Daily energy expenditure</p>
+            <p className="mt-2 text-5xl type-display">2,240</p>
+            <p className="mt-3 text-sm type-meta">Estimated calories per day</p>
+            <div className="mt-2">
+              <Segments filled={15} color="#00b6b0" />
+            </div>
+            <h3 className="mt-6 text-base type-button text-text-primary">TDEE calculator</h3>
+            <p className="mt-1 text-sm type-meta text-text-secondary">
+              A TDEE calculator estimates your Total Daily Energy Expenditure- the approximate
+              number of calories, your body burns each day based on factors like your age, height,
+              weight, sex, and activity level.
+            </p>
+          </div>
+
           <div className="rounded-3xl bg-gradient-to-b from-[#0ecf47] via-[#5fdc8b] to-[#e3f8ea] p-5 text-white md:col-span-3">
             <p className="text-sm type-meta">Body mass index</p>
             <p className="mt-2 text-5xl type-display">24.1</p>
@@ -330,21 +345,6 @@ export function TrackingSection() {
             <p className="mt-1 text-sm type-meta text-text-secondary">
               Use our BMI calculator as a simple tool to track changes over time, stay accountable,
               and measure progress along the way.
-            </p>
-          </div>
-
-          <div className="rounded-3xl bg-gradient-to-b from-[#0aa39e] via-[#4ce6d8] to-[#e6fffb] p-5 text-white md:col-span-3">
-            <p className="text-sm type-meta">Daily energy expenditure</p>
-            <p className="mt-2 text-5xl type-display">2,240</p>
-            <p className="mt-3 text-sm type-meta">Estimated calories per day</p>
-            <div className="mt-2">
-              <Segments filled={15} color="#00b6b0" />
-            </div>
-            <h3 className="mt-6 text-base type-button text-text-primary">TDEE calculator</h3>
-            <p className="mt-1 text-sm type-meta text-text-secondary">
-              A TDEE calculator estimates your Total Daily Energy Expenditure- the approximate
-              number of calories, your body burns each day based on factors like your age, height,
-              weight, sex, and activity level.
             </p>
           </div>
 
