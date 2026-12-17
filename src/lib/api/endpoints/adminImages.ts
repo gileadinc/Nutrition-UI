@@ -16,13 +16,66 @@ export interface ImageModel {
   [k: string]: unknown;
 }
 
+/** A selector value: its API `key` and a label for people. */
+export interface StudioChoice {
+  key: string;
+  label?: string;
+}
+
+/** A restaurant-chain preset (`restaurantKey`): unbranded packaging and a default camera angle. */
+export interface RestaurantPreset {
+  key: string;
+  displayName?: string;
+  defaultCameraAngle?: string;
+  packagingType?: string;
+}
+
 export interface ImageStudioConfig {
   config: { activeModelKey?: string; fallbackModelKey?: string; [k: string]: unknown };
   models: ImageModel[];
   lockedGuardrails?: string[];
+  cameraAngles?: StudioChoice[];
+  restaurantPresets?: RestaurantPreset[];
+  /** Valid keys for each style selector (`surfaceStyle`, `plateStyle`, …); the exact shape is the backend's. */
+  amendmentOptions?: Record<string, unknown>;
+  [k: string]: unknown;
 }
 
-export interface PreviewRequest {
+/** Studio look and generation controls. All optional: the backend uses its defaults for what's left out. */
+export interface StyleOptions {
+  surfaceStyle?: string;
+  cameraAngle?: string;
+  plateStyle?: string;
+  packagingStyle?: string;
+  /** One of `restaurantPresets`; auto-matched from a Fast Hack's restaurant when left out. */
+  restaurantKey?: string;
+  lightingMood?: string;
+  shadowStyle?: string;
+  garnishLevel?: string;
+  /** 0–20 */
+  guidanceScale?: number;
+  /** 1–100 */
+  numInferenceSteps?: number;
+  /** 0–2147483647 */
+  seed?: number;
+  /** Image-to-image strength, 0.0–1.0. */
+  editStrength?: number;
+}
+
+/** Automated checks on a generated image (guide §6). */
+export interface QaMetrics {
+  heroResolution?: string;
+  feedResolution?: string;
+  cookBannerResolution?: string;
+  topLeftCornerClear?: boolean;
+  topRightCornerClear?: boolean;
+  pureWhiteBackground?: boolean;
+  whiteEdgeVerified?: boolean;
+  overallQaPass?: boolean;
+  [k: string]: unknown;
+}
+
+export interface PreviewRequest extends StyleOptions {
   /** Optional when `customPrompt` is given. */
   entityId?: string;
   entityType?: ImageEntityType;
@@ -38,8 +91,6 @@ export interface PreviewRequest {
   referenceImageUrl?: string;
   /** Edit a previous result: pass its `stagingKeys.hero` (or `.feed`). */
   sourceStagingKey?: string;
-  /** Image-to-image strength, 0.0–1.0. */
-  editStrength?: number;
   dryRun?: boolean;
 }
 
@@ -48,7 +99,7 @@ export type PreviewMode = "template" | "custom" | "reference" | "edit" | (string
 export interface ImagePreview {
   /** Crops (1h expiring S3 links): hero 1206×905, feed 1206×1206, cook_banner 1086×517, qa_proof. */
   urls?: { hero?: string; feed?: string; cook_banner?: string; qa_proof?: string };
-  qaMetrics?: Record<string, unknown>;
+  qaMetrics?: QaMetrics;
   usedModelKey?: string;
   mode?: PreviewMode;
   promptSource?: string;
@@ -95,15 +146,15 @@ interface ImageJobAccepted {
   statusUrl?: string;
 }
 
-interface ImageJobStatus {
+interface ImageJobStatus<R = ImagePreview> {
   jobId?: string;
   status: "queued" | "running" | "done" | "failed" | (string & {});
-  /** Same shape as the old synchronous preview response. */
-  result?: ImagePreview;
+  /** Same shape as the old synchronous response of the endpoint that started the job. */
+  result?: R;
   error?: { detail?: string; message?: string } | string;
 }
 
-const JOB_POLL_INTERVAL_MS = 3000;
+const JOB_POLL_INTERVAL_MS = 2500;
 /** Give up waiting after this long (the slowest models take ~40s). */
 const JOB_MAX_WAIT_MS = 5 * 60 * 1000;
 /** Tolerated consecutive failed status checks (network blips) before giving up. */
@@ -117,15 +168,15 @@ function jobErrorMessage(error: ImageJobStatus["error"]): string {
   return "Image generation failed. Try again.";
 }
 
-/** Polls `GET /api/admin/images/jobs/{jobId}` every 3s until the job is done or has failed. */
-async function waitForJob(jobId: string): Promise<ImagePreview> {
+/** Polls `GET /api/admin/images/jobs/{jobId}` every 2.5s until the job is done or has failed. */
+async function waitForJob<R = ImagePreview>(jobId: string): Promise<R> {
   const startedAt = Date.now();
   let pollErrors = 0;
   while (Date.now() - startedAt < JOB_MAX_WAIT_MS) {
     await sleep(JOB_POLL_INTERVAL_MS);
-    let job: ImageJobStatus;
+    let job: ImageJobStatus<R>;
     try {
-      job = await apiClient.get<ImageJobStatus>(imageUrl(`/api/admin/images/jobs/${encodeURIComponent(jobId)}`), {
+      job = await apiClient.get<ImageJobStatus<R>>(imageUrl(`/api/admin/images/jobs/${encodeURIComponent(jobId)}`), {
         headers: authHeader(),
         timeoutMs: 20000,
       });
@@ -166,5 +217,64 @@ export function approve(items: ApproveItem[]) {
   return apiClient.post<unknown>(imageUrl("/api/admin/images/approve"), { items }, {
     headers: authHeader(),
     timeoutMs: 60000,
+  });
+}
+
+/* ------------------------------------------------------------------ Conversational chat */
+
+export interface ChatRequest {
+  /** Omit on the first turn; then `entityType` + `entityId` start the session from a catalogue item. */
+  sessionId?: string;
+  entityType?: ImageEntityType;
+  entityId?: string;
+  /** Plain-English instruction ("Add a light drizzle of maple syrup on top"). */
+  message: string;
+  /**
+   * Branch from this earlier turn instead of the latest. Layout changes (angle, backdrop) also
+   * start a fresh variant from the intact base brief.
+   */
+  baseTurnIndex?: number;
+}
+
+/** One turn of a chat session. Field names beyond the documented ones are read defensively. */
+export interface ChatTurn {
+  turnIndex: number;
+  urls?: ImagePreview["urls"];
+  stagingKeys?: ImagePreview["stagingKeys"];
+  qaMetrics?: QaMetrics;
+  assistantReply?: string;
+  usedModelKey?: string;
+  [k: string]: unknown;
+}
+
+export interface ChatResult extends ChatTurn {
+  sessionId: string;
+  /** Every turn so far, for rebuilding the thread. */
+  turns?: ChatTurn[];
+}
+
+export interface ChatSession {
+  sessionId: string;
+  entityType?: ImageEntityType;
+  entityId?: string;
+  turns?: ChatTurn[];
+  [k: string]: unknown;
+}
+
+/** Sends one chat turn as a background job (generation outlasts the API's 30s limit) and waits for it. */
+export async function chat(body: ChatRequest): Promise<ChatResult> {
+  const accepted = await apiClient.post<ImageJobAccepted | ChatResult>(
+    imageUrl("/api/admin/images/chat"),
+    { ...body, asyncJob: true },
+    { headers: authHeader(), timeoutMs: 30000 },
+  );
+  if (!accepted || typeof (accepted as ImageJobAccepted).jobId !== "string") return accepted as ChatResult;
+  return waitForJob<ChatResult>((accepted as ImageJobAccepted).jobId);
+}
+
+/** Reloads a session's history, e.g. after a page refresh. */
+export function getChatSession(sessionId: string) {
+  return apiClient.get<ChatSession>(imageUrl(`/api/admin/images/chat/${encodeURIComponent(sessionId)}`), {
+    headers: authHeader(),
   });
 }

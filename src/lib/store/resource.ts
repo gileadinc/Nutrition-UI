@@ -72,14 +72,22 @@ function run(key: string, fetcher: () => Promise<unknown>, force = false): Promi
   return promise;
 }
 
-/** Drop cached data whose key starts with `prefix` (or everything) and refetch active ones. */
-export function invalidate(prefix = "") {
+/**
+ * Drop cached data whose key starts with `prefix` (or everything) and refetch active ones.
+ * Stale data stays visible while it reloads unless `keepStale` is false, for lists that must not
+ * show anything from before a change (e.g. recipes after the user saves an allergy).
+ */
+export function invalidate(prefix = "", { keepStale = true }: { keepStale?: boolean } = {}) {
   for (const [key, entry] of cache) {
     if (!key.startsWith(prefix)) continue;
     const fetcher = fetchers.get(key);
     if (fetcher && listeners.size > 0) {
-      // keep stale data visible while revalidating
-      cache.set(key, { ...entry, promise: null, version: entry.version + 1 });
+      cache.set(key, {
+        ...entry,
+        ...(keepStale ? {} : { data: undefined, error: null }),
+        promise: null,
+        version: entry.version + 1,
+      });
       void run(key, fetcher, true);
     } else {
       cache.delete(key);

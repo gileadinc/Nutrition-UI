@@ -10,7 +10,6 @@ const NAV = [
   { label: "How it works", href: "#features" },
   { label: "What's inside", href: "#tracking" },
   { label: "About us", href: "#team" },
-  { label: "FAQs", href: "#faq" },
   { label: "Contact us", href: "#contact" },
 ];
 

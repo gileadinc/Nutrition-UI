@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { adminImagesApi, getErrorMessage, type ImageAssetType, type ImageEntityType } from "@/lib/api";
-import type { PreviewRequest } from "@/lib/api/endpoints/adminImages";
+import type { PreviewRequest, QaMetrics } from "@/lib/api/endpoints/adminImages";
 import { addImage, fileToDataUrl } from "../imageLibrary";
 
 export interface Candidate {
@@ -12,6 +12,8 @@ export interface Candidate {
   option: number;
   stagingKeys: { hero?: string; feed?: string; cook_banner?: string };
   qaProof?: string;
+  /** The image service's automatic checks (corners, white background, sizes). */
+  qa?: QaMetrics;
   model?: string;
 }
 
@@ -64,6 +66,7 @@ export function useShoot() {
         option: images.length + 1,
         stagingKeys: r.value.stagingKeys,
         qaProof: r.value.urls?.qa_proof,
+        qa: r.value.qaMetrics,
         model: r.value.usedModelKey,
       });
     }

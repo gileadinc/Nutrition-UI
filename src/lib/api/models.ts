@@ -14,7 +14,30 @@ export interface Pagination {
 export interface Paginated<T> {
   items: T[];
   pagination: Pagination;
+  /** Present on the allergy/diet-filtered list and search endpoints (NLA-160). */
+  personalization?: Personalization;
 }
+
+/** Why nothing was filtered. `invalid_token`: refresh the token and ask again. */
+export type PersonalizationReason = "not_signed_in" | "invalid_token" | "no_restrictions" | "turned_off";
+
+/** What the backend did with the signed-in user's saved allergies and diet. */
+export interface Personalization {
+  applied: boolean;
+  reason: PersonalizationReason | null;
+  allergies?: string[];
+  dietaryPreferences?: string[];
+  /** Saved preferences that hide nothing (e.g. "high-protein"). */
+  notApplied?: string[];
+  /** Items left out because they conflict. */
+  hiddenCount?: number;
+}
+
+/**
+ * Set on items when a filter applied: `ingredients` = the ingredient list was checked,
+ * `limited` = it has none, so only the name, description and ordering steps were.
+ */
+export type DietaryCheck = "ingredients" | "limited";
 
 export interface Recipe {
   id: string;
@@ -34,6 +57,7 @@ export interface Recipe {
   /** Mean of all star ratings (1-5); null/absent when nobody has rated it. */
   averageRating?: number | null;
   ratingCount?: number;
+  dietaryCheck?: DietaryCheck;
 }
 
 export interface MenuItem {
@@ -51,6 +75,7 @@ export interface MenuItem {
   whatToOrder: string[];
   whyThisWorks: string;
   imageUrl: string;
+  dietaryCheck?: DietaryCheck;
 }
 
 export interface Restaurant {
@@ -82,6 +107,9 @@ export interface FastHack {
   comparisonName?: string | null;
   comparisonCalories?: number | null;
   comparisonProtein?: number | null;
+  /** The ordering steps, when the backend has them. */
+  orderScript?: string[];
+  dietaryCheck?: DietaryCheck;
   [key: string]: unknown;
 }
 

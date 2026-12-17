@@ -165,6 +165,13 @@ export function useProfile(): UseProfile {
         const next = await profileApi.updateProfile(wire);
         mutateAccount(next);
         invalidate("tracking");
+        // Allergies and diet decide which recipes and Fast Hacks the backend returns, so reload them
+        // and don't show the old lists meanwhile.
+        if ("allergies" in patch || "dietaryPreferences" in patch) {
+          invalidate("catalog", { keepStale: false });
+          invalidate("home", { keepStale: false });
+          invalidate("tracking:recs", { keepStale: false });
+        }
       } else if (guestData) {
         const next = await onboardingApi.updateOnboardingSession(guestData.sessionId, {
           goal: patch.goal,

@@ -10,6 +10,7 @@ import {
   DetailSection,
   FooterAction,
   IngredientsPanel,
+  LimitedCheckNote,
   MacroDonut,
   MedicalNote,
   MethodPanel,
@@ -38,7 +39,7 @@ import {
   useSaved,
   useShoppingList,
 } from "@/lib/store";
-import { toRecipeVM } from "./adapt";
+import { isLimitedCheck, toRecipeVM } from "./adapt";
 
 export function RecipeDetailScreen() {
   const { id = "" } = useParams<{ id: string }>();
@@ -79,6 +80,8 @@ export function RecipeDetailScreen() {
     return t ? { to: `/recipes/${t.id}`, title: t.title } : undefined;
   };
   const related = relatedItems(r, all, (x) => x.tags);
+  // Opening by id carries no dietary check; the filtered list does.
+  const limited = isLimitedCheck(r) || (idx >= 0 && isLimitedCheck(all[idx]));
   const isSaved = saved.isSaved("recipe", r.id);
   const end = r.description.search(/[.!?](\s|$)/);
   const lede = end === -1 ? r.description : r.description.slice(0, end + 1);
@@ -169,6 +172,7 @@ export function RecipeDetailScreen() {
         }
       >
         <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
+        {limited && <LimitedCheckNote />}
         <MethodPanel steps={r.steps} />
         <IngredientsPanel
           items={r.ingredients}

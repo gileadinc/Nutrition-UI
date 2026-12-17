@@ -14,4 +14,6 @@ export interface ListParams {
   limit?: number;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
+  /** `false` shows everything, ignoring the signed-in user's saved allergies and diet ("show all"). */
+  personalized?: boolean;
 }

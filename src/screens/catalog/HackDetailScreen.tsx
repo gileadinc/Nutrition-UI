@@ -7,6 +7,7 @@ import {
   CounterScript,
   DetailPage,
   DetailPageSkeleton,
+  LimitedCheckNote,
   FooterAction,
   HowItCompares,
   MacroDonut,
@@ -33,7 +34,7 @@ import {
   useMenuItem,
   useSaved,
 } from "@/lib/store";
-import { menuItemToHack, toHackVM } from "./adapt";
+import { isLimitedCheck, menuItemToHack, toHackVM } from "./adapt";
 
 export function HackDetailScreen() {
   const { id = "" } = useParams<{ id: string }>();
@@ -85,6 +86,8 @@ export function HackDetailScreen() {
     (x) => [...x.goalTags, ...x.tags],
   );
   const isSaved = saved.isSaved("fast_hack", h.id);
+  // Opening by id carries no dietary check; the filtered list does.
+  const limited = isLimitedCheck(h) || all.some((x) => x.id === h.id && isLimitedCheck(x));
   const humanGoal = (t: string) => t.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
   const firstSentence = (text: string) => {
     const end = text.search(/[.!?](\s|$)/);
@@ -162,6 +165,7 @@ export function HackDetailScreen() {
           </>
         }
       >
+        {limited && <LimitedCheckNote />}
         {h.orderScript.length > 0 && (
           <CounterScript lines={h.orderScript} restaurant={h.restaurant} />
         )}

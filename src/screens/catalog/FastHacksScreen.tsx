@@ -25,7 +25,7 @@ import { useFilterParams } from "@/lib/hooks";
 import { fitFor } from "@/lib/nutrition";
 import { useDayBudget, useAllFastHacks, useSaved } from "@/lib/store";
 import { nearParams, useAskForLocation, useUserLocation } from "@/lib/location";
-import { mealOfHack, toHackVM, type HackVM } from "./adapt";
+import { isLimitedCheck, mealOfHack, toHackVM, type HackVM } from "./adapt";
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -269,6 +269,7 @@ export function FastHacksScreen() {
       leadingBadge={h.distanceMi !== null ? `${h.distanceMi} mi` : undefined}
       meta={`${h.calories} kcal · ${h.protein}g protein`}
       fit={fitFor(h, budget)}
+      limitedCheck={isLimitedCheck(h)}
       saved={saved.isSaved("fast_hack", h.id)}
       onSave={() =>
         void saved.toggle({

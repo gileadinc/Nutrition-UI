@@ -38,7 +38,11 @@ export interface FoodCardProps {
   /** `rail` = fixed 252px carousel card, `grid` = fills its cell, `compact` = short grid card,
    * `discover` = 4:3 photo, heart top-right and a 40px restaurant logo (Fast Hacks). */
   layout?: "rail" | "grid" | "compact" | "discover";
+  /** Not every ingredient could be checked against the user's allergies and diet (`dietaryCheck: "limited"`). */
+  limitedCheck?: boolean;
 }
+
+const LIMITED_NOTE = "We could not check all ingredients.";
 
 /** The standard recipe / hack / order card used on Home, Recipes, Fast Hacks, Search, Saved. */
 export function FoodCard({
@@ -54,6 +58,7 @@ export function FoodCard({
   to,
   fit,
   layout = "rail",
+  limitedCheck,
 }: FoodCardProps) {
   const brand = brandName ?? (badge && hasBrandMark(badge) ? badge : undefined);
   // A named restaurant always gets a mark (logo, or its initial); the text pill is for non-restaurant badges.
@@ -101,6 +106,11 @@ export function FoodCard({
               {subtitle && (
                 <span className="mt-1 block text-[12px] type-meta text-text-secondary">
                   {subtitle}
+                </span>
+              )}
+              {limitedCheck && (
+                <span className="mt-1 block text-[12px] type-meta text-text-secondary">
+                  {LIMITED_NOTE}
                 </span>
               )}
             </span>
@@ -167,6 +177,11 @@ export function FoodCard({
           {subtitle && (
             <ProductCardSubtitle className="mt-1 text-[12px] tracking-[-0.495px]">
               {subtitle}
+            </ProductCardSubtitle>
+          )}
+          {limitedCheck && (
+            <ProductCardSubtitle className="mt-1 text-[12px] tracking-[-0.495px]">
+              {LIMITED_NOTE}
             </ProductCardSubtitle>
           )}
           <div className="mt-auto flex items-center pt-2">
