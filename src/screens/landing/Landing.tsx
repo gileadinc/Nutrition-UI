@@ -305,7 +305,7 @@ function RecipesAndHacks() {
           word="Recipes"
           wordClass="text-[#8798b4] md:left-[1.65vw] md:text-[#b0bacf]"
           image={`${IMG}/chili-full.webp`}
-          imageClass="ml-3 w-[21rem] max-w-none md:ml-0 md:w-[98%]"
+          imageClass="ml-3 w-[21rem] max-w-none md:ml-[3.5%] md:w-[98%]"
           cardOffset="ml-3 mr-3 md:-mt-[16.4vw] md:ml-[5%] md:mr-0"
           cardClass="border-brand-navy shadow-[-8px_8px_0_var(--color-brand-navy)] md:shadow-[-18px_17px_0_var(--color-brand-navy)]"
         >
@@ -330,7 +330,7 @@ function RecipesAndHacks() {
           word="Hacks"
           wordClass="text-accent md:left-[2.65vw] md:text-[#fbd0b8]"
           image={`${IMG}/hacks-box.webp`}
-          imageClass="ml-3 w-[20rem] max-w-none md:ml-[17%] md:w-[87.6%]"
+          imageClass="ml-3 w-[20rem] max-w-none md:ml-[7.7%] md:w-[87.6%]"
           cardOffset="-mt-[60vw] ml-10 mr-0 md:ml-[3%] md:mr-0 md:-mt-[12.3vw]"
           cardClass="border-accent-graphic shadow-[-8px_8px_0_#c54a00] md:shadow-[-18px_17px_0_#cc4c00]"
         >
