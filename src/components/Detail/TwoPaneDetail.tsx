@@ -448,6 +448,33 @@ export function AllergenWarning({
   );
 }
 
+/** Shown when the allergy/diet filter could only check part of an item (`dietaryCheck: "limited"`). */
+export function LimitedCheckNote() {
+  return (
+    <div
+      role="note"
+      className="flex items-start gap-2.5 rounded-2xl border p-3.5"
+      style={{
+        backgroundColor: "var(--color-missed-dose-surface)",
+        borderColor: "color-mix(in srgb, var(--color-status-over) 35%, transparent)",
+      }}
+    >
+      <span className="shrink-0">
+        <Icon name="alert" size={18} color="var(--color-status-over)" />
+      </span>
+      <div>
+        <p className="text-onb-body type-section-title text-text-primary">
+          We could not check all ingredients
+        </p>
+        <p className="mt-1 text-[13px] leading-5 type-meta text-text-secondary">
+          This one has no full ingredient list, so it was only checked against its name,
+          description and steps. Check it yourself before you eat it.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** Pick `limit` related items: same category first, then most shared tags, then catalogue order. */
 export function relatedItems<T extends { id: string; category?: string }>(
   current: T,

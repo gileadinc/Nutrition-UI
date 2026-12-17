@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { SELECTED_CHIP } from "@/components/styles";
 import {
   humanize,
+  isLimitedCheck,
   menuItemToHack,
   toHackVM,
   toRecipeVM,
@@ -152,6 +153,8 @@ interface Hit {
   minutes: number | null;
   tags: string[];
   to: string;
+  /** Not every ingredient could be checked against the user's allergies and diet. */
+  limitedCheck: boolean;
 }
 
 const hackToHit = (h: HackVM): Hit => ({
@@ -167,6 +170,7 @@ const hackToHit = (h: HackVM): Hit => ({
   minutes: null,
   tags: h.tags,
   to: `/hack/${h.id}`,
+  limitedCheck: isLimitedCheck(h),
 });
 
 const recipeToHit = (r: RecipeVM): Hit => ({
@@ -180,6 +184,7 @@ const recipeToHit = (r: RecipeVM): Hit => ({
   minutes: r.minutes,
   tags: r.tags,
   to: `/recipes/${r.id}`,
+  limitedCheck: isLimitedCheck(r),
 });
 
 function toHits(items: unknown[]): { hacks: Hit[]; recipes: Hit[] } {
@@ -725,6 +730,11 @@ function HitCard({
               </span>
             )}
           </span>
+          {hit.limitedCheck && (
+            <span className="mt-1 block text-[12px] type-meta text-text-secondary">
+              We could not check all ingredients.
+            </span>
+          )}
           {why.length > 0 && (
             <span className="mt-1 block truncate text-[12px] type-meta text-text-secondary">
               matched on {why.join(" · ")}

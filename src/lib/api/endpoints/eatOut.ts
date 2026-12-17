@@ -1,5 +1,6 @@
 import { authHeader } from "@/lib/auth";
 import { apiClient } from "../client";
+import { getPersonalized } from "./personalized";
 import type { FastHack, MenuItem, Paginated, Restaurant } from "../models";
 import { toQuery, type ListParams } from "./query";
 
@@ -29,11 +30,11 @@ export function getMenuItem(menuItemId: string): Promise<MenuItem> {
 
 /** Fast hacks ranked for the given goal (`params.goal`), best match first. */
 export function getRecommendations(params?: EatOutListParams): Promise<Paginated<FastHack>> {
-  return apiClient.get<Paginated<FastHack>>(`/api/eat-out/recommendations${toQuery(params)}`);
+  return getPersonalized<Paginated<FastHack>>(`/api/eat-out/recommendations${toQuery(params)}`);
 }
 
 export function listFastHacks(params?: EatOutListParams): Promise<Paginated<FastHack>> {
-  return apiClient.get<Paginated<FastHack>>(`/api/eat-out/fast-hacks${toQuery(params)}`);
+  return getPersonalized<Paginated<FastHack>>(`/api/eat-out/fast-hacks${toQuery(params)}`);
 }
 
 export function getFastHack(fastHackId: string): Promise<FastHack> {
@@ -43,9 +44,8 @@ export function getFastHack(fastHackId: string): Promise<FastHack> {
 }
 
 export function getSimilarFastHacks(fastHackId: string, limit = 4): Promise<FastHack[]> {
-  return apiClient
-    .get<FastHack[] | Paginated<FastHack>>(
-      `/api/eat-out/fast-hacks/${encodeURIComponent(fastHackId)}/similar${toQuery({ limit })}`,
-    )
+  return getPersonalized<FastHack[] | Paginated<FastHack>>(
+    `/api/eat-out/fast-hacks/${encodeURIComponent(fastHackId)}/similar${toQuery({ limit })}`,
+  )
     .then((res) => (Array.isArray(res) ? res : res.items));
 }

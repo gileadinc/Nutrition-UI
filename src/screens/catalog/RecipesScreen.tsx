@@ -30,7 +30,7 @@ import { recipeNutrition, useCustomRecipes } from "@/lib/store/customRecipes";
 import { RECIPE_FILTER, dietaryMatch, fitFor } from "@/lib/nutrition";
 import { useDayBudget, useProfile, useAllRecipes, useSaved } from "@/lib/store";
 import { getErrorMessage } from "@/lib/api";
-import { toRecipeVM, type RecipeVM } from "./adapt";
+import { isLimitedCheck, toRecipeVM, type RecipeVM } from "./adapt";
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -266,8 +266,9 @@ export function RecipesScreen() {
       </FilterSection>
       {allergies.length > 0 && (
         <p className="my-4 rounded-xl bg-missed-dose-surface p-3 text-onb-meta type-meta text-text-primary">
-          Recipes naming {allergies.length === 1 ? "your allergen" : "your allergens"} are flagged
-          on the recipe itself. We can&apos;t confirm anything is free of them.
+          Recipes that conflict with your {allergies.length === 1 ? "allergy" : "allergies"} or diet
+          are hidden. We can&apos;t confirm any recipe is free of {allergies.length === 1 ? "it" : "them"}, so
+          check the ingredients yourself.
         </p>
       )}
     </>
@@ -284,6 +285,7 @@ export function RecipesScreen() {
       badge={r.badge || undefined}
       meta={`${r.calories} kcal · ${r.protein}g protein`}
       fit={fitFor(r, budget)}
+      limitedCheck={isLimitedCheck(r)}
       saved={saved.isSaved("recipe", r.id)}
       onSave={() =>
         void saved.toggle({

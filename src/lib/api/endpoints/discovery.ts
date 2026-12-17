@@ -1,6 +1,7 @@
 import { apiClient } from "../client";
 import { authHeader } from "@/lib/auth";
-import type { GuestHome, HomeFeed } from "../models";
+import type { GuestHome, HomeFeed, Personalization } from "../models";
+import { getPersonalized } from "./personalized";
 import { toQuery } from "./query";
 
 export interface DiscoveryParams {
@@ -25,6 +26,8 @@ export interface DiscoveryParams {
   minProtein?: number;
   page?: number;
   limit?: number;
+  /** `false` shows everything, ignoring the signed-in user's saved allergies and diet. */
+  personalized?: boolean;
 }
 
 export function getGuestHome(params?: DiscoveryParams): Promise<GuestHome> {
@@ -67,6 +70,8 @@ export function getFeatureGate(featureKey: string): Promise<FeatureGate> {
 export interface DiscoverySearchResult {
   items: unknown[];
   pagination?: unknown;
+  /** What the allergy/diet filter did; recipes, Fast Hacks and menu items are filtered, restaurants are not. */
+  personalization?: Personalization;
   suggestions: string[];
   /** What the backend understood from a natural-language query ("under 500 calories at chipotle"). */
   extractedFilters?: ExtractedFilters;
@@ -108,7 +113,7 @@ export interface ExtractedFilters {
 }
 
 export function searchDiscovery(params: DiscoveryParams): Promise<DiscoverySearchResult> {
-  return apiClient.get<DiscoverySearchResult>(`/api/discovery/search${toQuery(params)}`);
+  return getPersonalized<DiscoverySearchResult>(`/api/discovery/search${toQuery(params)}`);
 }
 
 export function getFilters(): Promise<unknown> {

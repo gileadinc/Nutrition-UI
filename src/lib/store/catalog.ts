@@ -49,6 +49,8 @@ export async function fetchAllPages<T>(
       totalPages: 1,
       hasNextPage: false,
     },
+    // Same on every page, so the last one stands for the whole list.
+    personalization: last?.personalization,
   };
 }
 

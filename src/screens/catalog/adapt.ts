@@ -5,7 +5,7 @@
  * everything here is computed from what the backend actually returns.
  */
 
-import type { FastHack, MenuItem, Recipe } from "@/lib/api";
+import type { DietaryCheck, FastHack, MenuItem, Recipe } from "@/lib/api";
 import { HACK_FILTER, RECIPE_FILTER } from "@/lib/nutrition";
 
 const num = (v: unknown, fallback = 0) =>
@@ -41,7 +41,16 @@ export interface RecipeVM {
   /** Star average and count, when the API returned them (list + detail do). */
   averageRating: number | null;
   ratingCount: number;
+  /** Set by the backend when the allergy/diet filter applied; `limited` = not every ingredient could be checked. */
+  dietaryCheck: DietaryCheck | null;
 }
+
+const checkOf = (v: unknown): DietaryCheck | null =>
+  v === "ingredients" || v === "limited" ? v : null;
+
+/** True when only part of an item could be checked against the user's allergies and diet. */
+export const isLimitedCheck = (item: { dietaryCheck: DietaryCheck | null }) =>
+  item.dietaryCheck === "limited";
 
 export function toRecipeVM(r: Recipe): RecipeVM {
   const goalTags = r.goalTags ?? [];
@@ -80,6 +89,7 @@ export function toRecipeVM(r: Recipe): RecipeVM {
     tags,
     averageRating: typeof r.averageRating === "number" ? r.averageRating : null,
     ratingCount: num(r.ratingCount),
+    dietaryCheck: checkOf(r.dietaryCheck),
   };
 }
 
@@ -108,6 +118,7 @@ export interface HackVM {
   why: string;
   /** The order this hack replaces, when the API knows it. */
   usual: { name: string; calories: number; protein: number } | null;
+  dietaryCheck: DietaryCheck | null;
 }
 
 function usualOf(h: FastHack): HackVM["usual"] {
@@ -167,10 +178,13 @@ export function toHackVM(h: FastHack, menu?: MenuItem | null): HackVM {
       goalTags,
       distanceMi: typeof h.distanceMiles === "number" ? h.distanceMiles : null,
     }),
-    orderScript: menu?.whatToOrder ?? [],
+    orderScript:
+      menu?.whatToOrder ??
+      (Array.isArray(h.orderScript) ? h.orderScript.filter((l) => typeof l === "string") : []),
     swaps: menu?.swaps ?? [],
     why: str(menu?.whyThisWorks),
     usual: usualOf(h),
+    dietaryCheck: checkOf(h.dietaryCheck) ?? checkOf(menu?.dietaryCheck),
   };
 }
 
@@ -189,6 +203,7 @@ export function menuItemToHack(m: MenuItem): HackVM {
       restaurantId: m.restaurantId,
       carbs: m.carbs,
       fat: m.fat,
+      dietaryCheck: m.dietaryCheck,
     },
     m,
   );

@@ -125,12 +125,12 @@ export function DietaryPreferencesScreen() {
   return (
     <ProfileLayout
       title="Food preferences"
-      subtitle="Saved as you tap. Used to rank and flag what you see."
+      subtitle="Saved as you tap. Recipes and Fast Hacks that conflict with these are hidden."
     >
       <FormSection
         title="Diet"
         action={count(diet.length)}
-        description="Matching hacks and recipes rank first. Nothing is hidden."
+        description="Vegetarian, vegan, pescatarian, halal, kosher and “-free” diets hide food that doesn’t fit. Other choices, like high-protein, don’t hide anything."
       >
         <ChipPicker
           label="Diet"
@@ -148,8 +148,10 @@ export function DietaryPreferencesScreen() {
           <div className="flex items-start gap-2.5 rounded-xl bg-missed-dose-surface p-3 text-text-primary">
             <Icon name="alert" size={16} color="var(--color-text-secondary)" />
             <p className="min-w-0 flex-1 type-meta text-[13px] leading-5">
-              We flag recipes whose ingredients name something you avoid. We can&apos;t confirm a
-              recipe is free of anything — always check the packaging and ask the restaurant.
+              We hide recipes and Fast Hacks that name something you avoid. We match on words, so we
+              can&apos;t see unlisted ingredients, cross-contamination or a restaurant&apos;s recipe
+              changes. This is not a guarantee a dish is safe — check the packaging and ask the
+              restaurant.
             </p>
           </div>
         }
