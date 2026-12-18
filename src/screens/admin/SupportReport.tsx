@@ -158,7 +158,7 @@ export function SupportReport({ initialTopic, onBack }: { initialTopic: Topic; o
           </label>
           <label className={LABEL}>
             Page or feature *
-            <input value={form.page} onChange={set("page")} maxLength={200} required placeholder="e.g. Image Studio" className={cn(FIELD, "mt-1")} />
+            <input value={form.page} onChange={set("page")} maxLength={200} required placeholder="e.g. ForkStudio, Recipe editor, Sign-in" className={cn(FIELD, "mt-1")} />
           </label>
         </div>
         <details className="rounded-xl border border-border-default px-3 py-2">

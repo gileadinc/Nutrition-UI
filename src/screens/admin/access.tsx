@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 /** The two-column page the console's signed-out screens share. */
 export function AccessFrame({ title, body, aside, children }: { title: string; body: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center bg-brand-cream px-4 py-10 md:px-8">
+    <main id="main-content" className="flex min-h-dvh items-center bg-background-base px-4 py-10 md:px-8">
       <div className="mx-auto grid w-full max-w-4xl items-center gap-10 md:grid-cols-[1fr_minmax(0,400px)] md:gap-16">
         <section>
           <div className="flex items-center gap-2">
@@ -23,7 +23,7 @@ export function AccessFrame({ title, body, aside, children }: { title: string; b
         </section>
         {children}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -49,7 +49,7 @@ export function AccessCard({ icon, title, intro, onSubmit, children }: { icon: I
 
 export function SubmitButton({ busy, children, busyLabel }: { busy: boolean; children: ReactNode; busyLabel: string }) {
   return (
-    <button type="submit" disabled={busy} className="mt-5 h-10 w-full rounded-xl bg-primary text-sm type-button text-white transition-colors enabled:hover:bg-primary-hover disabled:opacity-60">
+    <button type="submit" disabled={busy} className="mt-5 min-h-11 w-full rounded-full bg-primary text-sm type-button text-white transition-colors enabled:hover:bg-primary-hover disabled:opacity-60">
       {busy ? busyLabel : children}
     </button>
   );
@@ -81,7 +81,7 @@ export function Field({ label, icon, type, value, onChange, autoComplete, placeh
       </div>
       <div
         className={cn(
-          "flex h-11 items-center gap-2 rounded-xl border bg-brand-cream px-3 text-text-secondary",
+          "flex h-11 items-center gap-2 rounded-xl border bg-background-base px-3 text-text-secondary",
           "focus-within:ring-[3px]",
           error
             ? "border-error-red focus-within:ring-error-red/15"

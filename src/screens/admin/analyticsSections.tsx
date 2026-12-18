@@ -2,12 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Icon, type IconName } from "@/components/Icon";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { useApiResource } from "@/lib/hooks";
-import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BarList, ChangeText, duration, EmptyNote, num, Panel, pct, shortDate, type RangeDays } from "./analyticsUi";
+import { ChangeText, EmptyNote, num, pct, shortDate, type RangeDays } from "./analyticsUi";
 import { CARD, Segmented } from "./ui";
 
 /** Pills that jump to the sections of a long report. */
@@ -34,13 +32,13 @@ export function SectionNav({ items }: { items: [string, string][] }) {
   );
 }
 
-export function Section({ id, title, description, aside, children }: { id: string; title: string; description: string; aside?: ReactNode; children: ReactNode }) {
+export function Section({ id, title, description, aside, children }: { id: string; title: string; description?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-label={title} className="flex scroll-mt-4 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-brand-navy">{title}</h2>
-          <p className="max-w-2xl text-xs text-text-secondary">{description}</p>
+          {description && <p className="max-w-2xl text-xs text-text-secondary">{description}</p>}
         </div>
         {aside}
       </div>
@@ -154,130 +152,5 @@ export function MetricExplorer({ summary, daily, days }: { summary: analytics.Pe
         <TrendChart data={daily} metric={metric} title={`${METRIC[metric]}, last ${days} days`} days={days} change={summary?.[metric]} />
       </div>
     </div>
-  );
-}
-
-const area = (path: string) => (/^\/(fast-hacks|hack)(\/|$)/.test(path) ? "HackThis!" : /^\/recipes(\/|$)/.test(path) ? "CookThis!" : null);
-
-/** HackThis and CookThis, worked out from the page views the app records. */
-export function PageUse({ days }: { days: RangeDays }) {
-  const pages = useApiResource(() => analytics.pageViews({ days, limit: 100 }), [days], { cacheKey: `admin.people.pages.${days}` });
-  return (
-    <div className="grid gap-4 xl:grid-cols-3">
-      <Panel title="Which gets opened more" res={pages}>
-        {(d) => {
-          const rows = ["HackThis!", "CookThis!"].map((name) => {
-            const mine = d.items.filter((p) => area(p.path) === name);
-            return { name, views: mine.reduce((n, p) => n + p.views, 0), time: mine.reduce((n, p) => n + p.views * (p.averageTimeSeconds ?? 0), 0) };
-          });
-          const total = rows.reduce((n, r) => n + r.views, 0);
-          return total ? (
-            <BarList rows={rows.map((r) => ({ label: r.name, value: r.views, share: (r.views / total) * 100 }))} />
-          ) : (
-            <EmptyNote>No HackThis! or CookThis! pages were opened in this period.</EmptyNote>
-          );
-        }}
-      </Panel>
-      <Panel title="Where the time goes" res={pages}>
-        {(d) => {
-          const rows = d.items
-            .filter((p) => p.averageTimeSeconds)
-            .map((p) => ({ label: p.path, total: p.views * p.averageTimeSeconds!, average: p.averageTimeSeconds! }))
-            .sort((a, b) => b.total - a.total)
-            .slice(0, 6);
-          return rows.length ? (
-            <ul className="divide-y divide-border-divider text-xs">
-              {rows.map((r) => (
-                <li key={r.label} className="flex justify-between gap-3 py-1.5">
-                  <span className="truncate text-text-primary">{r.label}</span>
-                  <span className="shrink-0 tabular-nums text-text-secondary">{duration(r.average)} a visit</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyNote>No time on page recorded in this period.</EmptyNote>
-          );
-        }}
-      </Panel>
-      <Panel title="Most visited pages" res={pages}>
-        {(d) =>
-          d.items.length ? (
-            <ul className="divide-y divide-border-divider text-xs">
-              {d.items.slice(0, 6).map((p) => (
-                <li key={p.path} className="flex justify-between gap-3 py-1.5">
-                  <span className="truncate text-text-primary">{p.path}</span>
-                  <span className="shrink-0 tabular-nums text-text-secondary">
-                    {num(p.views)} views · {num(p.people)} people
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyNote>No pages viewed in this period.</EmptyNote>
-          )
-        }
-      </Panel>
-    </div>
-  );
-}
-
-/** A summary of one area of the console, linking to its full page. */
-export function AreaCard({
-  title,
-  icon,
-  to,
-  headline,
-  metrics,
-  highlights,
-}: {
-  title: string;
-  icon: IconName;
-  to: string;
-  headline: string;
-  metrics: { label: string; value: string; change?: analytics.Change }[];
-  highlights: { label: string; detail: string; to: string }[];
-}) {
-  return (
-    <section aria-label={`${title} summary`} className={cn(CARD, "flex h-full flex-col")}>
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-[var(--admin-icon-well)] text-[var(--admin-icon-well-ink)]">
-            <Icon name={icon} size={17} />
-          </span>
-          <h3 className="text-[17px] font-bold text-brand-navy">{title}</h3>
-        </div>
-        <Link to={to} className="text-[13px] font-semibold text-text-primary hover:underline">
-          Open {title} →
-        </Link>
-      </header>
-      <p className="mt-3 text-sm font-medium leading-snug text-text-primary">{headline}</p>
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-y border-border-divider py-3.5">
-        {metrics.map((m) => (
-          <div key={m.label} className="min-w-0">
-            <dt className="truncate text-xs text-text-secondary">{m.label}</dt>
-            <dd className="mt-1 text-[22px] type-numeral leading-none text-text-primary">{m.value}</dd>
-            <ChangeText c={m.change} suffix="vs before" />
-          </div>
-        ))}
-      </dl>
-      {highlights.length > 0 && (
-        <>
-          <p className="mt-3 text-[11px] font-semibold text-accent-ink">Worth a look</p>
-          <ul className="divide-y divide-border-divider">
-            {highlights.map((h) => (
-              <li key={h.label}>
-                <Link to={h.to} className="group flex items-center gap-3 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-text-primary group-hover:underline">{h.label}</span>
-                    <span className="block text-xs text-text-secondary">{h.detail}</span>
-                  </span>
-                  <span aria-hidden>→</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
   );
 }

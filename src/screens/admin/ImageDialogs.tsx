@@ -321,7 +321,7 @@ export function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSave
         }}
         className={cn(
           "grid h-56 w-full place-items-center overflow-hidden rounded-xl border border-dashed text-sm",
-          drag ? "border-focus bg-navy-soft" : "border-border-default bg-brand-cream",
+          drag ? "border-focus bg-navy-soft" : "border-border-default bg-background-base",
         )}
       >
         {file ? (
