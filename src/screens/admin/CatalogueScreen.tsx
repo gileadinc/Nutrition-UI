@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
-import { adminApi, getErrorMessage, type AdminItem } from "@/lib/api";
+import { adminApi, getErrorMessage, type AdminContentKind, type AdminItem } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link, useNavigate, useSearchParams } from "@/lib/nav";
@@ -20,6 +20,8 @@ import { Button } from "./primitives";
 import { SideSheet } from "./SideSheet";
 import { BTN_DARK, BTN_LIGHT, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
+const LIST_KINDS: AdminContentKind[] = ["restaurants", "menu-items"];
+
 type Filter = "all" | "attention" | "review" | "ready" | "live" | "noimage";
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -33,26 +35,25 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 export function CatalogueScreen() {
   const [params, setParams] = useSearchParams();
-  const type = contentType(params.get("type"));
+  // Recipes and Fast Hacks live in ForkStudio (same route, no restaurants/menu-items type); this list is for the rest.
+  const type = contentType(LIST_KINDS.includes(params.get("type") as AdminContentKind) ? params.get("type") : "restaurants");
   // Counts for the tabs and the overview strip.
   const all = useCatalogue();
   const waiting = all.data ? entries(all.data).filter((e) => statusOf(e.item) === "IN_REVIEW").length : null;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Content"
-        subtitle="Manage recipes, fast hacks, restaurants and menu items."
+        title="Restaurants & menu items"
+        subtitle="Manage the restaurants and menu items that Fast Hacks are built on. Recipes and Fast Hacks are in Content."
         actions={
           <>
-            {type.kind !== "recipes" && type.kind !== "fast-hacks" && (
-              <Link to={ROUTES.adminCatalogueNew(type.kind)} className={BTN_LIGHT}>
-                <Icon name="plusSign" size={14} /> New {type.singular}
-              </Link>
-            )}
-            <Link to={ROUTES.adminImport} className={BTN_LIGHT}>
-              Bulk import
+            <Link to={ROUTES.adminCatalogueNew(type.kind)} className={BTN_LIGHT}>
+              <Icon name="plusSign" size={14} /> New {type.singular}
             </Link>
-            <Link to={ROUTES.adminCreate} className={BTN_DARK}>
+            <Link to={ROUTES.adminCatalogue} className={BTN_LIGHT}>
+              Recipes &amp; Fast Hacks
+            </Link>
+            <Link to={`${ROUTES.adminCatalogue}?create=1`} className={BTN_DARK}>
               <Icon name="plusSign" size={14} /> Create content
             </Link>
           </>
@@ -72,13 +73,13 @@ export function CatalogueScreen() {
       </p>
       <section aria-label="Content library" className="rounded-2xl border border-border-default bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
-          <h2 className="text-lg type-display text-text-primary">Content library</h2>
-          <Link to={`${ROUTES.adminStudio}?tab=library`} className="text-[13px] type-button text-brand-navy hover:underline">
+          <h2 className="text-lg type-display text-text-primary">Restaurants &amp; menu items</h2>
+          <Link to={`${ROUTES.adminCatalogue}?view=library`} className="text-[13px] type-button text-brand-navy hover:underline">
             Media library ↗
           </Link>
         </div>
         <div role="tablist" aria-label="Content type" className="flex gap-5 overflow-x-auto border-b border-border-divider px-5 pt-3">
-          {CONTENT_TYPES.map((t) => (
+          {CONTENT_TYPES.filter((t) => LIST_KINDS.includes(t.kind)).map((t) => (
             <button
               key={t.kind}
               type="button"
@@ -381,7 +382,7 @@ function Row({
         {item.imageUrl ? (
           <span className="text-xs text-positive-ink">Added</span>
         ) : (
-          <Link to={`${ROUTES.adminStudio}?for=${type.kind}:${item.id}`} className="text-xs font-semibold text-brand-navy hover:underline">
+          <Link to={ROUTES.adminCatalogueItem(type.kind, item.id)} className="text-xs font-semibold text-brand-navy hover:underline">
             {img ? "Not published ↗" : "Needs photo ↗"}
           </Link>
         )}

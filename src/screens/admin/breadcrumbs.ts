@@ -9,8 +9,19 @@ const KIND: Record<string, string> = {
   "menu-items": "Menu items",
 };
 
-/** Where an /admin path sits in the console. The last crumb is the current page and has no link. */
-export function crumbsFor(pathname: string): Crumb[] {
+/** What ForkStudio's `?view=` values are called. A `?create=` value means its create flow is open. */
+const STUDIO_VIEW: Record<string, string> = {
+  "image-studio": "Image studio",
+  library: "Library",
+  bulk: "Bulk import",
+};
+
+/**
+ * Where an /admin path sits in the console. The last crumb is the current page and has no link.
+ * `search` is the query string (with or without the leading "?"): ForkStudio, at /admin/catalogue,
+ * shows its current view there.
+ */
+export function crumbsFor(pathname: string, search = ""): Crumb[] {
   const [, page, second, third] = pathname.split("/").filter(Boolean);
   const content: Crumb = { label: "Content", to: ROUTES.adminCatalogue };
   if (!page) return [{ label: "Overview" }];
@@ -35,7 +46,12 @@ export function crumbsFor(pathname: string): Crumb[] {
     case "images":
       return [content, { label: "Image studio" }];
     case "catalogue": {
-      if (!second) return [content];
+      if (!second) {
+        const params = new URLSearchParams(search);
+        const view = STUDIO_VIEW[params.get("view") ?? ""];
+        if (view) return [content, { label: view }];
+        return params.get("create") ? [content, { label: "Create" }] : [content];
+      }
       const kind = { label: KIND[second] ?? "Content", to: `${ROUTES.adminCatalogue}?type=${second}` };
       if (!third) return [content, kind];
       const dish = second === "recipes" || second === "fast-hacks";

@@ -70,11 +70,15 @@ function fromItem(item: AdminItem): HackOrder {
   };
 }
 
-export function useHackMenuItem(enabled: boolean, hack: AdminItem | null, restaurants: AdminItem[]) {
+/**
+ * `seedItem`: the menu item of a Fast Hack being copied. Its order and nutrition start in this hack's
+ * edits (so they are saved as a new menu item, never onto the source's).
+ */
+export function useHackMenuItem(enabled: boolean, hack: AdminItem | null, restaurants: AdminItem[], seedItem: AdminItem | null = null) {
   const linkedId = typeof hack?.menuItemId === "string" ? hack.menuItemId : "";
   const [menuItemId, setMenuItemId] = useState(linkedId);
   const existing = useApiResource(() => adminApi.get("menu-items", linkedId), [linkedId], { enabled: enabled && !!linkedId });
-  const [edits, setEdits] = useState<HackOrder | null>(null);
+  const [edits, setEdits] = useState<HackOrder | null>(() => (seedItem ? fromItem(seedItem) : null));
   const saved = existing.data ? fromItem(existing.data) : EMPTY;
   const order = edits ?? saved;
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);

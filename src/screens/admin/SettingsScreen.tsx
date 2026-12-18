@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { adminImagesApi } from "@/lib/api";
+import { useSession } from "@/lib/auth";
 import { useApiResource } from "@/lib/hooks";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { Button } from "./primitives";
+import { Button, Field, Input } from "./primitives";
+import { NAME_MAX, saveDisplayName, useDisplayName } from "./shell/preferences";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type AdminSettings, type RuleKey } from "./settingsStore";
 import { CARD, Chip, EmptyNote, FIELD } from "./ui";
 
@@ -39,6 +41,7 @@ const ALWAYS: [string, string[]][] = [
 ];
 
 const SECTIONS = [
+  { id: "profile", label: "Your profile" },
   { id: "publishing", label: "Publishing rules" },
   { id: "new-content", label: "New content" },
   { id: "images", label: "Images" },
@@ -94,6 +97,8 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
         </nav>
 
         <div className="flex flex-col gap-4">
+          <ProfilePanel />
+
           <section id="publishing" className={cn(CARD, "scroll-mt-4")}>
             <h2 className="text-[15px] type-display text-brand-navy">Publishing rules</h2>
             <p className="text-xs text-text-secondary">
@@ -169,7 +174,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
             </div>
             <div className="mt-3">
               <EmptyNote>
-                This text is a reminder for people. It doesn’t change generated images — generation always uses the fixed house style shown on the Studio’s Style tab.
+                This text is a reminder for people. It doesn’t change generated images — generation always uses the fixed house style set in the image studio.
               </EmptyNote>
             </div>
             <div className="mt-5 border-t border-border-divider pt-4">
@@ -193,6 +198,75 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
   );
 }
 
+/**
+ * The name shown in the account menu. Saved straight away in this browser (it has no effect on the
+ * real account), so it isn't part of the Save/Discard form above.
+ */
+function ProfilePanel() {
+  const { email } = useSession();
+  const saved = useDisplayName();
+  const [edit, setEdit] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  const value = edit ?? saved;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const result = saveDisplayName(value);
+    if (result.ok) {
+      setEdit(null);
+      setFeedback({ error: false, message: value.trim() ? "Name saved in this browser." : "Name cleared. The account menu shows your email name." });
+    } else setFeedback({ error: true, message: result.message });
+  }
+
+  return (
+    <section id="profile" aria-labelledby="profile-title" className={cn(CARD, "scroll-mt-4")}>
+      <h2 id="profile-title" className="text-[15px] type-display text-brand-navy">
+        Your profile
+      </h2>
+      <p className="text-xs text-text-secondary">
+        The name shown in your account menu. It’s saved in this browser and doesn’t change your account.
+      </p>
+      <form onSubmit={submit} noValidate className="mt-4">
+        <Field
+          label="Display name"
+          htmlFor="admin-display-name"
+          error={feedback?.error ? feedback.message : undefined}
+          hint={email ? `Signed in as ${email}. Leave it empty to show the name from your email.` : undefined}
+        >
+          <Input
+            id="admin-display-name"
+            autoComplete="name"
+            maxLength={NAME_MAX}
+            value={value}
+            onChange={(e) => {
+              setEdit(e.target.value);
+              setFeedback(null);
+            }}
+            className="max-w-md"
+          />
+        </Field>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button type="submit" size="sm" disabled={edit === null || edit.trim() === saved}>
+            Save name
+          </Button>
+          {feedback && !feedback.error && (
+            <p role="status" className="text-xs font-medium text-text-primary">
+              {feedback.message}
+            </p>
+          )}
+        </div>
+      </form>
+      <p className="mt-4 border-t border-border-divider pt-3 text-xs text-text-secondary">
+        To change your password,{" "}
+        <Link to={ROUTES.adminForgotPassword} className="font-semibold text-brand-navy underline">
+          reset it by email
+        </Link>
+        .
+      </p>
+    </section>
+  );
+}
+
 /** The model the image service is actually using, read from its config. */
 function ImageModelSummary() {
   const cfg = useApiResource(() => adminImagesApi.getConfig(), []);
@@ -206,9 +280,9 @@ function ImageModelSummary() {
         {label(activeModelKey)} <span className="text-text-secondary">· backup {label(fallbackModelKey)}</span>
       </p>
       <p className="text-[11px] text-text-secondary">
-        Change it on the Studio’s{" "}
-        <Link to={`${ROUTES.adminStudio}?tab=style`} className="underline">
-          Style tab
+        Change it in the{" "}
+        <Link to={`${ROUTES.adminCatalogue}?view=image-studio`} className="underline">
+          image studio
         </Link>
         .
       </p>

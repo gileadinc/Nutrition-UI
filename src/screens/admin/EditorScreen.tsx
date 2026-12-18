@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { adminApi, adminImagesApi, getErrorMessage, type AdminContentKind, type AdminItem, type NutritionResult } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
-import { Link, useNavigate } from "@/lib/nav";
+import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { fetchAllPages } from "@/lib/store/catalog";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ import { buildPayload, contentType, itemName, toFormValues, type ContentType, ty
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
 import { linkPlaceholder, placeholderFor, useLibrary, type LibraryImage } from "./imageLibrary";
 import { CreatorFlow } from "./creator/CreatorFlow";
+import { NewCard } from "./forkstudio/NewCard";
 import { NutritionCalculator } from "./NutritionCalculator";
 import type { RecipeContext } from "./imagePrompt";
 import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog, type GeneratedDraftImage } from "./ImageDialogs";
@@ -26,6 +27,7 @@ import { BTN_DARK, BTN_LIGHT, CARD, FIELD, Loading, StatusBadge } from "./ui";
 /** /admin/catalogue/[kind]/new and /admin/catalogue/[kind]/[id]. */
 export function EditorScreen({ kind, id }: { kind: string; id: string | null }) {
   const type = contentType(kind);
+  const [params] = useSearchParams();
   const item = useApiResource(() => adminApi.get(type.kind, id!), [type.kind, id], { enabled: id !== null });
   if (id !== null && item.error) {
     return (
@@ -42,8 +44,10 @@ export function EditorScreen({ kind, id }: { kind: string; id: string | null }) 
   if (id !== null && !item.data) return <Loading />;
   const data = id === null ? null : item.data;
   // Recipes and Fast Hacks use the six-step creator; restaurants and menu items keep the form below.
-  if (type.kind === "recipes" || type.kind === "fast-hacks") return <CreatorFlow key={id ?? "new"} type={type} item={data} />;
-  return <Editor key={id ?? "new"} type={type} item={data} />;
+  if (type.kind === "recipes" || type.kind === "fast-hacks") {
+    return id === null ? <NewCard type={type} /> : <CreatorFlow key={id} type={type} item={data} />;
+  }
+  return <Editor key={id ?? "new"} type={type} item={data} typedName={id === null ? (params.get("title")?.trim() ?? "") : ""} />;
 }
 
 function useRestaurants(enabled: boolean) {
@@ -65,7 +69,7 @@ export interface LinkedRecord {
 }
 
 /** Form state, saving, submitting, publishing and deleting for one catalogue item. */
-export function useItemEditor(type: ContentType, item: AdminItem | null, linked?: LinkedRecord) {
+export function useItemEditor(type: ContentType, item: AdminItem | null, linked?: LinkedRecord, seed?: Partial<FormValues>) {
   const navigate = useNavigate();
   const settings = useAdminSettings();
   const library = useLibrary();
@@ -74,7 +78,8 @@ export function useItemEditor(type: ContentType, item: AdminItem | null, linked?
     if (!item && "category" in v && type.kind === "recipes") v.category = settings.defaultCategory;
     return v;
   });
-  const [values, setValues] = useState(initial);
+  // A seeded new item (a copy of a template) starts unsaved: its values differ from the blank form.
+  const [values, setValues] = useState<FormValues>(() => (!item && seed ? ({ ...initial, ...seed } as FormValues) : initial));
   // Kept here (not in the calculator) so it survives Back / Next between steps.
   const [nutritionResult, setNutritionResult] = useState<NutritionResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -261,13 +266,13 @@ export function useItemEditor(type: ContentType, item: AdminItem | null, linked?
   };
 }
 
-function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
+function Editor({ type, item, typedName = "" }: { type: ContentType; item: AdminItem | null; typedName?: string }) {
   const steps = EDITOR_STEPS[type.kind];
   const {
     values, setValues, set, nutritionResult, setNutritionResult, busy, error, setPendingImage,
     pendingGenerated, setPendingGenerated, confirmDelete, setConfirmDelete, restaurants, settings, placeholder, reqs,
     missing, dirty, status, name, run: runAction, remove,
-  } = useItemEditor(type, item);
+  } = useItemEditor(type, item, undefined, typedName ? { [type.nameKey]: typedName } : undefined);
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -298,7 +303,7 @@ function Editor({ type, item }: { type: ContentType; item: AdminItem | null }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
-      <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-brand-cream px-4 py-3 md:-mx-6 md:px-6">
+      <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-background-base px-4 py-3 md:-mx-6 md:px-6">
         <Link
           to={ROUTES.adminCatalogue + `?type=${type.kind}`}
           aria-label="Back to the catalogue"

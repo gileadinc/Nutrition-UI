@@ -247,13 +247,16 @@ export function SupportScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Support" subtitle="Report a problem or ask for help." />
 
-      <section className="relative overflow-hidden rounded-2xl bg-brand-navy px-6 py-6 text-white">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">Help center</p>
-        <h2 className="mt-1 text-2xl font-bold">What can we help with?</h2>
-        <p className="text-sm text-white/80">Tell us what happened and where you saw it.</p>
-        <button type="button" onClick={() => setReporting("bug")} className="mt-4 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-brand-navy">
-          Report an issue →
-        </button>
+      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-primary-hover px-6 py-7 text-white sm:px-9 sm:py-9">
+        <span aria-hidden className="pointer-events-none absolute -right-8 top-1/2 -z-10 -translate-y-1/2 -rotate-12 text-accent opacity-10">
+          <Icon name="flag" size={220} />
+        </span>
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-accent">Help center</p>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">What can we help with?</h2>
+        <p className="mt-2 text-sm text-white/85">Tell us what happened and where you saw it.</p>
+        <Button variant="secondary" onClick={() => setReporting("bug")} className="mt-5 min-h-11 border-white bg-white px-5 text-brand-navy hover:bg-white/90">
+          Report an issue <span aria-hidden>→</span>
+        </Button>
       </section>
 
       <section aria-labelledby="support-topics">
@@ -261,7 +264,7 @@ export function SupportScreen() {
         <ul className="grid gap-3 sm:grid-cols-3">
           {TOPICS.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => setReporting(t.id)} className="flex size-full flex-col items-start rounded-xl border border-border-default bg-white p-4 text-left hover:bg-navy-soft">
+              <button type="button" onClick={() => setReporting(t.id)} className="flex size-full flex-col items-start rounded-2xl border border-border-default bg-white p-4 text-left hover:border-primary hover:bg-background-warm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                 <span className="flex w-full items-center justify-between text-brand-navy">
                   <span className="grid size-8 place-items-center rounded-lg bg-[var(--admin-icon-well)]">
                     <Icon name={t.icon} size={16} />

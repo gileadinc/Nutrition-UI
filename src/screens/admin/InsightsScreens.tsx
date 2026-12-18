@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Icon } from "@/components/Icon";
 import type { AdminContentKind } from "@/lib/api";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { ROUTES } from "@/lib/constants/routes";
@@ -14,7 +13,12 @@ import { BarList, EmptyNote, Panel, PeriodPicker, pct, percent, num, RefreshButt
 import { Section, SectionNav } from "./analyticsSections";
 import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
 import { fmt, LiveTotals } from "./liveAnalytics";
-import { BTN_DARK, CARD, CHART_COLORS, CHART_OTHER, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
+import { CountColumns } from "./analytics/CountColumns";
+import { ContentLeaders } from "./analytics/Highlights";
+import { strongestSaveRate } from "./analytics/highlightMetrics";
+import { MissingSearches } from "./analytics/MissingSearches";
+import { useContentLeaders } from "./analytics/useContentLeaders";
+import { CARD, CHART_COLORS, CHART_OTHER, DonutWithLegend, Loading, PageHeader, SectionTitle, Segmented, StatCard, type Slice } from "./ui";
 
 /** The four validated identity hues for the first ranks; anything past them is the neutral "other" tone. */
 const rankColor = (i: number) => (i < CHART_COLORS.length ? CHART_COLORS[i] : CHART_OTHER);
@@ -67,7 +71,7 @@ function RankedBars({ data, metric }: { data: { name: string; value: number; to:
   );
 }
 
-function TopItems({ title, metric, res, foot }: { title: string; metric: "views" | "saves"; res: ApiResource<analytics.ContentAnalytics>; foot: string }) {
+function TopItems({ title, metric, res, foot }: { title: string; metric: "views" | "saves"; res: ApiResource<analytics.ContentAnalytics>; foot?: string }) {
   return (
     <Panel title={title} res={res}>
       {(d) => {
@@ -80,7 +84,7 @@ function TopItems({ title, metric, res, foot }: { title: string; metric: "views"
               </p>
             )}
             <RankedBars data={data} metric={metric} />
-            <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">{foot}</p>
+            {foot && <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">{foot}</p>}
           </>
         );
       }}
@@ -130,7 +134,7 @@ export function ContentInsightsScreen() {
   const cat = useCatalogue();
   const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 10 }), [days], { cacheKey: `admin.content.content.${days}` });
   const restaurants = useApiResource(() => analytics.restaurantAnalytics({ days, sort: "mentions", limit: 8 }), [days], { cacheKey: `admin.content.restaurants.${days}` });
-  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 8 }), [days], { cacheKey: `admin.content.empty.${days}` });
+  const empty = useApiResource(() => analytics.emptySearches({ days, limit: 30 }), [days], { cacheKey: `admin.content.empty.${days}` });
   const topRecipes = useApiResource(() => analytics.contentAnalytics({ days, kind: "recipe", sort: metric, order: "desc", limit: 6 }), [days, metric], {
     cacheKey: `admin.content.top.recipe.${metric}.${days}`,
   });
@@ -174,17 +178,27 @@ export function ContentInsightsScreen() {
     [cat.data],
   );
 
-  const hacksPerRestaurant: Slice[] = useMemo(() => {
-    const counts = new Map<string, number>();
-    (cat.data?.["fast-hacks"] ?? []).forEach((h) => {
-      const name =
-        String(h.restaurantName ?? "") ||
-        (cat.data?.restaurants.find((r) => r.id === h.restaurantId)?.name as string) ||
-        "No restaurant";
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+  /** Each fast hack’s restaurant, and a count per restaurant that includes restaurants with no hacks. */
+  const { hackRestaurants, hacksPerRestaurant } = useMemo(() => {
+    if (!cat.data) return { hackRestaurants: null, hacksPerRestaurant: [] as Slice[] };
+    const names = new Map(cat.data.restaurants.map((r) => [r.id, String(r.name ?? "")]));
+    const counts = new Map<string, number>([...names.values()].filter(Boolean).map((n) => [n, 0]));
+    const byHack: Record<string, string> = {};
+    cat.data["fast-hacks"].forEach((h) => {
+      const name = String(h.restaurantName ?? "") || names.get(String(h.restaurantId ?? "")) || "";
+      if (name) byHack[h.id] = name;
+      counts.set(name || "No restaurant", (counts.get(name || "No restaurant") ?? 0) + 1);
     });
-    return [...counts].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+    return {
+      hackRestaurants: byHack,
+      hacksPerRestaurant: [...counts].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)),
+    };
   }, [cat.data]);
+  const leaderData = useContentLeaders(days, hackRestaurants);
+  const bestSave = strongestSaveRate(kinds);
+  const needsLook = content.data?.leastOpened[0];
+  const [restaurant, setRestaurant] = useState("");
+  const pickedRestaurant = hacksPerRestaurant.find((r) => r.label === restaurant);
 
   const mentions: Slice[] = (restaurants.data?.items ?? [])
     .filter((r) => r.searchMentions > 0)
@@ -194,11 +208,11 @@ export function ContentInsightsScreen() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Content analytics"
-        subtitle="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet."
+        subtitle="Opens, saves and unmet searches."
       >
         <PeriodPicker days={days} onChange={setDays} />
         <div className="mt-3">
-          <RefreshButton resources={[cat, content, restaurants, empty, topRecipes, topFastHacks]} />
+          <RefreshButton resources={[cat, content, restaurants, empty, topRecipes, topFastHacks, ...leaderData.resources]} />
         </div>
       </PageHeader>
 
@@ -211,22 +225,46 @@ export function ContentInsightsScreen() {
         ]}
       />
 
-      <div id="summary" className="grid scroll-mt-4 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Live in the app" value={live ?? "–"} caption="Recipes and fast hacks people can see" />
-        <StatCard label="Dish opens" value={num(dishes?.views)} caption="Recipes and fast hacks opened in this period" />
-        <StatCard label="Never opened" value={num(dishes?.neverOpened)} caption="Not viewed in this period" />
-        <StatCard
-          label="Searches that found nothing"
-          value={percent(empty.data?.emptyRate)}
-          change={pct(empty.data?.emptySearches)}
-          caption="Share of everything people searched for"
-        />
-      </div>
+      <section id="summary" aria-label="Content highlights" className="flex scroll-mt-4 flex-col gap-4">
+        <ContentLeaders leaders={leaderData.leaders} restaurantReady={leaderData.restaurantReady} unavailable={!!leaderData.error} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard label="Dish opens" value={num(dishes?.views)} caption="Recipes and fast hacks in this view" />
+          <StatCard label="Live items with no opens" value={num(dishes?.neverOpened)} caption={`Of ${live ?? "–"} published recipes and fast hacks`} />
+          <StatCard label="No-result searches" value={percent(empty.data?.emptyRate)} change={pct(empty.data?.emptySearches)} caption="Share of all searches" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <section aria-label="Strongest save rate" className={cn(CARD, "min-w-0")}>
+            <h3 className="text-xs font-semibold text-positive-ink">Strongest save rate</h3>
+            {bestSave ? (
+              <p className="mt-2 text-sm text-text-secondary">
+                <strong className="text-brand-navy">
+                  {bestSave.label} · {Math.round(bestSave.pct)}%
+                </strong>{" "}
+                ({fmt(bestSave.saves)} saves from {fmt(bestSave.views)} opens)
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-text-secondary">{kinds ? "Not enough opens to compare." : "Loading…"}</p>
+            )}
+          </section>
+          <section aria-label="Needs a look" className={cn(CARD, "min-w-0")}>
+            <h3 className="text-xs font-semibold text-accent-ink">Needs a look</h3>
+            {needsLook ? (
+              <p className="mt-2 text-sm text-text-secondary">
+                <Link to={itemLink(needsLook)} className="font-semibold text-brand-navy underline-offset-2 hover:underline">
+                  {needsLook.title}
+                </Link>{" "}
+                · {fmt(needsLook.views)} opens, {fmt(needsLook.saves)} saves. The least opened item that was opened at all.
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-text-secondary">{content.data ? "No item flagged in this period." : "Loading…"}</p>
+            )}
+          </section>
+        </div>
+      </section>
 
       <Section
         id="readers"
         title="Who reads and saves"
-        description="How often people open a recipe or fast hack, how often they save one, and where visits come from."
         aside={<Link to={ROUTES.adminPeople} className="text-xs type-button text-brand-navy">See where people come from →</Link>}
       >
         <div className="grid gap-4 xl:grid-cols-2">
@@ -278,15 +316,15 @@ export function ContentInsightsScreen() {
         </div>
       </Section>
 
-      <Section id="working" title="What is working" description="The recipes and fast hacks people open and save most, and the live items they overlook.">
+      <Section id="working" title="What is working">
       <div className="flex items-center gap-2 text-xs text-text-secondary">
         Show
         <Segmented label="Metric" value={metric} onChange={setMetric} options={[{ value: "views", label: "Most viewed" }, { value: "saves", label: "Most saved" }]} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <TopItems title="Recipes people open most" metric={metric} res={topRecipes} foot="Select a recipe to open it." />
-        <TopItems title="Fast hacks people open most" metric={metric} res={topFastHacks} foot="Select a fast hack to open it." />
+        <TopItems title="Recipes people open most" metric={metric} res={topRecipes} />
+        <TopItems title="Fast hacks people open most" metric={metric} res={topFastHacks} />
       </div>
 
       <Panel title="Restaurants people search for" res={restaurants}>
@@ -317,39 +355,43 @@ export function ContentInsightsScreen() {
 
       </Section>
 
-      <Section id="missing" title="What is missing" description="What people search for, and where the catalogue is thin.">
+      <Section id="missing" title="What is missing">
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Searches that found nothing" res={empty}>
-            {(d) =>
-              d.topTerms.length ? (
-                <>
-                  <p className="text-[15px] type-display text-brand-navy">
-                    “{d.topTerms[0].term}” found nothing {d.topTerms[0].count} {d.topTerms[0].count === 1 ? "time" : "times"} — worth writing.
-                  </p>
-                  <ul className="mt-3 divide-y divide-border-divider text-xs">
-                    {d.topTerms.map((t) => (
-                      <li key={t.term} className="flex items-center justify-between py-1.5">
-                        <span className="text-text-primary">{t.term}</span>
-                        <span className="tabular-nums text-text-secondary">{t.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 text-[11px] text-text-secondary">{num(d.emptySearches.value)} empty searches in this period.</p>
-                  <Link to={ROUTES.adminCatalogueNew("recipes")} className={cn(BTN_DARK, "mt-3")}>
-                    <Icon name="plusSign" size={14} /> Write a recipe
-                  </Link>
-                </>
-              ) : (
-                <EmptyNote>Every search found something in this period.</EmptyNote>
-              )
-            }
+            {(r) => (
+              <>
+                <p className="mb-3 text-[11px] text-text-secondary">
+                  Counts are no-result searches in the selected period ({num(r.emptySearches.value)} in all).
+                </p>
+                <MissingSearches terms={r.topTerms} />
+              </>
+            )}
           </Panel>
           <div className={CARD}>
             <SectionTitle aside={<Link to={`${ROUTES.adminCatalogue}?type=fast-hacks`} className="text-xs type-button text-brand-navy">Catalogue</Link>}>
               Fast hacks per restaurant
             </SectionTitle>
             {hacksPerRestaurant.length ? (
-              <DonutWithLegend data={hacksPerRestaurant} centerLabel="hacks" footnote="From the catalogue. Restaurants with no hacks aren’t shown." />
+              <>
+                <p className="mb-3 text-[11px] text-text-secondary">Counts include restaurants with no fast hacks.</p>
+                <CountColumns
+                  rows={hacksPerRestaurant}
+                  label="Fast hacks per restaurant"
+                  unit={{ singular: "fast hack", plural: "fast hacks" }}
+                  selected={pickedRestaurant?.label}
+                  onSelect={(row) => setRestaurant(row.label)}
+                />
+                {pickedRestaurant && (
+                  <p aria-live="polite" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background-warm p-3 text-xs text-text-secondary">
+                    <span className="min-w-0 break-words">
+                      <strong className="text-brand-navy">{pickedRestaurant.label}</strong> · {pickedRestaurant.value} {pickedRestaurant.value === 1 ? "fast hack" : "fast hacks"}
+                    </span>
+                    <Link to={`${ROUTES.adminCatalogue}?type=fast-hacks&q=${encodeURIComponent(pickedRestaurant.label)}`} className="font-semibold text-brand-navy underline underline-offset-2">
+                      Open in the catalogue
+                    </Link>
+                  </p>
+                )}
+              </>
             ) : cat.data ? (
               <p className="text-xs text-text-secondary">No fast hacks yet.</p>
             ) : (

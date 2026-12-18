@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi } from "@/lib/api";
 import type { AdminContentKind, AdminItem } from "@/lib/api/endpoints/admin";
@@ -9,9 +9,13 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, Loaded, num, Panel, PeriodPicker, percent, RefreshButton, sourceLabel, useRange } from "./analyticsUi";
-import { AreaCard, TrendChart } from "./analyticsSections";
-import { LiveTotals } from "./liveAnalytics";
+import { ChangeText, Loaded, num, Panel, PeriodPicker, pct, percent, RefreshButton, useRange } from "./analyticsUi";
+import { TrendChart } from "./analyticsSections";
+import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights";
+import { largestDrop } from "./analytics/highlightMetrics";
+import { useContentLeaders } from "./analytics/useContentLeaders";
+import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
+import { StatCard } from "./ui";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -29,13 +33,22 @@ interface CatalogueStats {
   drafts: number;
   inReview: number;
   approved: number;
+  /** Fast hack id to its restaurant’s name, for working out the top restaurant. */
+  hackRestaurants: Record<string, string>;
 }
 
 async function loadCatalogue(): Promise<CatalogueStats> {
   const pages = await Promise.all(KINDS.map((k) => adminApi.list(k, { limit: SCAN_LIMIT })));
   const items: AdminItem[] = pages.flatMap((p) => p.items);
   const status = (i: AdminItem) => (i.status ?? "").toUpperCase();
+  const restaurantNames = new Map(pages[KINDS.indexOf("restaurants")].items.map((r) => [r.id, String(r.name ?? "")]));
+  const hackRestaurants: Record<string, string> = {};
+  for (const h of pages[KINDS.indexOf("fast-hacks")].items) {
+    const name = String(h.restaurantName ?? "") || restaurantNames.get(String(h.restaurantId ?? "")) || "";
+    if (name) hackRestaurants[h.id] = name;
+  }
   return {
+    hackRestaurants,
     totals: Object.fromEntries(
       KINDS.map((k, i) => [k, pages[i].pagination?.total ?? pages[i].items.length]),
     ) as Record<AdminContentKind, number>,
@@ -229,10 +242,11 @@ export function OverviewScreen() {
   const retention = useApiResource(() => analytics.peopleRetention({ days }), [days], { cacheKey: `admin.overview.retention.${days}` });
   const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.overview.daily.${days}` });
   const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days], { cacheKey: `admin.overview.empty.${days}` });
-  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.overview.sources.${days}` });
-  const content = useApiResource(() => analytics.contentAnalytics({ days, sort: "views", order: "desc", limit: 5 }), [days], { cacheKey: `admin.overview.content.${days}` });
-  const topSource = sources.data?.items.slice().sort((a, b) => b.visits - a.visits)[0];
+  const funnel = useApiResource(() => analytics.peopleFunnel({ days }), [days], { cacheKey: `admin.people.funnel.${days}` });
+  const dashboard = useAdminDashboard();
   const stats = catalogue.data;
+  const leaderData = useContentLeaders(days, stats?.hackRestaurants ?? null);
+  const drop = useMemo(() => (funnel.data ? largestDrop(funnel.data.steps) : null), [funnel.data]);
   const sm = summary.data;
   const rt = retention.data;
   const emptyCount = empty.data?.emptySearches.value ?? null;
@@ -249,19 +263,19 @@ export function OverviewScreen() {
     {
       title: "Finished setting up",
       value: percent(rt?.finishedSetup.rate),
-      caption: "of new people complete the sign-up questions",
+      caption: "of new sign-ups",
       verdict: verdictFor(rt?.finishedSetup.rate, TARGETS.onboarding),
     },
     {
       title: "Coming back",
       value: percent(retained),
-      caption: "return the week after they join",
+      caption: "return the following week",
       verdict: verdictFor(retained, TARGETS.retention),
     },
     {
       title: "Logging their food",
       value: percent(sm?.loggingRate.value),
-      caption: "of active people log what they eat",
+      caption: "of active people log meals",
       verdict: verdictFor(sm?.loggingRate.value, TARGETS.logging),
       change: sm?.loggingRate,
     },
@@ -347,12 +361,22 @@ export function OverviewScreen() {
           <div className="[&>div]:mt-0">
             <PeriodPicker days={days} onChange={setDays} />
           </div>
-          <RefreshButton resources={[catalogue, summary, retention, daily, empty, sources, content]} />
+          <RefreshButton resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
           <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
             <Icon name={copied ? "tick" : "copy"} size={13} />
             {copied ? "Copied" : "Copy summary"}
           </button>
         </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TileLink to={ROUTES.adminPeople}>
+          <StatCard label="Total users" value={num(dashboard.data?.overview.users)} caption="Registered accounts, all time" />
+        </TileLink>
+        <TileLink to={ROUTES.adminPeople}>
+          <StatCard label="Active people" value={num(sm?.activePeople.value)} change={pct(sm?.activePeople)} caption={`Unique people who visited in the last ${days} days`} />
+        </TileLink>
+        <VisitDropCard drop={drop} loading={!funnel.data && !funnel.error} />
       </div>
 
       <WaitingStrip items={attention} />
@@ -374,52 +398,20 @@ export function OverviewScreen() {
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
 
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-xl font-bold text-brand-navy">The detail behind these figures</h2>
-        <p className="text-xs text-text-secondary">Each card opens the full analysis.</p>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AreaCard
-          title="People"
-          icon="person"
-          to={ROUTES.adminPeople}
-          headline={
-            topSource
-              ? `${num(sm?.activePeople.value)} people used the app. Most visits came from ${sourceLabel(topSource.source)}.`
-              : `${num(sm?.activePeople.value)} people used the app in the last ${days} days.`
-          }
-          metrics={[
-            { label: "Active people", value: num(sm?.activePeople.value), change: sm?.activePeople },
-            { label: "New people", value: num(sm?.newPeople.value), change: sm?.newPeople },
-            { label: "Visits", value: num(sm?.visits.value), change: sm?.visits },
-          ]}
-          highlights={[
-            ...(topSource
-              ? [{ label: `${sourceLabel(topSource.source)} brings the most visits`, detail: `${Math.round(topSource.share)}% of all visits.`, to: ROUTES.adminPeople }]
-              : []),
-            { label: "Who they are and what they log", detail: "Countries, devices and the meals people record.", to: ROUTES.adminPeople },
-          ]}
-        />
-        <AreaCard
-          title="Content analytics"
-          icon="chartBar"
-          to={ROUTES.adminContent}
-          headline="Which recipes and fast hacks people open, save and look for."
-          metrics={[
-            { label: "Views", value: num(content.data?.totals.views) },
-            { label: "Saves", value: num(content.data?.totals.saves) },
-            { label: "Searches with no result", value: percent(empty.data?.emptyRate) },
-          ]}
-          highlights={[
-            ...(content.data?.mostOpened[0]
-              ? [{ label: `${content.data.mostOpened[0].title} is opened most`, detail: `${content.data.mostOpened[0].views} views in this period.`, to: ROUTES.adminContent }]
-              : []),
-            ...(topTerm ? [{ label: `People searched “${topTerm}”`, detail: "Nothing matched. Writing it would answer a real request.", to: ROUTES.adminCreate }] : []),
-          ]}
-        />
-      </div>
+      <section aria-labelledby="overview-content-title" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="overview-content-title" className="text-xl font-bold text-brand-navy">
+            Most used content
+          </h2>
+          <Link to={ROUTES.adminContent} className="text-sm font-semibold text-brand-navy underline-offset-2 hover:underline">
+            Content analytics →
+          </Link>
+        </div>
+        <ContentLeaders leaders={leaderData.leaders} restaurantReady={leaderData.restaurantReady} unavailable={!!leaderData.error} />
+      </section>
 
       <LiveTotals
+        res={dashboard}
         keys={[
           { key: "users", label: "Accounts", caption: "People who have signed up" },
           { key: "onboardingSessions", label: "Onboarding sessions", caption: "Started the sign-up questions" },

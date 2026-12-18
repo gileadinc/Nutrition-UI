@@ -74,7 +74,7 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-lg font-semibold type-button outline-none transition-colors active:scale-[0.97] motion-reduce:transform-none",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold type-button outline-none transition-colors active:scale-[0.97] motion-reduce:transform-none",
         "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
         "disabled:pointer-events-none disabled:opacity-50",
         BUTTON_VARIANT[variant],

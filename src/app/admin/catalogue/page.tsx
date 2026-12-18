@@ -1,5 +1,5 @@
-import { CatalogueScreen } from "@/screens/admin/CatalogueScreen";
+import { ForkStudioApp } from "@/screens/admin/forkstudio/ForkStudioApp";
 
 export default function Page() {
-  return <CatalogueScreen />;
+  return <ForkStudioApp />;
 }
