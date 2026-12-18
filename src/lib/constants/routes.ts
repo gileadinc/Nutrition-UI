@@ -41,6 +41,11 @@ export const ROUTES = {
   dietaryPreferences: "/you/dietary-preferences",
   saved: "/you/saved",
   legal: (document: string) => `/you/legal/${document}`,
+  /** Public legal pages (store listing URLs). */
+  privacy: "/privacy",
+  terms: "/terms",
+  disclaimer: "/disclaimer",
+  dataCollection: "/data-collection",
   notifications: "/you/notifications",
   helpSupport: "/you/help-support",
   moduleState: (module: string, state: string) => `/state/${module}/${state}`,

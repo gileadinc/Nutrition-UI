@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
+import { LEGAL_LABEL, LEGAL_ORDER, LEGAL_PATHS } from "@/components/LegalDialog/legalRoutes";
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
@@ -606,6 +607,13 @@ function Footer() {
                   );
                 })}
               </div>
+              <nav aria-label="Legal" className={cn("flex flex-wrap gap-x-4 gap-y-1 text-xs type-meta md:text-sm", muted)}>
+                {LEGAL_ORDER.map((doc) => (
+                  <a key={doc} href={LEGAL_PATHS[doc]} className="hover:text-white">
+                    {LEGAL_LABEL[doc]}
+                  </a>
+                ))}
+              </nav>
               <p className={cn("text-xs type-meta md:text-sm", muted)}>
                 © {new Date().getFullYear()} ForkThis! — All rights reserved.
               </p>
