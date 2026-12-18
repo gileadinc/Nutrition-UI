@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/Shell/Logo";
+import { PublicPageFrame } from "./PublicPageFrame";
 import {
   LEGAL_DOCS,
   LEGAL_LABEL,
@@ -37,18 +37,7 @@ export function legalMetadata(doc: LegalDocKey): Metadata {
 export function LegalDocPage({ doc }: { doc: LegalDocKey }) {
   const content = LEGAL_DOCS[doc];
   return (
-    <div className="min-h-dvh bg-white">
-      <header className="border-b border-border-divider">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4">
-          <Link href="/" aria-label="ForkThis! home">
-            <Logo />
-          </Link>
-          <Link href="/" className="text-sm type-button text-text-secondary hover:text-text-primary">
-            Back to ForkThis!
-          </Link>
-        </div>
-      </header>
-
+    <PublicPageFrame>
       <main className="mx-auto max-w-3xl px-5 pb-16 pt-8 md:pt-12">
         <nav aria-label="Legal documents" className="mb-8 flex flex-wrap gap-2">
           {LEGAL_ORDER.map((key) => (
@@ -78,15 +67,6 @@ export function LegalDocPage({ doc }: { doc: LegalDocKey }) {
           </div>
         </article>
       </main>
-
-      <footer className="border-t border-border-divider">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-text-secondary">
-          <p>© {new Date().getFullYear()} ForkThis! — All rights reserved.</p>
-          <a href="mailto:hello@forkthis.app" className="underline underline-offset-2 hover:text-text-primary">
-            hello@forkthis.app
-          </a>
-        </div>
-      </footer>
-    </div>
+    </PublicPageFrame>
   );
 }

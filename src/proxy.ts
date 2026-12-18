@@ -35,6 +35,7 @@ const KNOWN_TOP_SEGMENTS = new Set([
   "signin",
   "signup",
   "splash",
+  "support",
   "terms",
   "verification-sent",
   "welcome",

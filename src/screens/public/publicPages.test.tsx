@@ -5,6 +5,8 @@ import { proxy } from "@/proxy";
 import { NextRequest } from "next/server";
 import sitemap from "@/app/sitemap";
 import { LegalDocPage, legalMetadata } from "./LegalDocPage";
+import { SupportPage, supportMetadata } from "./SupportPage";
+import { HELP } from "@/content";
 
 describe("public legal pages", () => {
   it.each(LEGAL_ORDER)("%s: renders its title, date and the full text", (doc) => {
@@ -43,5 +45,28 @@ describe("public legal pages", () => {
     expect(proxy(new NextRequest("http://localhost/not-a-page")).status).toBe(404);
     const urls = sitemap().map((s) => new URL(s.url).pathname);
     for (const path of Object.values(LEGAL_PATHS)) expect(urls).toContain(path);
+  });
+});
+
+describe("public support page", () => {
+  it("shows the contact email, every FAQ answer and links the legal pages", () => {
+    const { container } = render(<SupportPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Support" })).toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: "support@forkthis.app" })) {
+      expect(link).toHaveAttribute("href", "mailto:support@forkthis.app");
+    }
+    for (const f of HELP.faq) {
+      expect(screen.getByText(f.q)).toBeInTheDocument();
+      expect(container).toHaveTextContent(f.a.slice(0, 40)); // in the page even while collapsed
+    }
+    for (const doc of LEGAL_ORDER) {
+      expect(screen.getByRole("link", { name: LEGAL_LABEL[doc] })).toHaveAttribute("href", LEGAL_PATHS[doc]);
+    }
+  });
+
+  it("is reachable and listed", () => {
+    expect(supportMetadata.alternates?.canonical).toBe("/support");
+    expect(proxy(new NextRequest("http://localhost/support")).status).toBe(200);
+    expect(sitemap().map((s) => new URL(s.url).pathname)).toContain("/support");
   });
 });
