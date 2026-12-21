@@ -220,6 +220,25 @@ export function useShoppingList() {
     [list, mutate, fail],
   );
 
+  /** Renames one item (optimistic). */
+  const rename = useCallback(
+    (id: string, name: string) => {
+      const next = name.trim();
+      if (!list || !next || id.startsWith("pending-")) return;
+      const cur = list.items.find((i) => i.itemId === id);
+      if (!cur || cur.name === next) return;
+      mutate({
+        ...list,
+        items: list.items.map((i) => (i.itemId === id ? { ...i, name: next } : i)),
+      });
+      shoppingListsApi
+        .updateShoppingListItem(list.listId, id, { name: next })
+        .then(mutate)
+        .catch((err) => fail("Couldn't update that item", err));
+    },
+    [list, mutate, fail],
+  );
+
   /** Deletes one item (optimistic) and offers Undo, which adds it back. */
   const remove = useCallback(
     (id: string) => {
@@ -260,5 +279,5 @@ export function useShoppingList() {
       .catch((err) => fail("Couldn't clear your shopping list", err));
   }, [list, mutate, fail]);
 
-  return { items, add, toggle, remove, clearChecked, clearAll };
+  return { items, add, toggle, rename, remove, clearChecked, clearAll };
 }

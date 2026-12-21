@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PrimaryButton } from "@/components/Button";
+import { Segmented } from "@/components/Segmented";
 import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
 import { AppTextField } from "@/components/TextField";
 import { fitnessApi, getErrorMessage } from "@/lib/api";
@@ -63,13 +64,19 @@ interface Result {
   note?: string;
 }
 
+const CUSTOMARY = "Customary (ft, in, lb)";
+const METRIC = "Metric (cm, kg)";
+type UnitsChoice = typeof CUSTOMARY | typeof METRIC;
+const SEX_OPTIONS = ["Female", "Male", "Prefer not to say"] as const;
+
 const SELECT =
   "h-14 w-full rounded-2xl border border-border-default bg-white px-4 text-onb-body text-text-primary focus:border-focus focus:outline-none focus:ring-[3px] focus:ring-focus/15";
 
 export function CalculatorScreen({ kind }: { kind: CalculatorKind }) {
   const session = useAppSession();
   const { profile } = useProfile();
-  const imperial = profile?.isImperial ?? true;
+  const [units, setUnits] = useState<UnitsChoice | null>(null);
+  const imperial = units ? units === CUSTOMARY : (profile?.isImperial ?? true);
   const fmt = (n: number | null | undefined, f: (x: number) => number) => (n ? String(Math.round(f(n) * 10) / 10) : "");
 
   // null = untouched: follow the saved profile.
@@ -89,6 +96,24 @@ export function CalculatorScreen({ kind }: { kind: CalculatorKind }) {
   const sx = sex ?? (profile?.sex === "male" || profile?.sex === "female" ? profile.sex : "");
   const act = activity ?? profile?.activityLevel ?? "lightlyActive";
   const gl = goal ?? profile?.goal ?? "maintain";
+
+  // Switching units converts what is on screen so the same body stays the same body.
+  const switchUnits = (next: UnitsChoice) => {
+    if (next === (imperial ? CUSTOMARY : METRIC)) return;
+    const toImperial = next === CUSTOMARY;
+    const round = (n: number) => String(Math.round(n * 10) / 10);
+    if (Number(h) > 0) setHeight(round(toImperial ? cmToInches(Number(h)) : inchesToCm(Number(h))));
+    if (Number(w) > 0) setWeight(round(toImperial ? kgToLb(Number(w)) : lbToKg(Number(w))));
+    setUnits(next);
+    setResult(null);
+  };
+  const totalIn = Number(h) > 0 ? Number(h) : 0;
+  const feet = Math.floor(totalIn / 12);
+  const inches = Math.round((totalIn - feet * 12) * 10) / 10;
+  const setFeetInches = (ft: string, inch: string) => {
+    const t = (Number(ft) || 0) * 12 + (Number(inch) || 0);
+    touch(setHeight)(t > 0 ? String(Math.round(t * 10) / 10) : "");
+  };
 
   const heightCm = Number(h) > 0 ? (imperial ? inchesToCm(Number(h)) : Number(h)) : null;
   const weightKg = Number(w) > 0 ? (imperial ? lbToKg(Number(w)) : Number(w)) : null;
@@ -171,8 +196,33 @@ export function CalculatorScreen({ kind }: { kind: CalculatorKind }) {
   return (
     <ProfileLayout title={copy.title} subtitle={copy.subtitle}>
       <FormSection title="Your details" description="Filled in from your profile. Changes here aren’t saved to it.">
+        <div className="mb-3">
+          <Segmented
+            label="Units"
+            value={imperial ? CUSTOMARY : METRIC}
+            options={[CUSTOMARY, METRIC]}
+            onChange={switchUnits}
+          />
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AppTextField label={`Height (${imperial ? "in" : "cm"})`} type="number" value={h} onChange={touch(setHeight)} />
+          {imperial ? (
+            <div className="grid grid-cols-2 gap-3">
+              <AppTextField
+                label="Height (ft)"
+                type="number"
+                value={totalIn > 0 ? String(feet) : ""}
+                onChange={(v) => setFeetInches(v, String(inches))}
+              />
+              <AppTextField
+                label="Height (in)"
+                type="number"
+                value={totalIn > 0 ? String(inches) : ""}
+                onChange={(v) => setFeetInches(String(feet), v)}
+              />
+            </div>
+          ) : (
+            <AppTextField label="Height (cm)" type="number" value={h} onChange={touch(setHeight)} />
+          )}
           <AppTextField label={`Weight (${imperial ? "lb" : "kg"})`} type="number" value={w} onChange={touch(setWeight)} />
           {needsBody && (
             <>
@@ -183,14 +233,15 @@ export function CalculatorScreen({ kind }: { kind: CalculatorKind }) {
                 onChange={touch(setAge)}
                 error={a && Number(a) < 18 ? "These estimates are for adults (18+)." : undefined}
               />
-              <label className="flex flex-col gap-1">
-                <span className="sr-only">Sex</span>
-                <select aria-label="Sex" value={sx} onChange={(e) => touch(setSex)(e.target.value)} className={SELECT}>
-                  <option value="">Sex (optional)</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                </select>
-              </label>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm type-item-title text-text-primary">Sex</span>
+                <Segmented
+                  label="Sex"
+                  value={SEX_OPTIONS[sx === "female" ? 0 : sx === "male" ? 1 : 2]}
+                  options={[...SEX_OPTIONS]}
+                  onChange={(v) => touch(setSex)(v === "Female" ? "female" : v === "Male" ? "male" : "")}
+                />
+              </div>
               <label className={cn("flex flex-col gap-1", kind === "tdee" && "sm:col-span-2")}>
                 <span className="sr-only">Activity level</span>
                 <select aria-label="Activity level" value={act} onChange={(e) => touch(setActivity)(e.target.value as ActivityKey)} className={SELECT}>

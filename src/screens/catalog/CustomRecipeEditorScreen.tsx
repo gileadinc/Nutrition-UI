@@ -18,6 +18,7 @@ import {
   recipeNutrition,
   recipeProblems,
   saveCustomRecipe,
+  stepsOf,
   rememberApiFood,
   searchFoods,
   type Food,
@@ -30,12 +31,22 @@ import {
   type Macros,
   type RecipeIngredient,
 } from "@/lib/store/customRecipes";
-import { fitnessApi, foodsApi, getErrorMessage, isApiError, nutritionApi, type NutritionResult } from "@/lib/api";
+import {
+  fitnessApi,
+  foodsApi,
+  getErrorMessage,
+  isApiError,
+  nutritionApi,
+  type NutritionResult,
+} from "@/lib/api";
 import { useApiResource, useDebouncedValue } from "@/lib/hooks";
 import { toast, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const MAX_PHOTO = 12 * 1024 * 1024;
+const STEP_LABELS = ["Recipe", "Ingredients", "Method", "Review"];
+const LAST_STEP = STEP_LABELS.length - 1;
+const MAX_STEPS = 30;
 
 /** Downscale a chosen photo to a small JPEG data URL so it fits in local storage. */
 async function readPhoto(
@@ -118,7 +129,11 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
   const editing = existing !== undefined;
-  const [draft, setDraft] = useState<CustomRecipe>(() => existing ?? emptyRecipe());
+  const [draft, setDraft] = useState<CustomRecipe>(() =>
+    existing
+      ? { ...existing, steps: Array.isArray(existing.steps) ? existing.steps : [] }
+      : emptyRecipe(),
+  );
   const [servings, setServings] = useState(String(draft.servings));
   const [finished, setFinished] = useState(
     draft.finishedGrams === null ? "" : String(draft.finishedGrams),
@@ -152,6 +167,20 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const removeIngredient = (id: string) =>
     setDraft((d) => ({ ...d, ingredients: d.ingredients.filter((x) => x.id !== id) }));
 
+  const setStepText = (i: number, text: string) =>
+    setDraft((d) => ({ ...d, steps: d.steps.map((s, j) => (j === i ? text : s)) }));
+  const addStep = () => setDraft((d) => ({ ...d, steps: [...d.steps, ""] }));
+  const removeStep = (i: number) =>
+    setDraft((d) => ({ ...d, steps: d.steps.filter((_, j) => j !== i) }));
+  const moveStep = (i: number, by: -1 | 1) =>
+    setDraft((d) => {
+      const steps = [...d.steps];
+      const j = i + by;
+      if (j < 0 || j >= steps.length) return d;
+      [steps[i], steps[j]] = [steps[j], steps[i]];
+      return { ...d, steps };
+    });
+
   const nutrition = useMemo(() => recipeNutrition(draft), [draft]);
 
   async function calculate() {
@@ -161,7 +190,10 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
     try {
       const res = await nutritionApi.calculateIngredients(draft.ingredients.map(toNutritionInput));
       setCalc(res);
-      setDraft((d) => ({ ...d, ingredients: applyNutritionResults(d.ingredients, res.ingredients) }));
+      setDraft((d) => ({
+        ...d,
+        ingredients: applyNutritionResults(d.ingredients, res.ingredients),
+      }));
     } catch (e) {
       setCalc(null);
       const status = isApiError(e) ? e.status : undefined;
@@ -180,8 +212,11 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   }
   const calcEstimated = calc?.ingredients.some((r) => r.gramsEstimated);
   const calcRequired = calc?.attributions.filter((a) => a.required) ?? [];
-  const calcNotCounted = calc && !calc.complete ? (calc.unmatched.length > 0 ? calc.unmatched : calc.notCounted) : [];
-  const aiNames = draft.ingredients.filter((i) => i.calc?.aiEstimated).map((i) => i.calc?.matchName ?? i.name);
+  const calcNotCounted =
+    calc && !calc.complete ? (calc.unmatched.length > 0 ? calc.unmatched : calc.notCounted) : [];
+  const aiNames = draft.ingredients
+    .filter((i) => i.calc?.aiEstimated)
+    .map((i) => i.calc?.matchName ?? i.name);
   const problems = useMemo(() => recipeProblems(draft), [draft]);
   const err = (k: keyof typeof PROBLEM_TEXT) =>
     tried && problems.includes(k) ? PROBLEM_TEXT[k] : undefined;
@@ -191,7 +226,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
     if (step === 0 && (problems.includes("title") || problems.includes("servings"))) return;
     if (step === 1 && problems.includes("ingredients")) return;
     setTried(false);
-    setStep((s) => Math.min(2, s + 1));
+    setStep((s) => Math.min(LAST_STEP, s + 1));
   };
 
   const onServings = (v: string) => {
@@ -231,7 +266,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const save = () => {
     setTried(true);
     if (problems.length > 0 || !requireAccount("Saving recipes")) return;
-    const saved = saveCustomRecipe(draft);
+    const saved = saveCustomRecipe({ ...draft, steps: stepsOf(draft).map((s) => s.trim()) });
     toast.success(editing ? `${saved.title} updated` : `${saved.title} saved`, {
       body: editing
         ? "Meals you already logged are unchanged."
@@ -277,8 +312,8 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
         aria-label="Recipe progress"
         className="border-y border-border-divider bg-brand-cream px-5 py-4 md:px-6"
       >
-        <ol className="grid grid-cols-3 gap-2">
-          {["Basics", "Ingredients", "Review"].map((label, i) => (
+        <ol className="grid grid-cols-4 gap-2">
+          {STEP_LABELS.map((label, i) => (
             <li key={label} aria-current={i === step ? "step" : undefined} className="min-w-0">
               <span
                 className={cn(
@@ -303,7 +338,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
         className="grid gap-5 px-5 pb-5 md:grid-cols-[minmax(0,1fr)_280px] md:px-6 md:pb-6"
         onSubmit={(e) => {
           e.preventDefault();
-          if (step < 2) next();
+          if (step < LAST_STEP) next();
           else save();
         }}
       >
@@ -376,11 +411,14 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
           </section>
 
           <section
-            aria-label="Basics"
+            aria-label="Recipe"
             style={{ display: step === 0 ? undefined : "none" }}
             className="panel order-1 flex flex-col gap-3 p-5"
           >
-            <p className="onb-eyebrow">Basics</p>
+            <p className="onb-eyebrow">Recipe</p>
+            <p className="text-onb-meta type-meta text-text-secondary">
+              Name it, add a photo, and serving size.
+            </p>
             <AppTextField
               label="Recipe name"
               value={draft.title}
@@ -484,8 +522,93 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
           </section>
 
           <section
-            aria-label="Nutrition"
+            aria-labelledby="method-heading"
             style={{ display: step === 2 ? undefined : "none" }}
+            className="panel order-1 flex flex-col gap-3 p-5"
+          >
+            <div>
+              <h2 id="method-heading" className="text-onb-body type-section-title text-brand-navy">
+                How do you make it?
+              </h2>
+              <p className="mt-1 text-onb-meta type-meta text-text-secondary">
+                Optional. One step per card. Add a time like &ldquo;10 minutes&rdquo; and the cook
+                timer will pick it up.
+              </p>
+            </div>
+            {draft.steps.length === 0 ? (
+              <div className="rounded-2xl bg-navy-soft p-4">
+                <p className="text-onb-body type-item-title text-text-primary">No steps yet</p>
+                <p className="mt-1 text-onb-meta type-meta text-text-secondary">
+                  Skip this if you just want to track the macros. If you add steps, they&apos;ll
+                  show as a timeline on your recipe.
+                </p>
+              </div>
+            ) : (
+              <ol className="flex flex-col gap-3">
+                {draft.steps.map((text, i) => (
+                  <li key={i} className="rounded-2xl border border-border-default bg-white p-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy-soft text-[12px] type-row-figure text-brand-navy"
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="flex-1 text-[13px] type-item-title text-text-primary">
+                        Step {i + 1}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Move step ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() => moveStep(i, -1)}
+                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
+                      >
+                        <Icon name="arrowUpSmall" size={16} color="currentColor" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move step ${i + 1} down`}
+                        disabled={i === draft.steps.length - 1}
+                        onClick={() => moveStep(i, 1)}
+                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
+                      >
+                        <Icon name="arrowDownSmall" size={16} color="currentColor" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove step ${i + 1}`}
+                        onClick={() => removeStep(i)}
+                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary"
+                      >
+                        <Icon name="trash" size={16} color="currentColor" />
+                      </button>
+                    </div>
+                    <textarea
+                      aria-label={`Step ${i + 1}`}
+                      value={text}
+                      rows={2}
+                      maxLength={500}
+                      placeholder="e.g. Bake at 400°F for 12 minutes."
+                      onChange={(e) => setStepText(i, e.target.value)}
+                      className="mt-2 w-full rounded-xl border border-border-default bg-white p-3 text-sm leading-5 text-text-primary outline-none focus:border-focus focus:ring-[3px] focus:ring-focus/15"
+                    />
+                  </li>
+                ))}
+              </ol>
+            )}
+            {draft.steps.length < MAX_STEPS && (
+              <SecondaryButton
+                label={draft.steps.length === 0 ? "Add the first step" : "Add a step"}
+                className="h-11 text-onb-body"
+                onPress={addStep}
+              />
+            )}
+          </section>
+
+          <section
+            aria-label="Nutrition"
+            style={{ display: step === 3 ? undefined : "none" }}
             className="panel order-1 flex flex-col gap-4 p-5"
           >
             <p className="onb-eyebrow">Nutrition</p>
@@ -519,11 +642,19 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                 </p>
               )}
               {calcNotCounted.length > 0 && (
-                <p className="text-onb-meta type-button text-accent-ink">Not counted: {calcNotCounted.join(", ")}</p>
+                <p className="text-onb-meta type-button text-accent-ink">
+                  Not counted: {calcNotCounted.join(", ")}
+                </p>
               )}
-              {calcEstimated && <p className="text-onb-meta type-meta text-text-secondary">Some amounts estimated.</p>}
+              {calcEstimated && (
+                <p className="text-onb-meta type-meta text-text-secondary">
+                  Some amounts estimated.
+                </p>
+              )}
               {aiNames.length > 0 && (
-                <p className="text-onb-meta type-meta text-text-secondary">AI estimated — verify: {aiNames.join(", ")}.</p>
+                <p className="text-onb-meta type-meta text-text-secondary">
+                  AI estimated — verify: {aiNames.join(", ")}.
+                </p>
               )}
               {calc?.warnings.map((w) => (
                 <p key={w} className="text-onb-meta type-meta text-text-secondary">
@@ -585,7 +716,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
             )}
             <PrimaryButton
               type="submit"
-              label={step < 2 ? "Continue" : editing ? "Save changes" : "Save recipe"}
+              label={step < LAST_STEP ? "Continue" : editing ? "Save changes" : "Save recipe"}
               className="h-12 flex-1"
             />
             {editing && !confirmDelete && (
@@ -816,7 +947,10 @@ function IngredientRow({
 function useFoodSearch(q: string): Food[] {
   const term = useDebouncedValue(q.trim(), 250);
   const res = useApiResource(
-    () => foodsApi.searchFoods({ q: term, limit: 8 }).then((r) => fitnessApi.itemsOf(r).map(rememberApiFood)),
+    () =>
+      foodsApi
+        .searchFoods({ q: term, limit: 8 })
+        .then((r) => fitnessApi.itemsOf(r).map(rememberApiFood)),
     [term],
     { enabled: term.length >= 2 },
   );

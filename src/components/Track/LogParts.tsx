@@ -303,6 +303,47 @@ export function ChipRow<T extends string | number>({
   );
 }
 
+/** Like ChipRow, but any number of chips can be on at once. */
+export function MultiChipRow<T extends string>({
+  label,
+  options,
+  values,
+  onToggle,
+}: {
+  label: string;
+  options: readonly T[];
+  values: readonly T[];
+  onToggle: (v: T) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm type-item-title text-text-primary">{label}</legend>
+      <div className="mt-2 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+        {options.map((o) => {
+          const on = values.includes(o);
+          return (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(o)}
+              className={cn(
+                "tap-44 relative flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1 text-[12px] transition-colors sm:px-3.5 sm:text-[13px]",
+                on
+                  ? cn(SELECTED_CHIP, "type-button")
+                  : "type-button-secondary border-border-default bg-white text-text-secondary hover:border-text-neutral-400",
+              )}
+            >
+              {on && <CheckMark size={12} />}
+              {o}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /* ------------------------------------------------------- Portion sheet */
 
 export interface PortionItem {
