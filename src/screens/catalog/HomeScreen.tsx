@@ -331,42 +331,18 @@ function TodayProgress({ budget }: { budget: Budget }) {
   );
 }
 
-/** Large watermark line-art glyphs for the hero tiles (running figure, burger, steaming pot). */
-function HeroGlyph({ name }: { name: "run" | "burger" | "pot" }) {
-  const common = {
-    fill: "none",
-    stroke: "white",
-    strokeWidth: 2.4,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  if (name === "run") {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden className="size-full">
-        <circle cx="40" cy="12" r="5" {...common} />
-        <path d="M18 54l10-12 4-10 10 4 8 10" {...common} />
-        <path d="M28 32l4-12 10-4" {...common} />
-        <path d="M14 40l12-6" {...common} />
-      </svg>
-    );
-  }
-  if (name === "burger") {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden className="size-full">
-        <path d="M10 26c0-9 10-16 22-16s22 7 22 16" {...common} />
-        <line x1="8" y1="32" x2="56" y2="32" {...common} />
-        <path d="M10 32c2 4 6 4 8 1s6-3 8 0 6 3 8 0 6-3 8 0 6 1 8-1" {...common} />
-        <path d="M9 40h46" {...common} />
-        <path d="M10 48c2 4 10 6 22 6s20-2 22-6" {...common} />
-      </svg>
-    );
-  }
+/** Running-figure glyph (dynamic stride, matches the hero tile artwork) — no equivalent in the Lucide set. */
+function RunningFigure({ size, color }: { size: number; color: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden className="size-full">
-      <path d="M22 16c0-4 2-8 4-8M32 16c0-5 3-9 5-9M42 16c0-4 2-7 3-7" {...common} />
-      <path d="M12 26h40" {...common} />
-      <path d="M14 26v10c0 10 8 18 18 18s18-8 18-18V26" {...common} />
-      <path d="M52 30c4 0 7 3 7 6s-3 6-7 6" {...common} />
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden>
+      <circle cx="30" cy="8" r="4.5" stroke={color} strokeWidth="3" />
+      <path
+        d="M24 16l4 6-2 7M28 22l7-2M26 22l-9 3M17 25l-5 13M17 25l9 4 4 10M26 29l6-2"
+        stroke={color}
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -376,7 +352,7 @@ const HERO_TILES = [
     key: "log",
     title: "Log Your Day",
     subtitle: "Eat, Drink, Move",
-    glyph: "run" as const,
+    icon: null as null,
     from: "#BBDCF7",
     to: "#5B93D3",
     ink: "#1C3A5E",
@@ -385,7 +361,7 @@ const HERO_TILES = [
     key: "hacks",
     title: "Fast Food Hacks",
     subtitle: "Quick Picks Nearby",
-    glyph: "burger" as const,
+    icon: "tabHack" as const,
     from: "#F8DE9B",
     to: "#E8A23C",
     ink: "#6B4710",
@@ -394,7 +370,7 @@ const HERO_TILES = [
     key: "cook",
     title: "Cook At Home",
     subtitle: "Healthy Recipes",
-    glyph: "pot" as const,
+    icon: "kitchenUtensils" as const,
     from: "#F3BE9A",
     to: "#DD7A42",
     ink: "#6B3414",
@@ -408,8 +384,16 @@ function HeroTiles({ onLog }: { onLog: () => void }) {
       {HERO_TILES.map((t) => {
         const content = (
           <>
-            <span className="pointer-events-none absolute -right-2 bottom-0 size-28 opacity-60">
-              <HeroGlyph name={t.glyph} />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-3 -bottom-3 opacity-25"
+              style={{ color: t.ink }}
+            >
+              {t.icon ? (
+                <Icon name={t.icon} size={88} color="currentColor" />
+              ) : (
+                <RunningFigure size={88} color={t.ink} />
+              )}
             </span>
             <span className="relative z-10" style={{ color: t.ink }}>
               <span className="block text-[17px] type-section-title">{t.title}</span>
@@ -418,7 +402,7 @@ function HeroTiles({ onLog }: { onLog: () => void }) {
           </>
         );
         const className =
-          "tap-44 group relative flex min-h-[132px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
+          "tap-44 group relative flex min-h-[172px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
         const style = { backgroundImage: `linear-gradient(180deg, ${t.from}, ${t.to})` };
         if (t.key === "log") {
           return (
