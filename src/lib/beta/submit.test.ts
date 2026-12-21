@@ -47,3 +47,63 @@ describe("submitBetaSignup", () => {
     await expect(submitBetaSignup(DATA, URL)).rejects.toThrow(/reach the server/);
   });
 });
+
+describe("submitBetaSignup with reCAPTCHA", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    delete (window as { grecaptcha?: unknown }).grecaptcha;
+  });
+
+  function stubGoogle() {
+    let n = 0;
+    (window as { grecaptcha?: unknown }).grecaptcha = {
+      ready: (cb: () => void) => cb(),
+      execute: async () => `token-${++n}`,
+    };
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      queueMicrotask(() => (node as HTMLScriptElement).onload?.(new Event("load")));
+      return node;
+    });
+  }
+  const bodies = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.map((c) => JSON.parse(c[1].body));
+
+  it("sends no token until the flag is on", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok());
+    vi.stubGlobal("fetch", fetchMock);
+    await submitBetaSignup(DATA, URL);
+    expect(bodies(fetchMock)[0]).not.toHaveProperty("recaptchaToken");
+  });
+
+  it("sends a token when the flag is on, and a new one on retry", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_BETA_FORM", "true");
+    stubGoogle();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "CAPTCHA_EXPIRED" }), { status: 400 }),
+      )
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal("fetch", fetchMock);
+    await submitBetaSignup(DATA, URL);
+    const [first, second] = bodies(fetchMock).map((b) => b.recaptchaToken);
+    expect(first).toEqual(expect.stringMatching(/^token-/));
+    expect(second).toEqual(expect.stringMatching(/^token-/));
+    expect(second).not.toBe(first);
+  });
+
+  it("tells the person to try later when verification is unavailable", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_BETA_FORM", "true");
+    stubGoogle();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ code: "CAPTCHA_UNAVAILABLE" }), { status: 503 }),
+        ),
+    );
+    await expect(submitBetaSignup(DATA, URL)).rejects.toThrow(/try again later/);
+  });
+});

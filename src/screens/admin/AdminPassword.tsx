@@ -7,6 +7,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link, useNavigate, useSearchParam } from "@/lib/nav";
 import { isValidEmail, PASSWORD_HINT, validatePassword } from "@/lib/nutrition";
 import { AccessCard, AccessFrame, Field, SubmitButton } from "./access";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 const Back = () => (
   <Link to={ROUTES.adminLogin} className="mt-4 inline-flex items-center gap-1 text-xs type-button text-text-secondary">
@@ -16,6 +17,7 @@ const Back = () => (
 
 /** /admin/forgot-password: emails the code the next screen asks for. */
 export function AdminForgotPasswordScreen() {
+  useRecaptchaPreload();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
@@ -63,6 +65,7 @@ export function AdminForgotPasswordScreen() {
 
 /** /admin/reset-password: the emailed code and the new password. */
 export function AdminResetPasswordScreen() {
+  useRecaptchaPreload();
   const navigate = useNavigate();
   const fromLink = useSearchParam("email") ?? "";
   const [email, setEmail] = useState("");

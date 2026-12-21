@@ -219,7 +219,7 @@ async function attempt<T>(path: string, options: RequestOptions): Promise<T> {
     throw responseError(response, legacy?.message ?? payload.message ?? statusMessage(response.status, payload), {
       kind: "api",
       status: payload.statusCode ?? response.status,
-      code: legacy?.code ?? errorCode(payload.details),
+      code: legacy?.code ?? payload.code ?? errorCode(payload.details),
       details: legacy?.details ?? payload.details,
     });
   }

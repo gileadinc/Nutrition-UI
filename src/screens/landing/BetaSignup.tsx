@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections/Dialog";
 import { LegalDialog } from "@/components/LegalDialog";
 import { BetaSignupError, submitBetaSignup } from "@/lib/beta/submit";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 const FIELD =
   "w-full rounded-xl border border-border-divider bg-[#f4f6fb] px-4 py-3 text-sm type-meta text-text-primary placeholder:text-text-neutral-400 focus:border-brand-navy focus:outline-none";
@@ -17,6 +18,7 @@ const PHONE_DIGITS = /\d/g;
 
 /** The beta sign-up form, used in the pop-up (with `onClose`) and at the bottom of the landing page. */
 export function BetaForm({ onClose }: { onClose?: () => void }) {
+  useRecaptchaPreload();
   const id = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
 import { isWebLink, parseLinks, TICKET_SAVED } from "./ReportIssueDialog";
 import { FIELD } from "./ui";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 export type Topic = "bug" | "error" | "help";
 export const TOPICS: { id: Topic; label: string; blurb: string; icon: IconName; type: support.IssueType }[] = [
@@ -26,6 +27,7 @@ const IMPACT: [support.TicketPriority, string][] = [
 const LABEL = "block text-xs font-semibold text-text-primary";
 
 export function SupportReport({ initialTopic, onBack }: { initialTopic: Topic; onBack: () => void }) {
+  useRecaptchaPreload();
   const [topic, setTopic] = useState<Topic>(initialTopic);
   const [form, setForm] = useState(() => ({
     title: "",

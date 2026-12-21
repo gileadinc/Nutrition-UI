@@ -12,6 +12,7 @@ import { Link, useNavigate, useSearchParam } from "@/lib/nav";
 import { isValidEmail } from "@/lib/nutrition";
 import { completeSignIn, signOut } from "@/lib/store";
 import { AccessCard, AccessFrame, Field, SubmitButton } from "./access";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 /** Only follow same-origin `/admin` targets after sign-in. */
 const safeAdminNext = (v: string | null) =>
@@ -21,6 +22,7 @@ const readIsAdmin = () => isAdmin(getSession());
 
 /** Sign-in screen for the admin console (/admin/login). */
 export function AdminLoginScreen() {
+  useRecaptchaPreload();
   const navigate = useNavigate();
   const next = safeAdminNext(useSearchParam("next"));
   const denied = useSearchParam("denied") === "1";
