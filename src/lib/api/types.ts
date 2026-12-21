@@ -26,6 +26,8 @@ export interface ApiErrorEnvelope {
   success: false;
   message: string;
   statusCode?: number;
+  /** Machine-readable reason, e.g. CAPTCHA_INVALID. */
+  code?: string;
   /** Present on validation failures. */
   details?: ApiErrorDetails;
   /** Legacy shape kept for back-compat with older mock responses. */

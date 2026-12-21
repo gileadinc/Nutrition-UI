@@ -13,11 +13,11 @@ export const CARD =
 export const PILL =
   "inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-white px-3 text-xs text-text-primary disabled:opacity-50";
 export const BTN_DARK =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] type-button text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] type-button text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
 export const BTN_LIGHT =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border-default bg-white px-3.5 text-[13px] type-button text-brand-navy hover:bg-navy-soft disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border-default bg-white px-3.5 text-[13px] type-button text-brand-navy hover:bg-navy-soft disabled:cursor-not-allowed disabled:opacity-50";
 export const BTN_DANGER =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-error-red px-3.5 text-[13px] type-button text-white disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-error-red px-3.5 text-[13px] type-button text-white disabled:opacity-50";
 export const FIELD =
   "w-full rounded-lg border border-border-default bg-white px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15";
 
@@ -26,7 +26,7 @@ export const FIELD =
  * colour-vision-deficiency separation (a fifth slot fails that check — see CHART_OTHER).
  * Matches forkthis-admin-developer-handoff's src/theme/tokens.ts CHART_PALETTE.
  */
-export const CHART_COLORS = ["#b94708", "#1b3a6b", "#6c9ad6", "#f0a468"];
+export const CHART_COLORS = ["#b94708", "#131f38", "#6c9ad6", "#f0a468"];
 /** Residual bucket for anything past the four identity hues: neutral, always labelled "Other". */
 export const CHART_OTHER = "#8a8f98";
 

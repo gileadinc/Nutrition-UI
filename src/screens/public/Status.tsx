@@ -11,6 +11,7 @@ import { useNavigate, useSearchParam } from "@/lib/nav";
 import { validatePassword } from "@/lib/nutrition";
 import { getAppSession, hasCompletedOnboarding, startGuestSession, toast } from "@/lib/store";
 import { safeNext } from "./Login";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 function StatusFrame({
   showBrandMark = true,
@@ -167,6 +168,7 @@ export function VerificationSentScreen() {
 }
 
 export function ResetLinkSentScreen() {
+  useRecaptchaPreload();
   const navigate = useNavigate();
   const email = useSearchParam("email");
   const [code, setCode] = useState("");

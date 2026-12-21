@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
 import { isWebLink, parseLinks, TICKET_SAVED } from "./ReportIssueDialog";
 import { FIELD } from "./ui";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 export type Topic = "bug" | "error" | "help";
 export const TOPICS: { id: Topic; label: string; blurb: string; icon: IconName; type: support.IssueType }[] = [
@@ -26,6 +27,7 @@ const IMPACT: [support.TicketPriority, string][] = [
 const LABEL = "block text-xs font-semibold text-text-primary";
 
 export function SupportReport({ initialTopic, onBack }: { initialTopic: Topic; onBack: () => void }) {
+  useRecaptchaPreload();
   const [topic, setTopic] = useState<Topic>(initialTopic);
   const [form, setForm] = useState(() => ({
     title: "",
@@ -158,7 +160,7 @@ export function SupportReport({ initialTopic, onBack }: { initialTopic: Topic; o
           </label>
           <label className={LABEL}>
             Page or feature *
-            <input value={form.page} onChange={set("page")} maxLength={200} required placeholder="e.g. Image Studio" className={cn(FIELD, "mt-1")} />
+            <input value={form.page} onChange={set("page")} maxLength={200} required placeholder="e.g. ForkStudio, Recipe editor, Sign-in" className={cn(FIELD, "mt-1")} />
           </label>
         </div>
         <details className="rounded-xl border border-border-default px-3 py-2">

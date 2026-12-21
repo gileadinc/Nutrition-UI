@@ -6,9 +6,15 @@ import { PageContainer } from "@/components/Layout";
 import { ConfirmDialog } from "@/components/Collections";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
+import { Segmented } from "@/components/Segmented";
 import { CenteredShell, StatePanel } from "@/components/Feedback";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
-import { ChipRow, LogSectionTitle, TodayPanel, TrackLogLayout } from "@/components/Track/LogParts";
+import {
+  MultiChipRow,
+  LogSectionTitle,
+  TodayPanel,
+  TrackLogLayout,
+} from "@/components/Track/LogParts";
 import { Link, useBack, useNavigate, useParams } from "@/lib/nav";
 import { useFilterParams, useNow } from "@/lib/hooks";
 import {
@@ -229,7 +235,7 @@ export function MedicationScreen() {
               {list.map((m) => {
                 const s = doseStatus(m, now);
                 return (
-                  <li key={m.id} className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
+                  <li key={m.key} className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
                     <span className="w-[60px] shrink-0 text-[12px] type-meta tabular-nums text-text-secondary">
                       {m.time}
                     </span>
@@ -287,25 +293,58 @@ export function MedicationScreen() {
 export function MedicationFormScreen({ mode }: { mode: "add" | "edit" }) {
   const hydrated = useHydrated();
   const { id = "" } = useParams<{ id: string }>();
-  const { meds, isLoading } = useMedications();
+  const { find, reminders, isLoading } = useMedications();
   if (!hydrated || isLoading) return null;
-  const existing = mode === "edit" ? meds.find((m) => m.id === id) : undefined;
+  const existing = mode === "edit" ? find(id) : undefined;
   if (mode === "edit" && !existing) return <MissingMedication />;
-  return <MedicationForm mode={mode} existing={existing} />;
+  const times = reminders.find((r) => r.id === id)?.times;
+  return <MedicationForm mode={mode} existing={existing} existingTimes={times} />;
 }
 
-function MedicationForm({ mode, existing }: { mode: "add" | "edit"; existing?: Medication }) {
+const MAX_DOSES = 6;
+
+function MedicationForm({
+  mode,
+  existing,
+  existingTimes,
+}: {
+  mode: "add" | "edit";
+  existing?: Medication;
+  existingTimes?: string[];
+}) {
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
   const { meds, add, update } = useMedications();
   const [name, setName] = useState(existing?.name ?? "");
   const [dose, setDose] = useState(existing?.dose ?? "");
-  const [time, setTime] = useState(existing?.time ?? "");
+  const initialTimes = existingTimes?.length
+    ? existingTimes
+    : existing?.time
+      ? [existing.time]
+      : [""];
+  const [times, setTimes] = useState<string[]>(initialTimes);
   const [errors, setErrors] = useState<{ name?: string; dose?: string; time?: string }>({});
+
+  const setCount = (raw: string) => {
+    const n = Math.max(1, Math.min(MAX_DOSES, Math.floor(Number(raw)) || 1));
+    setTimes((t) => (n <= t.length ? t.slice(0, n) : [...t, ...Array(n - t.length).fill("")]));
+  };
+  const setTimeAt = (i: number, v: string) => setTimes((t) => t.map((x, j) => (j === i ? v : x)));
+  // A "When" chip fills the first empty dose (or clears the dose that already has that time).
+  const toggleWhen = (w: string) =>
+    setTimes((t) => {
+      if (t.includes(w)) return t.map((x) => (x === w ? "" : x));
+      const empty = t.findIndex((x) => !x.trim());
+      const at = empty === -1 ? t.length - 1 : empty;
+      return t.map((x, j) => (j === at ? w : x));
+    });
 
   const submit = async () => {
     const n = name.trim();
     const dup = meds.some((m) => m.id !== existing?.id && m.name.toLowerCase() === n.toLowerCase());
+    const cleaned = times.map((t) => t.trim().toUpperCase());
+    const timeBad = cleaned.some((t) => !/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(t));
+    const timeDup = new Set(cleaned).size !== cleaned.length;
     const next = {
       name: n
         ? dup
@@ -313,18 +352,20 @@ function MedicationForm({ mode, existing }: { mode: "add" | "edit"; existing?: M
           : undefined
         : "Name the medication.",
       dose: dose.trim() ? undefined : "Enter the dose, e.g. 200 mg.",
-      time: /^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(time.trim())
-        ? undefined
-        : "Enter a scheduled time, e.g. 9:00 AM.",
+      time: timeBad
+        ? "Enter a scheduled time, e.g. 9:00 AM."
+        : timeDup
+          ? "Each dose needs its own time."
+          : undefined,
     };
     setErrors(next);
     if (Object.values(next).some(Boolean) || !requireAccount("Tracking")) return;
-    const input = { name: n, dose: dose.trim(), time: time.trim().toUpperCase() };
+    const input = { name: n, dose: dose.trim(), times: cleaned };
     if (existing) {
       if (!(await update(existing.id, input))) return;
     } else {
       if (!(await add(input))) return;
-      toast.success(`${n} added`, { body: `${input.dose} at ${input.time}` });
+      toast.success(`${n} added`, { body: `${input.dose} at ${cleaned.join(", ")}` });
     }
     navigate("/track/medication");
   };
@@ -367,19 +408,28 @@ function MedicationForm({ mode, existing }: { mode: "add" | "edit"; existing?: M
           error={errors.dose}
           onChange={setDose}
         />
-        <ChipRow
+        <AppTextField
+          label="Times per day"
+          type="number"
+          value={String(times.length)}
+          onChange={setCount}
+        />
+        <MultiChipRow
           label="When"
           options={WHEN}
-          value={(WHEN.find((w) => w === time.trim()) ?? "") as (typeof WHEN)[number]}
-          onChange={setTime}
+          values={times.map((t) => t.trim().toUpperCase())}
+          onToggle={toggleWhen}
         />
-        <AppTextField
-          label="Scheduled time"
-          value={time}
-          placeholder="e.g. 9:00 AM"
-          error={errors.time}
-          onChange={setTime}
-        />
+        {times.map((t, i) => (
+          <AppTextField
+            key={i}
+            label={times.length === 1 ? "Scheduled time" : `Dose ${i + 1} time`}
+            value={t}
+            placeholder="e.g. 9:00 AM"
+            error={i === 0 ? errors.time : undefined}
+            onChange={(v) => setTimeAt(i, v)}
+          />
+        ))}
         <PrimaryButton type="submit" label={mode === "add" ? "Add medication" : "Save changes"} />
       </form>
     </TrackLogLayout>
@@ -393,11 +443,11 @@ export function MedicationDetailScreen() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
-  const { meds, take, remove, isLoading } = useMedications();
+  const { find, take, remove, isLoading } = useMedications();
   const [confirming, setConfirming] = useState(false);
   const now = useNow(60_000);
   if (!hydrated || isLoading) return null;
-  const m = meds.find((x) => x.id === id);
+  const m = find(id);
   if (!m) return <MissingMedication />;
   const status = doseStatus(m, now);
   return (
@@ -549,15 +599,93 @@ export function MissedDoseScreen() {
 
 /* ---------------------------------------------------------- Reminders */
 
+const DAY_CHIPS = [
+  { d: 1, label: "Mon" },
+  { d: 2, label: "Tue" },
+  { d: 3, label: "Wed" },
+  { d: 4, label: "Thu" },
+  { d: 5, label: "Fri" },
+  { d: 6, label: "Sat" },
+  { d: 0, label: "Sun" },
+] as const;
+
+const doseName = (t: string, i: number, n: number) => {
+  if (n === 1) return "Dose";
+  const h = timeToMinutes(t) / 60;
+  const part = h < 11 ? "Morning" : h < 16 ? "Midday" : h < 21 ? "Evening" : "Night";
+  return n <= 3 ? `${part} dose` : `Dose ${i + 1}`;
+};
+
+type ReminderDraft = { days: number[]; doses: boolean[] };
+const DOSE_PREFS = "forkthis.medReminderDoses";
+
+/** Which dose times the person switched off, per medication. The API has one switch per schedule. */
+function readOff(id: string): string[] {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(DOSE_PREFS) ?? "{}") as Record<
+      string,
+      string[]
+    >;
+    return Array.isArray(all[id]) ? all[id] : [];
+  } catch {
+    return [];
+  }
+}
+function writeOff(id: string, off: string[]) {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(DOSE_PREFS) ?? "{}") as Record<
+      string,
+      string[]
+    >;
+    if (off.length) all[id] = off;
+    else delete all[id];
+    window.localStorage.setItem(DOSE_PREFS, JSON.stringify(all));
+  } catch {
+    // ignore
+  }
+}
+
 export function MedicationRemindersScreen() {
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
-  const { reminders, setReminder, isLoading } = useMedications();
+  const { reminders, setReminderSchedule, isLoading } = useMedications();
+  const [drafts, setDrafts] = useState<Record<string, ReminderDraft>>({});
+  const [saving, setSaving] = useState(false);
+
+  const draftOf = (r: (typeof reminders)[number]): ReminderDraft =>
+    drafts[r.id] ?? {
+      days: r.days,
+      doses: r.times.map((t) => r.enabled && !readOff(r.id).includes(t)),
+    };
+  const patch = (r: (typeof reminders)[number], next: Partial<ReminderDraft>) =>
+    setDrafts((d) => ({ ...d, [r.id]: { ...draftOf(r), ...next } }));
+
+  const save = async () => {
+    if (!requireAccount("Tracking")) return;
+    setSaving(true);
+    const results = await Promise.all(
+      reminders.map(async (r) => {
+        const d = draftOf(r);
+        const ok = await setReminderSchedule(r.id, {
+          enabled: d.doses.some(Boolean),
+          days: d.days,
+        });
+        if (ok) writeOff(r.id, d.doses.some(Boolean) ? r.times.filter((_, i) => !d.doses[i]) : []);
+        return ok;
+      }),
+    );
+    setSaving(false);
+    if (results.every(Boolean)) {
+      toast.success("Reminders saved");
+      navigate("/track/medication");
+    }
+  };
+
   return (
     <PageContainer variant="focused">
       <PageHeading
         title="Set reminders"
-        subtitle="Choose which medications ForkThis reminds you about."
+        subtitle="Choose when ForkThis reminds you about each medication."
       />
       {reminders.length === 0 ? (
         <div className="panel mt-[18px] p-6 text-center">
@@ -571,44 +699,124 @@ export function MedicationRemindersScreen() {
           )}
         </div>
       ) : (
-        <div className="panel mt-[18px] divide-y divide-border-divider">
-          {reminders.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 p-4">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                  {r.name}
-                </span>
-                <span className="block text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                  {r.time}
-                </span>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={r.enabled}
-                aria-label={`${r.name} reminder`}
-                onClick={() => {
-                  if (!requireAccount("Tracking")) return;
-                  void setReminder(r.id, !r.enabled);
-                }}
-                className={cn(
-                  "flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors",
-                  r.enabled ? "bg-primary" : "bg-border-default",
-                )}
+        <div className="mt-[18px] flex flex-col gap-4">
+          {reminders.map((r) => {
+            const d = draftOf(r);
+            const every = d.days.length === 0 || d.days.length === 7;
+            const enabledCount = d.doses.filter(Boolean).length;
+            return (
+              <section
+                key={r.id}
+                aria-label={`${r.name} reminders`}
+                className="panel flex flex-col gap-4 p-4"
               >
-                <span
-                  className={cn(
-                    "size-5 rounded-full bg-white transition-transform",
-                    r.enabled && "translate-x-5",
+                <div>
+                  <h2 className="text-sm type-item-title text-text-primary">{r.name}</h2>
+                  {r.dose && <p className="text-xs type-meta text-text-secondary">{r.dose}</p>}
+                </div>
+                <div>
+                  <p className="text-sm type-item-title text-text-primary">Repeat schedule</p>
+                  <div className="mt-2">
+                    <Segmented
+                      label={`${r.name} repeat schedule`}
+                      value={every ? "Every day" : "Specific days"}
+                      options={["Every day", "Specific days"]}
+                      onChange={(v) =>
+                        patch(r, {
+                          days: v === "Every day" ? [] : d.days.length ? d.days : [1, 3, 5],
+                        })
+                      }
+                    />
+                  </div>
+                  {!every && (
+                    <>
+                      <div className="mt-3 grid grid-cols-7 gap-1.5">
+                        {DAY_CHIPS.map(({ d: day, label }) => {
+                          const on = d.days.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => {
+                                const next = on
+                                  ? d.days.filter((x) => x !== day)
+                                  : [...d.days, day];
+                                if (next.length === 0) return;
+                                patch(r, { days: next });
+                              }}
+                              className={cn(
+                                "tap-44 h-9 rounded-full border text-[12px] transition-colors",
+                                on
+                                  ? "border-brand-navy bg-brand-navy type-button text-white"
+                                  : "border-border-default bg-white type-button-secondary text-text-secondary",
+                              )}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-2 text-xs type-meta text-text-secondary">
+                        {DAY_CHIPS.filter((x) => d.days.includes(x.d))
+                          .map((x) => x.label)
+                          .join(", ")}{" "}
+                        · all enabled doses
+                      </p>
+                    </>
                   )}
-                />
-              </button>
-            </div>
-          ))}
+                </div>
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <p className="text-sm type-item-title text-text-primary">Dose times</p>
+                    <p className="text-xs type-meta tabular-nums text-text-secondary">
+                      {enabledCount} enabled
+                    </p>
+                  </div>
+                  <ul className="mt-1 divide-y divide-border-divider">
+                    {r.times.map((t, i) => (
+                      <li key={t} className="flex items-center gap-3 py-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm type-item-title text-text-primary">
+                            {doseName(t, i, r.times.length)}
+                          </span>
+                          <span className="block text-xs type-meta text-text-secondary">{t}</span>
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={d.doses[i]}
+                          aria-label={`${r.name} ${doseName(t, i, r.times.length).toLowerCase()} reminder at ${t}`}
+                          onClick={() =>
+                            patch(r, { doses: d.doses.map((x, j) => (j === i ? !x : x)) })
+                          }
+                          className={cn(
+                            "flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors",
+                            d.doses[i] ? "bg-primary" : "bg-border-default",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "size-5 rounded-full bg-white transition-transform",
+                              d.doses[i] && "translate-x-5",
+                            )}
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
       <div className="mt-[18px]">
-        <PrimaryButton label="Done" onPress={() => navigate("/track/medication")} />
+        <PrimaryButton
+          label={saving ? "Saving..." : "Save reminders"}
+          disabled={saving || reminders.length === 0}
+          onPress={() => void save()}
+        />
       </div>
     </PageContainer>
   );

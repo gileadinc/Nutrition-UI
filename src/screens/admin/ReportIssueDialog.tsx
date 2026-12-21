@@ -7,6 +7,7 @@ import * as support from "@/lib/api/endpoints/support";
 import { lastFailedRequestId } from "@/lib/api/requestRef";
 import { Button } from "./primitives";
 import { FIELD } from "./ui";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 export const ISSUE_TYPES: Record<support.IssueType, string> = {
   bug: "Bug",
@@ -43,6 +44,7 @@ const fileName = (url: string) => url.split("?")[0].split("/").filter(Boolean).p
 type Sent = { key: string; url?: string | null } | null;
 
 export function ReportIssueDialog({ page, onClose }: { page: string; onClose: () => void }) {
+  useRecaptchaPreload();
   const [form, setForm] = useState(() => ({
     issueType: "bug" as support.IssueType,
     priority: "medium" as support.TicketPriority,

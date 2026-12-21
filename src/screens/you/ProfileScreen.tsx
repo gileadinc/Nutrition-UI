@@ -275,6 +275,50 @@ function Figure({
   );
 }
 
+function QuickTiles({ savedCount, unread }: { savedCount: number; unread: number }) {
+  const tiles: { icon: IconName; label: string; to: string; tone: string; count?: number }[] = [
+    {
+      icon: "bookmark",
+      label: "Saved",
+      to: "/you/saved",
+      tone: "bg-[#e6eefb]",
+      count: savedCount,
+    },
+    { icon: "shoppingCart", label: "Shopping list", to: "/shopping-list", tone: "bg-[#e5f3e8]" },
+    {
+      icon: "bell",
+      label: "Notifications",
+      to: "/you/notifications",
+      tone: "bg-orange-100",
+      count: unread,
+    },
+  ];
+  return (
+    <ul data-slot="profile-tiles" className="mt-6 grid grid-cols-3 gap-3">
+      {tiles.map((t) => (
+        <li key={t.label}>
+          <Link
+            to={t.to}
+            className={cn(
+              "relative flex min-h-[88px] flex-col justify-between rounded-2xl p-3.5 transition-opacity hover:opacity-90",
+              t.tone,
+            )}
+          >
+            <Icon name={t.icon} size={20} color="var(--color-brand-navy)" />
+            <span className="text-[13px] type-item-title text-brand-navy">{t.label}</span>
+            {t.count !== undefined && t.count > 0 && (
+              <span className="absolute right-3 top-3 text-[22px] type-row-figure leading-6 tabular-nums text-brand-navy">
+                {t.count}
+                <span className="sr-only">{t.label === "Saved" ? " saved" : " unread"}</span>
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   const id = `settings-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
@@ -400,8 +444,12 @@ export function ProfileScreen() {
     navigate("/welcome");
   };
 
+  const tilesRow = <QuickTiles savedCount={saved.count} unread={notes.unreadCount} />;
   const left = guest ? (
-    <GuestCard />
+    <>
+      <GuestCard />
+      {tilesRow}
+    </>
   ) : (
     <>
       <Identity
@@ -410,6 +458,7 @@ export function ProfileScreen() {
         email={profile?.email ?? null}
         goal={goalLabel}
       />
+      {tilesRow}
       <Block id="plan-heading" title="Your plan">
         <PlanRings
           readings={[
@@ -489,7 +538,7 @@ export function ProfileScreen() {
           data-slot="profile-settings"
           className="min-w-0 border-t border-border-divider pt-7 xl:border-t-0 xl:pt-1"
         >
-          <SettingsGroup title="Plan">
+          <SettingsGroup title="Personalisation">
             <SettingsRow
               icon="person"
               label="Personal details"
@@ -514,7 +563,7 @@ export function ProfileScreen() {
             />
             <SettingsRow
               icon="medication"
-              label="Surgery context"
+              label="Health context"
               sub={sub(profile?.surgicalContext ?? "Not set")}
               to={`/questionnaire?step=surgery&returnTo=${encodeURIComponent("/you")}`}
             />
@@ -525,23 +574,7 @@ export function ProfileScreen() {
               to="/you/dietary-preferences"
             />
           </SettingsGroup>
-          <SettingsGroup title="App">
-            <SettingsRow
-              icon="bookmark"
-              label="Saved"
-              sub={sub(saved.count === 0 ? "None yet" : `${saved.count} saved`)}
-              to="/you/saved"
-            />
-            <SettingsRow icon="shoppingCart" label="Shopping list" to="/shopping-list" />
-            <SettingsRow
-              icon="bell"
-              label="Notifications"
-              sub="Reminders and updates"
-              to="/you/notifications"
-              badge={notes.unreadCount}
-            />
-          </SettingsGroup>
-          <SettingsGroup title="Support">
+          <SettingsGroup title="App & Support">
             <SettingsRow
               icon="info"
               label="Help & support"

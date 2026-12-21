@@ -9,6 +9,7 @@ import {
   IngredientsPanel,
   MacroDonut,
   MedicalNote,
+  MethodPanel,
   NutritionLine,
   PrimaryButton,
   SecondaryButton,
@@ -24,6 +25,7 @@ import {
   UNIT_LABEL,
   ingredientMacros,
   recipeNutrition,
+  stepsOf,
   submitCustomRecipeForReview,
   useCustomRecipe,
   type CustomRecipe,
@@ -60,12 +62,24 @@ function ReviewPanel({ recipe }: { recipe: CustomRecipe }) {
 
   const copy =
     status === "IN_REVIEW"
-      ? { title: "In review", body: "Your recipe is waiting for our team. We'll notify you when it's reviewed." }
+      ? {
+          title: "In review",
+          body: "Your recipe is waiting for our team. We'll notify you when it's reviewed.",
+        }
       : status === "PUBLISHED"
-        ? { title: "Published", body: "Your recipe is in the ForkThis catalogue for everyone to find." }
+        ? {
+            title: "Published",
+            body: "Your recipe is in the ForkThis catalogue for everyone to find.",
+          }
         : status === "REJECTED"
-          ? { title: "Not approved", body: "Edit your recipe using the note below, then submit it again." }
-          : { title: "Share it with ForkThis", body: "Submit this recipe for review. If we approve it, it joins the catalogue." };
+          ? {
+              title: "Not approved",
+              body: "Edit your recipe using the note below, then submit it again.",
+            }
+          : {
+              title: "Share it with ForkThis",
+              body: "Submit this recipe for review. If we approve it, it joins the catalogue.",
+            };
 
   return (
     <section aria-label="Recipe review" className="panel flex flex-col gap-2 p-4">
@@ -78,7 +92,9 @@ function ReviewPanel({ recipe }: { recipe: CustomRecipe }) {
       )}
       {status !== "IN_REVIEW" && status !== "PUBLISHED" && (
         <SecondaryButton
-          label={busy ? "Submitting…" : status === "REJECTED" ? "Submit again" : "Submit for review"}
+          label={
+            busy ? "Submitting…" : status === "REJECTED" ? "Submit again" : "Submit for review"
+          }
           className="mt-1 h-11 text-onb-body"
           disabled={busy}
           onPress={() => void submit()}
@@ -180,6 +196,7 @@ export function CustomRecipeDetailScreen() {
             />
           }
         />
+        {stepsOf(recipe).length > 0 && <MethodPanel steps={stepsOf(recipe)} />}
         {surgery && (
           <SurgeryNote>
             Follow your care team&apos;s guidance on how much to eat, and log the portion you

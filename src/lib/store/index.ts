@@ -25,7 +25,7 @@ export { useNotifications } from "./notifications";
 export { useRecentSearches } from "./local";
 export { useShoppingList } from "./shopping";
 export type { ShoppingItem } from "./shopping";
-export { useMedications, doseStatus, timeToMinutes, addMinutes } from "./medication";
+export { useMedications, type MedicationInput, doseStatus, timeToMinutes, addMinutes } from "./medication";
 export type { Medication, DoseStatus } from "./medication";
 export { useActivity, ACTIVE_MINUTES_GOAL } from "./activity";
 export type { ActivityEntry } from "./activity";

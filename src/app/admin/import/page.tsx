@@ -1,5 +1,7 @@
-import { BulkImportScreen } from "@/screens/admin/bulk/BulkImportScreen";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants/routes";
 
+/** Bulk import is the Bulk upload drawer in Content. */
 export default function Page() {
-  return <BulkImportScreen />;
+  redirect(`${ROUTES.adminCatalogue}?view=bulk`);
 }

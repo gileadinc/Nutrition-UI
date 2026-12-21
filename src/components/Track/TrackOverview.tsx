@@ -795,7 +795,7 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
           >
             {sorted.map((m) => (
               <span
-                key={m.id}
+                key={m.key}
                 className={cn("h-2 flex-1 rounded-full", m.taken ? "bg-teal-500" : "bg-navy-200")}
               />
             ))}
@@ -803,7 +803,7 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
           <ul className="flex flex-col gap-1.5">
             {sorted.map((m) => (
               <li
-                key={m.id}
+                key={m.key}
                 className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-xl border border-border-divider px-3 py-2"
               >
                 <span

@@ -68,6 +68,8 @@ export interface ApiLog {
   appVersion?: string | null;
   errorMessage?: string | null;
   errorCode?: string | null;
+  /** A JSON object (e.g. `{ fieldErrors: { email: ["…"] } }`), or null when there are no details. */
+  errorDetails?: Record<string, unknown> | null;
   awsRequestId?: string | null;
 }
 

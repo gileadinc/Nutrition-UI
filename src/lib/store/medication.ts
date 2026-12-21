@@ -25,8 +25,10 @@ import { toast } from "./toast";
 
 /** A medication as it stands on a given day. */
 export interface Medication {
-  /** Schedule id. */
+  /** Schedule id (shared by every dose of the same medication). */
   id: string;
+  /** Unique per dose: schedule id + time of day. Use for React keys. */
+  key: string;
   name: string;
   dose: string;
   /** Scheduled time of day, e.g. "9:00 PM". */
@@ -43,8 +45,21 @@ export type DoseStatus = "Logged" | "Missed" | "Due";
 export interface MedicationReminderSetting {
   id: string;
   name: string;
+  dose: string;
+  /** First dose time, e.g. "9:00 PM". */
   time: string;
+  /** Every dose time of the day, earliest first. */
+  times: string[];
   enabled: boolean;
+  /** Days it repeats on (0 = Sunday ... 6 = Saturday). Empty means every day. */
+  days: number[];
+}
+
+export interface MedicationInput {
+  name: string;
+  dose: string;
+  /** Dose times of the day, e.g. ["8:00 AM", "9:00 PM"]. */
+  times: string[];
 }
 
 const SCHEDULES = "medication:schedules";
@@ -87,6 +102,7 @@ export function doseStatus(m: Pick<Medication, "taken" | "time">, now = new Date
 
 const toMedication = (d: MedicationDose): Medication => ({
   id: d.scheduleId,
+  key: `${d.scheduleId}-${d.time}`,
   name: d.name,
   dose: d.dosage ?? "",
   time: from24h(d.time),
@@ -108,16 +124,21 @@ const addDays = (iso: string, n: number) => {
   return isoDate(new Date(y, m - 1, d + n));
 };
 
-/** Entry ids by schedule id for today's taken doses (so Undo works from a stale closure). */
-const entryIds = new Map<string, string>();
+/** Entry ids by schedule id for today's taken doses, oldest first (so Undo works from a stale closure). */
+const entryIds = new Map<string, string[]>();
+
+const toTimes = (times: string[]) => [...new Set(times.map((t) => to24h(t)))].sort();
 
 export function useMedications(opts?: { history?: boolean }) {
   const { isSignedIn } = useAppSession();
   const date = isoDate(new Date());
 
-  const schedulesRes = useCached<MedicationSchedule[]>(isSignedIn ? SCHEDULES : null, fetchSchedules);
+  const schedulesRes = useCached<MedicationSchedule[]>(
+    isSignedIn ? SCHEDULES : null,
+    fetchSchedules,
+  );
   const dayRes = useCached<Medication[]>(isSignedIn ? dayKey(date) : null, () => fetchDay(date));
-  const meds = dayRes.data ?? [];
+  const meds = useMemo(() => dayRes.data ?? [], [dayRes.data]);
   const schedules = schedulesRes.data;
 
   // History: every day from the first schedule (at most two weeks back) up to today.
@@ -138,7 +159,11 @@ export function useMedications(opts?: { history?: boolean }) {
   );
   const history = historyRes.data ?? [];
 
-  for (const m of meds) if (m.taken && m.entryId) entryIds.set(m.id, m.entryId);
+  const takenIds = new Map<string, string[]>();
+  for (const m of meds) {
+    if (m.taken && m.entryId) takenIds.set(m.id, [...(takenIds.get(m.id) ?? []), m.entryId]);
+  }
+  for (const [id, list] of takenIds) entryIds.set(id, list);
 
   const refreshAll = useCallback(() => {
     invalidate("medication:");
@@ -153,13 +178,13 @@ export function useMedications(opts?: { history?: boolean }) {
   );
 
   const add = useCallback(
-    async (input: { name: string; dose: string; time: string }): Promise<string | null> => {
+    async (input: MedicationInput): Promise<string | null> => {
       try {
         const created = await medicationApi.createMedicationSchedule({
           name: input.name,
           dosage: input.dose,
           frequency: "daily",
-          timesOfDay: [to24h(input.time)],
+          timesOfDay: toTimes(input.times),
           startDate: isoDate(new Date()),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         });
@@ -174,12 +199,12 @@ export function useMedications(opts?: { history?: boolean }) {
   );
 
   const update = useCallback(
-    async (id: string, input: { name: string; dose: string; time: string }): Promise<boolean> => {
+    async (id: string, input: MedicationInput): Promise<boolean> => {
       try {
         await medicationApi.updateMedicationSchedule(id, {
           name: input.name,
           dosage: input.dose,
-          timesOfDay: [to24h(input.time)],
+          timesOfDay: toTimes(input.times),
         });
         refreshAll();
         return true;
@@ -210,12 +235,15 @@ export function useMedications(opts?: { history?: boolean }) {
   const take = useCallback(
     async (id: string): Promise<boolean> => {
       const now = new Date().toISOString();
-      dayRes.mutate((prev) =>
-        (prev ?? []).map((m) => (m.id === id && !m.taken ? { ...m, taken: true, loggedAt: now } : m)),
-      );
+      dayRes.mutate((prev) => {
+        // A medication can have several doses a day: mark only the next one that is still open.
+        const list = prev ?? [];
+        const next = list.find((m) => m.id === id && !m.taken);
+        return list.map((m) => (m === next ? { ...m, taken: true, loggedAt: now } : m));
+      });
       try {
         const entry = await medicationApi.logMedicationDose(id);
-        entryIds.set(id, entry.entryId);
+        entryIds.set(id, [...(entryIds.get(id) ?? []), entry.entryId]);
         refreshAll();
         invalidate("tracking");
         return true;
@@ -230,17 +258,23 @@ export function useMedications(opts?: { history?: boolean }) {
 
   const untake = useCallback(
     async (id: string): Promise<boolean> => {
-      const entryId = entryIds.get(id);
-      dayRes.mutate((prev) =>
-        (prev ?? []).map((m) => (m.id === id ? { ...m, taken: false, loggedAt: null, entryId: null } : m)),
-      );
+      const stack = entryIds.get(id) ?? [];
+      const entryId = stack[stack.length - 1];
+      dayRes.mutate((prev) => {
+        // Undo the most recent dose of this medication only.
+        const list = prev ?? [];
+        const last = [...list].reverse().find((m) => m.id === id && m.taken);
+        return list.map((m) =>
+          m === last ? { ...m, taken: false, loggedAt: null, entryId: null } : m,
+        );
+      });
       if (!entryId) {
         refreshAll();
         return false;
       }
       try {
         await trackingApi.deleteEntry(entryId);
-        entryIds.delete(id);
+        entryIds.set(id, stack.slice(0, -1));
         refreshAll();
         invalidate("tracking");
         return true;
@@ -258,12 +292,18 @@ export function useMedications(opts?: { history?: boolean }) {
     () =>
       (schedules ?? [])
         .filter((s) => s.isActive)
-        .map((s) => ({
-          id: s.scheduleId,
-          name: s.name,
-          time: s.timesOfDay[0] ? from24h(s.timesOfDay[0]) : "",
-          enabled: s.remindersEnabled,
-        })),
+        .map((s) => {
+          const times = [...s.timesOfDay].sort().map(from24h);
+          return {
+            id: s.scheduleId,
+            name: s.name,
+            dose: s.dosage ?? "",
+            time: times[0] ?? "",
+            times,
+            enabled: s.remindersEnabled,
+            days: s.frequency === "weekly" ? [...s.daysOfWeek].sort() : [],
+          };
+        }),
     [schedules],
   );
 
@@ -284,8 +324,66 @@ export function useMedications(opts?: { history?: boolean }) {
     [fail, schedulesRes.mutate],
   );
 
+  /** Repeat days and the on/off switch for one schedule's reminders. Empty `days` = every day. */
+  const setReminderSchedule = useCallback(
+    async (id: string, input: { enabled: boolean; days: number[] }): Promise<boolean> => {
+      const weekly = input.days.length > 0 && input.days.length < 7;
+      schedulesRes.mutate((prev) =>
+        (prev ?? []).map((s) =>
+          s.scheduleId === id
+            ? {
+                ...s,
+                remindersEnabled: input.enabled,
+                frequency: weekly ? "weekly" : "daily",
+                daysOfWeek: weekly ? input.days : [],
+              }
+            : s,
+        ),
+      );
+      try {
+        await medicationApi.updateMedicationSchedule(id, {
+          remindersEnabled: input.enabled,
+          frequency: weekly ? "weekly" : "daily",
+          daysOfWeek: weekly ? input.days : [],
+        });
+        refreshAll();
+        return true;
+      } catch (err) {
+        fail("Couldn't save the reminders", err);
+        return false;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fail, refreshAll, schedulesRes.mutate],
+  );
+
+  /**
+   * One medication by schedule id: today's next open dose, or (for a medication that isn't
+   * scheduled today, e.g. repeating on other days) a stand-in built from its schedule.
+   */
+  const find = useCallback(
+    (id: string): Medication | undefined => {
+      const today = meds.filter((m) => m.id === id);
+      if (today.length) return today.find((m) => !m.taken) ?? today[0];
+      const r = reminders.find((x) => x.id === id);
+      return r
+        ? {
+            id: r.id,
+            key: `${r.id}-${r.time}`,
+            name: r.name,
+            dose: r.dose,
+            time: r.time,
+            taken: false,
+            loggedAt: null,
+          }
+        : undefined;
+    },
+    [meds, reminders],
+  );
+
   return {
     meds,
+    find,
     history,
     /** False until the first response for today's doses (always false-free for guests). */
     isLoading: isSignedIn && (dayRes.isLoading || (!!opts?.history && historyRes.isLoading)),
@@ -296,5 +394,6 @@ export function useMedications(opts?: { history?: boolean }) {
     take,
     untake,
     setReminder,
+    setReminderSchedule,
   };
 }

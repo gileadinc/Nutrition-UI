@@ -5,10 +5,13 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { PageContainer } from "@/components/Layout";
+import { MiniRing } from "@/components/Charts";
+import { Segmented } from "@/components/Segmented";
 import { ConfirmDialog } from "@/components/Collections";
 import { CONTROL_ON } from "@/components/styles";
 import { Link, useBack } from "@/lib/nav";
 import { toast, useShoppingList } from "@/lib/store";
+import type { ShoppingItem } from "@/lib/store/shopping";
 
 const AISLES = [
   { key: "produce", label: "PRODUCE" },
@@ -71,6 +74,11 @@ export function ShoppingListScreen() {
   const picked = list.items.filter((i) => i.checked).length;
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
+  const [view, setView] = useState<"By aisle" | "By recipe">("By aisle");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const recipeCount = new Set(list.items.map((i) => i.source).filter(Boolean)).size;
+  const pct = list.items.length ? Math.round((picked / list.items.length) * 100) : 0;
   const submit = () => {
     const name = draft.trim();
     if (!name) return;
@@ -104,10 +112,37 @@ export function ShoppingListScreen() {
   ) : (
     <PrimaryButton label="Add an item" onPress={() => setAdding(true)} />
   );
-  const groups = AISLES.map((a) => ({
-    ...a,
-    items: list.items.filter((i) => aisleOf(i.name) === a.key),
-  })).filter((g) => g.items.length > 0);
+  const groups =
+    view === "By aisle"
+      ? AISLES.map((a) => ({
+          key: a.key as string,
+          label: a.label as string,
+          items: list.items.filter((i) => aisleOf(i.name) === a.key),
+        })).filter((g) => g.items.length > 0)
+      : (() => {
+          const bySource = new Map<string, ShoppingItem[]>();
+          for (const i of list.items) {
+            const k = i.source ?? "";
+            bySource.set(k, [...(bySource.get(k) ?? []), i]);
+          }
+          return [...bySource.entries()]
+            .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
+            .map(([k, items]) => ({
+              key: `src-${k}`,
+              label: k ? k.toUpperCase() : "ADDED BY YOU",
+              items,
+            }));
+        })();
+
+  const startEdit = (item: ShoppingItem) => {
+    setEditing(item.id);
+    setEditDraft(item.name);
+  };
+  const saveEdit = (item: ShoppingItem) => {
+    const next = editDraft.trim();
+    if (next && next !== item.name) list.rename(item.id, next);
+    setEditing(null);
+  };
 
   return (
     <PageContainer variant="focused" pathname="/shopping-list">
@@ -134,7 +169,7 @@ export function ShoppingListScreen() {
           </span>
           <h2 className="mt-4 type-section-title text-text-primary">Your list is empty</h2>
           <p className="mt-2 max-w-sm text-[15px] leading-6 text-text-secondary">
-            Open a recipe and add what you don&apos;t already have, or add your own items.
+            Open a recipe, add what you need, or add your own items to your shopping list.
           </p>
           <div className="mt-5 w-full max-w-xs">{addItem}</div>
           <Link
@@ -146,75 +181,156 @@ export function ShoppingListScreen() {
         </div>
       ) : (
         <>
-          <p className="mt-3 text-onb-meta type-meta text-text-secondary">
-            {picked} of {list.items.length} picked up
-          </p>
+          <section
+            aria-label="Basket progress"
+            className="panel mt-5 flex items-center gap-4 px-5 py-4"
+          >
+            <MiniRing
+              value={picked}
+              goal={list.items.length}
+              size={52}
+              stroke={5}
+              color="var(--color-brand-navy)"
+              label={`${pct}% of your list is in the basket`}
+            >
+              <span
+                aria-hidden
+                className="text-[12px] type-row-figure tabular-nums text-brand-navy"
+              >
+                {pct}%
+              </span>
+            </MiniRing>
+            <div className="min-w-0">
+              <p className="type-section-title text-text-primary">
+                {picked} of {list.items.length} in basket
+              </p>
+              <p className="text-onb-meta type-meta text-text-secondary">
+                {recipeCount === 0
+                  ? "Items you added"
+                  : `From ${recipeCount} ${recipeCount === 1 ? "recipe" : "recipes"}`}
+              </p>
+            </div>
+          </section>
+          <div className="mt-4">
+            <Segmented
+              label="Group list"
+              value={view}
+              options={["By aisle", "By recipe"]}
+              onChange={setView}
+            />
+          </div>
+          <div className="mt-5 flex max-w-md flex-col gap-3">{addItem}</div>
           <div className="mt-5 flex flex-col gap-6">
             {groups.map((g) => (
               <section key={g.key}>
-                <h2 className="onb-eyebrow">{g.label}</h2>
+                <h2 className="onb-eyebrow">
+                  {g.label} <span className="text-text-secondary">· {g.items.length}</span>
+                </h2>
                 <ul className="mt-1 border-y border-border-divider">
-                  {g.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-center border-b border-border-divider last:border-b-0"
-                    >
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={item.checked}
-                        onClick={() => list.toggle(item.id)}
-                        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-3 text-left"
+                  {g.items.map((item) =>
+                    editing === item.id ? (
+                      <li
+                        key={item.id}
+                        className="flex flex-wrap items-center gap-2 border-b border-border-divider py-2 last:border-b-0"
                       >
-                        <span
-                          className={cn(
-                            "flex size-5 shrink-0 items-center justify-center rounded-md border",
-                            item.checked ? CONTROL_ON : "border-border-default",
-                          )}
+                        <form
+                          className="flex min-w-0 flex-1 gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            saveEdit(item);
+                          }}
                         >
-                          {item.checked && (
-                            <Icon name="tick" size={13} color="var(--color-on-primary)" />
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1">
+                          <input
+                            autoFocus
+                            aria-label={`Rename ${item.name}`}
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            className="h-11 min-w-0 flex-1 rounded-full border border-border-default bg-white px-4 text-onb-body text-text-primary focus-visible:outline-2 focus-visible:outline-focus"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!editDraft.trim()}
+                            className="h-11 shrink-0 rounded-full bg-brand-navy px-5 type-button text-white disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                        </form>
+                        <button
+                          type="button"
+                          onClick={() => setConfirm({ kind: "item", id: item.id, name: item.name })}
+                          className="h-11 shrink-0 rounded-full px-3 type-button-secondary text-text-secondary"
+                        >
+                          Remove
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          className="h-11 shrink-0 rounded-full px-3 type-button-secondary text-text-secondary"
+                        >
+                          Cancel
+                        </button>
+                      </li>
+                    ) : (
+                      <li
+                        key={item.id}
+                        className="flex items-center border-b border-border-divider last:border-b-0"
+                      >
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={item.checked}
+                          onClick={() => list.toggle(item.id)}
+                          className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-3 text-left"
+                        >
                           <span
                             className={cn(
-                              "block text-onb-body type-item-title",
-                              item.checked
-                                ? "text-text-neutral-400 line-through"
-                                : "text-text-primary",
+                              "flex size-5 shrink-0 items-center justify-center rounded-md border",
+                              item.checked ? CONTROL_ON : "border-border-default",
                             )}
                           >
-                            {item.name}
+                            {item.checked && (
+                              <Icon name="tick" size={13} color="var(--color-on-primary)" />
+                            )}
                           </span>
-                          {item.source && (
-                            <span className="block text-onb-meta type-meta text-text-secondary">
-                              {item.source}
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={cn(
+                                "block text-onb-body type-item-title",
+                                item.checked
+                                  ? "text-text-neutral-400 line-through"
+                                  : "text-text-primary",
+                              )}
+                            >
+                              {item.name}
+                            </span>
+                            {item.source && (
+                              <span className="block text-onb-meta type-meta text-text-secondary">
+                                {item.source}
+                              </span>
+                            )}
+                          </span>
+                          {item.quantity && (
+                            <span className="shrink-0 text-onb-meta type-meta text-text-secondary">
+                              {item.quantity}
                             </span>
                           )}
-                        </span>
-                        {item.quantity && (
-                          <span className="shrink-0 text-onb-meta type-meta text-text-secondary">
-                            {item.quantity}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${item.name}`}
-                        onClick={() => setConfirm({ kind: "item", id: item.id, name: item.name })}
-                        className="-mr-2 ml-1 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-brand-warm-gray/70"
-                      >
-                        <Icon name="trash" size={16} color="var(--color-text-secondary)" />
-                      </button>
-                    </li>
-                  ))}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => startEdit(item)}
+                          className="-mr-2 ml-1 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-brand-warm-gray/70"
+                        >
+                          <Icon name="pencilEdit" size={16} color="var(--color-text-secondary)" />
+                        </button>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </section>
             ))}
           </div>
           <div className="mt-6 flex max-w-md flex-col gap-3">
-            {addItem}
             <SecondaryButton
               label="Clear picked up"
               className="text-onb-body"

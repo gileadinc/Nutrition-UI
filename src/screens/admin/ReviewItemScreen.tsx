@@ -100,7 +100,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-brand-cream px-4 py-3 md:-mx-6 md:px-6">
+      <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-background-base px-4 py-3 md:-mx-6 md:px-6">
         <Link to={ROUTES.adminReview} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
           <Icon name="chevronLeft" size={14} /> Back to queue
         </Link>

@@ -62,6 +62,8 @@ export interface CustomRecipe {
   finishedGrams: number | null;
   photo: string | null;
   ingredients: RecipeIngredient[];
+  /** Optional method, one step per entry (a time like "10 minutes" in a step feeds the cook timer). */
+  steps: string[];
   updatedAt: number;
   /** Server recipe id once synced. */
   remoteId?: string;
@@ -190,7 +192,12 @@ export function rememberApiFood(f: ApiFood): Food {
   const food: Food = {
     id: `${API_FOOD}${f.id}`,
     name: f.name,
-    per100g: { calories: n.calories ?? 0, protein: n.protein ?? 0, carbs: n.carbs ?? 0, fat: n.fat ?? 0 },
+    per100g: {
+      calories: n.calories ?? 0,
+      protein: n.protein ?? 0,
+      carbs: n.carbs ?? 0,
+      fat: n.fat ?? 0,
+    },
     pieceG: piece?.grams,
   };
   const cache = apiFoodCache();
@@ -204,7 +211,11 @@ export function rememberApiFood(f: ApiFood): Food {
 }
 
 export const foodById = (id: string | null) =>
-  !id ? null : id.startsWith(API_FOOD) ? (apiFoodCache()[id] ?? null) : (FOODS.find((x) => x.id === id) ?? null);
+  !id
+    ? null
+    : id.startsWith(API_FOOD)
+      ? (apiFoodCache()[id] ?? null)
+      : (FOODS.find((x) => x.id === id) ?? null);
 
 export type { Food };
 
@@ -366,8 +377,13 @@ export const emptyRecipe = (): CustomRecipe => ({
   finishedGrams: null,
   photo: null,
   ingredients: [],
+  steps: [],
   updatedAt: 0,
 });
+
+/** Recipes saved before the Method step existed have no steps. */
+export const stepsOf = (r: Pick<CustomRecipe, "steps">): string[] =>
+  Array.isArray(r.steps) ? r.steps.filter((s) => typeof s === "string" && s.trim()) : [];
 
 /** Problems that block saving, by field. */
 export function recipeProblems(r: CustomRecipe): ("title" | "servings" | "ingredients")[] {
@@ -431,6 +447,7 @@ function toServer(r: CustomRecipe): CustomRecipeInput {
     finishedWeightGrams: r.finishedGrams,
     // Photos picked on this device are data URLs; only hosted ones (uploaded via the API) are sent.
     photoUrl: isHosted(r.photo) ? r.photo : null,
+    steps: stepsOf(r).map((s) => s.trim()),
     ingredients: r.ingredients.map((i) => {
       const { macros, source } = ingredientMacros(i);
       const g = gramsOf(i);
@@ -451,7 +468,9 @@ function toServer(r: CustomRecipe): CustomRecipeInput {
           saturatedFat: c.saturatedFat,
           sodiumMg: c.sodiumMg,
         };
-        return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as CustomRecipeIngredientInput;
+        return Object.fromEntries(
+          Object.entries(row).filter(([, v]) => v !== undefined),
+        ) as CustomRecipeIngredientInput;
       }
       return {
         name: i.name,
@@ -482,10 +501,14 @@ export function toNutritionInput(i: RecipeIngredient) {
 }
 
 /** Copy a calculator result onto the draft's rows (same order). Rows the API couldn't count keep what they had. */
-export function applyNutritionResults(ingredients: RecipeIngredient[], rows: IngredientResult[]): RecipeIngredient[] {
+export function applyNutritionResults(
+  ingredients: RecipeIngredient[],
+  rows: IngredientResult[],
+): RecipeIngredient[] {
   return ingredients.map((ing, idx) => {
     const row = rows[idx];
-    if (!row || (row.status !== "matched" && row.status !== "ai_estimated") || !row.nutrition) return ing;
+    if (!row || (row.status !== "matched" && row.status !== "ai_estimated") || !row.nutrition)
+      return ing;
     const mapped = toCustomRecipeIngredient(row);
     const m = row.nutrition;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -509,11 +532,14 @@ export function applyNutritionResults(ingredients: RecipeIngredient[], rows: Ing
 const REVIEW_STATUSES: RecipeReviewStatus[] = ["IN_REVIEW", "PUBLISHED", "REJECTED"];
 
 /** The review fields of a server recipe, as the local copy stores them (absent = never submitted). */
-function reviewFields(s: ServerCustomRecipe): Pick<CustomRecipe, "reviewStatus" | "reviewNotes" | "submittedAt"> {
+function reviewFields(
+  s: ServerCustomRecipe,
+): Pick<CustomRecipe, "reviewStatus" | "reviewNotes" | "submittedAt"> {
   const status = REVIEW_STATUSES.find((x) => x === s.reviewStatus);
   return {
     reviewStatus: status,
-    reviewNotes: status && typeof s.reviewNotes === "string" && s.reviewNotes ? s.reviewNotes : undefined,
+    reviewNotes:
+      status && typeof s.reviewNotes === "string" && s.reviewNotes ? s.reviewNotes : undefined,
     submittedAt: status && typeof s.submittedAt === "string" ? s.submittedAt : undefined,
   };
 }
@@ -528,6 +554,7 @@ function fromServer(s: ServerCustomRecipe, localId?: string): CustomRecipe {
     servings: s.servings || 1,
     finishedGrams: numOrNull(s.finishedWeightGrams),
     photo: typeof s.photoUrl === "string" ? s.photoUrl : null,
+    steps: Array.isArray(s.steps) ? s.steps.filter((x): x is string => typeof x === "string") : [],
     updatedAt: Date.parse(s.updatedAt) || Date.now(),
     ...reviewFields(s),
     ingredients: (s.ingredients ?? []).map((i) => {
@@ -537,12 +564,20 @@ function fromServer(s: ServerCustomRecipe, localId?: string): CustomRecipe {
       return {
         id: uid(),
         name: String(i.name ?? "Ingredient"),
-        refId: typeof i.foodId === "string" && apiFoodCache()[`${API_FOOD}${i.foodId}`] ? `${API_FOOD}${i.foodId}` : null,
+        refId:
+          typeof i.foodId === "string" && apiFoodCache()[`${API_FOOD}${i.foodId}`]
+            ? `${API_FOOD}${i.foodId}`
+            : null,
         quantity: grams !== null && unit === "g" ? grams : (numOrNull(i.quantity) ?? grams),
         unit: grams !== null && numOrNull(i.quantity) === null ? "g" : unit,
         macros:
           cal !== null
-            ? { calories: cal, protein: numOrNull(i.protein) ?? 0, carbs: numOrNull(i.carbs) ?? 0, fat: numOrNull(i.fat) ?? 0 }
+            ? {
+                calories: cal,
+                protein: numOrNull(i.protein) ?? 0,
+                carbs: numOrNull(i.carbs) ?? 0,
+                fat: numOrNull(i.fat) ?? 0,
+              }
             : null,
       };
     }),
@@ -580,7 +615,11 @@ async function syncToServer(id: string): Promise<string> {
     return r.remoteId;
   }
   const created = await customRecipesApi.createCustomRecipe(toServer(r));
-  write(read().map((x) => (x.id === id ? { ...x, remoteId: created.recipeId, ...reviewFields(created) } : x)));
+  write(
+    read().map((x) =>
+      x.id === id ? { ...x, remoteId: created.recipeId, ...reviewFields(created) } : x,
+    ),
+  );
   return created.recipeId;
 }
 
@@ -591,7 +630,9 @@ export function saveCustomRecipe(r: CustomRecipe): CustomRecipe {
   write([next, ...rest]);
   if (isSignedIn()) {
     background(() => {
-      const run = (syncing.get(id) ?? Promise.resolve()).catch(() => undefined).then(() => syncToServer(id));
+      const run = (syncing.get(id) ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() => syncToServer(id));
       syncing.set(id, run);
       void run.then(
         () => syncing.get(id) === run && syncing.delete(id),

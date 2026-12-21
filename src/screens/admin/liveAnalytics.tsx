@@ -10,14 +10,18 @@ import { CARD } from "./ui";
  * Real reporting from `GET /api/admin/dashboard`, falling back to `GET /api/admin/analytics/overview`
  * when the dashboard isn't available. Totals are all-time; the API has no date range.
  */
-export function useAdminDashboard() {
-  return useApiResource<AdminDashboard>(async () => {
-    try {
-      return await adminApi.dashboard();
-    } catch {
-      return { overview: await adminApi.analyticsOverview() };
-    }
-  }, []);
+export function useAdminDashboard({ enabled = true }: { enabled?: boolean } = {}) {
+  return useApiResource<AdminDashboard>(
+    async () => {
+      try {
+        return await adminApi.dashboard();
+      } catch {
+        return { overview: await adminApi.analyticsOverview() };
+      }
+    },
+    [],
+    { enabled },
+  );
 }
 
 const humanize = (key: string) =>
@@ -58,13 +62,17 @@ export function LiveTotals({
   keys,
   title = "Across the app",
   section,
+  res: provided,
 }: {
   keys: { key: keyof AdminAnalytics; label: string; caption?: string }[];
   title?: string;
   /** Also list the numbers in this (undocumented) dashboard section. */
   section?: "catalog" | "engagement";
+  /** Reuse a dashboard report the screen already loaded instead of requesting it again. */
+  res?: ReturnType<typeof useAdminDashboard>;
 }) {
-  const res = useAdminDashboard();
+  const own = useAdminDashboard({ enabled: !provided });
+  const res = provided ?? own;
   const o = res.data?.overview;
   useUnavailableNotice(res.error);
   const extra = section ? numericEntries(res.data?.[section]) : [];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { getErrorMessage } from "@/lib/api";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { useApiResource } from "@/lib/hooks";
@@ -26,8 +26,12 @@ import {
   sourceLabel,
   useRange,
 } from "./analyticsUi";
-import { LiveTotals } from "./liveAnalytics";
-import { MetricExplorer, PageUse, Section, SectionNav } from "./analyticsSections";
+import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
+import { MetricExplorer, Section, SectionNav } from "./analyticsSections";
+import { TileLink, VisitDropCard } from "./analytics/Highlights";
+import { largestDrop } from "./analytics/highlightMetrics";
+import { PageReach } from "./analytics/PageReach";
+import { ROUTES } from "@/lib/constants/routes";
 import { Button } from "./primitives";
 import { CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
 
@@ -128,23 +132,35 @@ export function PeopleScreen() {
   const retention = useApiResource(() => analytics.peopleRetention({ days }), [days], { cacheKey: `admin.people.retention.${days}` });
   const logged = useApiResource(() => analytics.loggingTypes({ days }), [days], { cacheKey: `admin.people.logged.${days}` });
   const mealSources = useApiResource(() => analytics.loggingMealSources({ days }), [days], { cacheKey: `admin.people.mealSources.${days}` });
+  const dashboard = useAdminDashboard();
+  const drop = useMemo(() => (funnel.data ? largestDrop(funnel.data.steps) : null), [funnel.data]);
   const downloads = useApiResource(() => analytics.appDownloads({ days }), [days], { cacheKey: `admin.people.downloads.${days}` });
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="People" subtitle="Who is joining, how often they visit, which main page they use and what they log.">
+      <PageHeader title="People" subtitle="Audience, page usage and logging.">
         <PeriodPicker days={days} onChange={setDays} />
         <div className="mt-3">
           <RefreshButton
-            resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads]}
+            resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads, dashboard]}
           />
         </div>
       </PageHeader>
 
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TileLink to={ROUTES.adminPeople}>
+          <StatCard label="Total users" value={num(dashboard.data?.overview.users)} caption="Registered accounts, all time" />
+        </TileLink>
+        <TileLink to={ROUTES.adminPeople}>
+          <StatCard label="Active people" value={num(summary.data?.activePeople.value)} change={pct(summary.data?.activePeople)} caption="Unique people who visited in this period" />
+        </TileLink>
+        <VisitDropCard drop={drop} loading={!funnel.data && !funnel.error} />
+      </div>
+
       <SectionNav
         items={[
           ["summary", "Summary"],
-          ["pages", "HackThis and CookThis"],
+          ["pages", "Page usage"],
           ["audience", "Who they are"],
           ["behaviour", "What they log"],
         ]}
@@ -156,12 +172,13 @@ export function PeopleScreen() {
         </Panel>
       </section>
 
-      <Section id="pages" title="How people use HackThis! and CookThis!" description="Worked out from the pages opened in the app.">
-        <PageUse days={days} />
+      <Section id="pages" title="Page usage">
+        <PageReach days={days} activePeople={summary.data?.activePeople.value} mealSources={mealSources} />
       </Section>
 
-      <Section id="audience" title="Who they are" description="Where people are, what they use and whether they come back.">
+      <Section id="audience" title="Who they are">
       <LiveTotals
+          res={dashboard}
           title="People in the app"
           keys={[
             { key: "users", label: "Accounts", caption: "People who have signed up" },
@@ -269,7 +286,7 @@ export function PeopleScreen() {
 
       </Section>
 
-      <Section id="behaviour" title="What they log" description="The meals people record, and where those meals start.">
+      <Section id="behaviour" title="What they log">
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="What people log" res={logged}>
           {(d) =>

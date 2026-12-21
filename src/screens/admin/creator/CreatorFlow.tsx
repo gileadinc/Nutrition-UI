@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "@/components/Collections";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
@@ -11,9 +11,17 @@ import { Link, useNavigate } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import type { Requirement } from "../checks";
-import { buildPayload, itemName, type ContentType, type FieldDef } from "../contentTypes";
-import { ListEditor, PreviewCard, useItemEditor } from "../EditorScreen";
-import { GENERATABLE, GenerateImageDialog, ImagePickerDialog, UploadDialog } from "../ImageDialogs";
+import { buildPayload, itemName, type ContentType, type FieldDef, type FormValues } from "../contentTypes";
+import { ListEditor, useItemEditor } from "../EditorScreen";
+import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
+import { LibraryView } from "../studio/LibraryView";
+import { CreatorProgress } from "../forkstudio/CreatorProgress";
+import { FastHackOrderStep } from "../forkstudio/FastHackOrderStep";
+import { FoodCardPreview } from "../forkstudio/FoodCardPreview";
+import { IngredientStep } from "../forkstudio/IngredientStep";
+import { RestaurantAutocomplete } from "../forkstudio/RestaurantAutocomplete";
+import { RestaurantLogo } from "../forkstudio/RestaurantLogo";
+import { LeaveDialog, useLeaveGuard } from "../forkstudio/useLeaveGuard";
 import { Button } from "../primitives";
 import { CATEGORIES } from "../settingsStore";
 import { SideSheet } from "../SideSheet";
@@ -21,14 +29,21 @@ import { FIELD, Loading, StatusBadge } from "../ui";
 import { CreatorNutrition, MACROS, type Macro } from "./CreatorNutrition";
 import { DetailPreview, type DishPreview } from "./DetailPreview";
 import { parseRecipe } from "./parseRecipe";
-import { Card, IngredientEntry, Labelled, OrderBuilder, StepEntry } from "./steps";
+import { Card, Labelled, StepEntry } from "./steps";
 import { DIFFICULTIES, otherTags, pickedTag, withOthers, withPicked } from "./tags";
 import { useHackMenuItem } from "./useHackMenuItem";
 
 type StepKey = "details" | "ingredients" | "method" | "order" | "benefits" | "nutrition" | "image" | "preview";
 type Sheet =
   | "steps" | "card" | "detail" | "timing" | "tags" | "paste" | "existing" | "outcome"
-  | "notes" | "comparison" | "photo" | "checks" | "ingredients";
+  | "checks" | "ingredients";
+
+/** What a new card starts with: a copy of a template, or a built-in quick template. Nothing is saved until the editor saves. */
+export interface CardSeed {
+  values: Partial<FormValues>;
+  /** A Fast Hack being copied: the menu item holding its order and nutrition. */
+  menuItem?: AdminItem | null;
+}
 
 const STEPS: Record<"recipes" | "fast-hacks", { key: StepKey; label: string }[]> = {
   recipes: [
@@ -111,20 +126,6 @@ function Chips({
   );
 }
 
-/** A full-width row that opens the less common fields of a step. */
-function RowButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={onClick}
-      className="w-full rounded-xl border border-border-default bg-white px-3 py-2 text-left text-xs font-semibold text-brand-navy hover:bg-navy-soft"
-    >
-      {children}
-    </button>
-  );
-}
-
 function OpenExisting({ type, onOpen }: { type: ContentType; onOpen: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -154,14 +155,14 @@ function OpenExisting({ type, onOpen }: { type: ContentType; onOpen: (id: string
 }
 
 /** Recipes and Fast Hacks, new or existing, one step at a time. */
-export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem | null }) {
+export function CreatorFlow({ type, item, seed }: { type: ContentType; item: AdminItem | null; seed?: CardSeed }) {
   const kind = type.kind as "recipes" | "fast-hacks";
   const recipe = kind === "recipes";
   const navigate = useNavigate();
   // The menu item saves with the restaurant's name, so it needs the list the editor hook loads below.
   const [restaurantList, setRestaurantList] = useState<AdminItem[]>([]);
-  const hack = useHackMenuItem(!recipe, item, restaurantList);
-  const editor = useItemEditor(type, item, hack.record);
+  const hack = useHackMenuItem(!recipe, item, restaurantList, seed?.menuItem ?? null);
+  const editor = useItemEditor(type, item, hack.record, seed?.values);
   const { values, set, setValues, status, id, busy, missing, reqs, dirty, placeholder, pendingGenerated, restaurants } = editor;
   if (restaurants.data && restaurants.data.items !== restaurantList) setRestaurantList(restaurants.data.items);
 
@@ -170,7 +171,9 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
   const step = steps[index].key;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [manual, setManual] = useState(false);
-  const [dialog, setDialog] = useState<"library" | "upload" | "generate" | "unpublish" | null>(null);
+  const [dialog, setDialog] = useState<"unpublish" | null>(null);
+  /** The Image Studio and photo library open over the creator and hand a chosen photo back. */
+  const [photoTool, setPhotoTool] = useState<"studio" | "library" | null>(null);
   const [paste, setPaste] = useState("");
   /** Measured ingredients for a hack's estimate; the API has nowhere to keep them. */
   const [hackFoods, setHackFoods] = useState("");
@@ -258,8 +261,36 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
 
   const image = values.imageUrl || pendingGenerated?.src || placeholder?.src || null;
   const restaurantName = String(restaurants.data?.items.find((r) => r.id === values.restaurantId)?.name ?? "");
-  const cardValues = { ...values, ...macros, category };
-  const cardType = recipe ? type : { ...type, fields: [...type.fields, { key: "calories", label: "Calories", type: "number" } as FieldDef] };
+  const restaurantRecord = restaurants.data?.items.find((r) => r.id === values.restaurantId);
+  const restaurantOptions = (restaurants.data?.items ?? []).map((r) => ({ id: r.id, label: String(r.name ?? r.id) }));
+  const numeric = (v: string | undefined) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const totals = { calories: numeric(macros.calories), protein: numeric(macros.protein), carbs: numeric(macros.carbs), fat: numeric(macros.fat) };
+  const orderLines = rows(hack.order.line).length + rows(hack.order.extra).length;
+  const livePreview = (
+    <FoodCardPreview
+      kind={kind}
+      title={values.title ?? ""}
+      description={values.description ?? ""}
+      place={restaurantName}
+      logoUrl={restaurantRecord ? String(restaurantRecord.logoUrl ?? "") : null}
+      tags={[category, ...rows(freeTags)].filter(Boolean)}
+      imageSrc={image}
+      totals={totals}
+      ingredientCount={rows(values.ingredients).length}
+      stepCount={recipe ? rows(values.steps).length : orderLines}
+      nutritionPending={!totals.calories}
+    />
+  );
+  const complete: Record<StepKey, boolean> = {
+    details: !!values.title?.trim() && !!values.description?.trim() && (recipe || !!values.restaurantId),
+    ingredients: rows(values.ingredients).length > 0,
+    method: rows(values.steps).length > 0,
+    order: !!hack.order.base.trim() && !!hack.order.line.trim(),
+    benefits: rows(hack.order.why).length > 0,
+    nutrition: totals.calories > 0,
+    image: !!image,
+    preview: missing.length === 0 && !fresh,
+  };
   const dish: DishPreview = {
     title: values.title ?? "",
     description: values.description ?? "",
@@ -291,41 +322,42 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
       : "Name the hack and pick where to order it."
     : values.title?.trim() || "Untitled draft";
 
-  const generate = async () => {
-    // A saved dish gets the full Studio workspace; an unsaved one generates here from what's typed.
-    if (!id) return setDialog("generate");
-    if (dirty && !(await editor.run("draft", undefined, true))) return;
-    navigate(`${ROUTES.adminStudio}?for=${kind}:${id}&from=creator`);
+  const takePhoto = (photo: { imageUrl: string }) => {
+    set("imageUrl", photo.imageUrl);
+    setPhotoTool(null);
+    toast.success("Photo added to this card");
   };
+  const guard = useLeaveGuard(dirty && editable);
+  const savable = !!id || creatable;
 
   if (hack.loading) return <Loading />;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 pb-10">
+    <div className="mx-auto flex max-w-5xl flex-col gap-3 pb-10">
       <p className="flex flex-wrap items-center gap-2 text-[13px] text-text-secondary">
-        <Link to={fresh ? ROUTES.adminCreate : list} className="font-semibold text-brand-navy hover:underline">
-          {fresh ? "Create content" : "Content library"}
+        <Link to={fresh ? `${ROUTES.adminCatalogue}?create=${kind}` : list} className="font-semibold text-brand-navy hover:underline">
+          {fresh ? "Create content" : "Content"}
         </Link>
         <span aria-hidden>/</span>
-        <span>{recipe ? "Recipe" : "Fast hack"}</span>
+        <span>{recipe ? "Recipe" : "Fast Hack"}</span>
         {!fresh && <StatusBadge status={status} />}
       </p>
 
-      <div className="flex items-center gap-3 rounded-xl bg-[var(--admin-icon-well)] px-4 py-2 text-xs font-semibold text-brand-navy">
-        <button type="button" aria-haspopup="dialog" onClick={() => setSheet("steps")} className="inline-flex items-center gap-1">
-          Step {index + 1} of {steps.length} <Icon name="arrowDownSmall" size={12} />
-        </button>
-        <progress
-          max={steps.length}
-          value={index + 1}
-          aria-label="Creation progress"
-          className="h-1 flex-1 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-[var(--admin-indicator)] [&::-webkit-progress-bar]:bg-border-default [&::-webkit-progress-value]:bg-[var(--admin-indicator)]"
-        />
-        <button type="button" aria-haspopup="dialog" onClick={() => setSheet("card")}>
-          {step === "preview" ? "App preview" : "Preview"}
-        </button>
+      <CreatorProgress
+        steps={steps.map((x) => x.label)}
+        complete={steps.map((x) => complete[x.key])}
+        current={index + 1}
+        type={recipe ? "Recipe" : "Fast Food Hack"}
+        onSelect={(n) => void go(steps[n - 1].key)}
+      />
+      <div className="flex justify-end xl:hidden">
+        <Button variant="secondary" size="sm" icon="eye" aria-haspopup="dialog" onClick={() => setSheet("card")}>
+          Preview the card
+        </Button>
       </div>
 
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-brand-navy">{title}</h1>
@@ -375,14 +407,21 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
             </Labelled>
             {!recipe && (
               <Labelled label="Restaurant" htmlFor="f-restaurantId">
-                <select id="f-restaurantId" value={values.restaurantId} onChange={(e) => set("restaurantId", e.target.value)} className={FIELD}>
-                  <option value="">Choose a restaurant</option>
-                  {restaurants.data?.items.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {String(r.name ?? r.id)}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2">
+                  <RestaurantLogo name={restaurantName} logoUrl={restaurantRecord ? String(restaurantRecord.logoUrl ?? "") : null} kind="fast-hacks" />
+                  <div className="min-w-0 flex-1">
+                    <RestaurantAutocomplete
+                      inputId="f-restaurantId"
+                      options={restaurantOptions}
+                      value={values.restaurantId}
+                      onChange={(rid) => set("restaurantId", rid)}
+                      placeholder={restaurants.data ? "Search restaurants" : "Loading restaurants…"}
+                    />
+                  </div>
+                </div>
+                <p className="mt-1 text-[11px] text-text-secondary">
+                  Not listed? Add it under <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className="font-semibold underline">Restaurants &amp; menu items</Link>.
+                </p>
               </Labelled>
             )}
             <Chips
@@ -400,7 +439,7 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
 
         {step === "ingredients" && (
           <Card title="What goes in it?" hint="Search or pick a suggestion, then add the amount you use.">
-            <IngredientEntry value={values.ingredients} onChange={(v) => set("ingredients", v)} />
+            <IngredientStep value={values.ingredients} onChange={(v) => set("ingredients", v)} />
           </Card>
         )}
 
@@ -411,17 +450,14 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
         )}
 
         {step === "order" && (
-          <>
-            <Card title="Build your order" hint="Start with the menu item, then add each change once. The ordering line is written for you.">
-              <OrderBuilder order={hack.order} change={hack.change} />
-            </Card>
-            <RowButton onClick={() => setSheet("notes")}>Extra order instructions and tip</RowButton>
-          </>
+          <Card title="Start your order" hint="Name the order and show exactly what to ask for. The ordering line is written for you.">
+            <FastHackOrderStep order={hack.order} change={hack.change} />
+          </Card>
         )}
 
         {step === "benefits" && (
           <>
-            <Card title="Order" hint="What to ask for at the counter, and why it is the better order.">
+            <Card title="Why it is the better order" hint="Reasons and goal benefits shown with the hack.">
               <div>
                 <p className="mb-1.5 text-xs font-semibold text-text-primary">Why it works</p>
                 <ListEditor id="f-why" field={REASONS} value={hack.order.why} onChange={(v) => hack.change({ why: v })} inputRef={noRef} />
@@ -431,7 +467,25 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
                 <ListEditor id="f-goalTags" field={BENEFITS} value={freeTags} onChange={setFreeTags} inputRef={noRef} />
               </div>
             </Card>
-            <RowButton onClick={() => setSheet("comparison")}>Compare with the usual order</RowButton>
+            <Card title="Compared to the usual" hint="Compare this hack with the usual order at the same restaurant. Leave blank if you can't verify the figures.">
+              <Labelled label="Usual order name" htmlFor="f-usual">
+                <input id="f-usual" value={hack.order.usualName} maxLength={120} placeholder="e.g. Regular chicken burrito" onChange={(e) => hack.change({ usualName: e.target.value })} className={FIELD} />
+              </Labelled>
+              <div className="grid grid-cols-2 gap-3">
+                <Labelled label="Usual order calories (kcal)" htmlFor="f-usual-cal">
+                  <input id="f-usual-cal" type="number" min={0} max={10000} value={hack.order.usualCalories} onChange={(e) => hack.change({ usualCalories: e.target.value })} className={FIELD} />
+                </Labelled>
+                <Labelled label="Usual order protein (g)" htmlFor="f-usual-protein">
+                  <input id="f-usual-protein" type="number" min={0} max={1000} value={hack.order.usualProtein} onChange={(e) => hack.change({ usualProtein: e.target.value })} className={FIELD} />
+                </Labelled>
+              </div>
+              {Number(hack.order.usualCalories) > 0 && Number(hack.order.calories) > 0 && (
+                <p className="text-sm text-text-secondary">
+                  This hack is {Math.abs(Number(hack.order.usualCalories) - Number(hack.order.calories))} kcal{" "}
+                  {Number(hack.order.calories) <= Number(hack.order.usualCalories) ? "lighter" : "heavier"} than the usual order.
+                </p>
+              )}
+            </Card>
           </>
         )}
       </fieldset>
@@ -486,9 +540,9 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
       {step === "image" &&
         (editable ? (
           <section className="rounded-2xl border border-border-default bg-white p-5">
-            <div className="grid h-28 place-items-center overflow-hidden rounded-xl border border-border-default sm:max-w-xl">
+            <div className="grid h-40 place-items-center overflow-hidden rounded-xl border border-border-default bg-white sm:max-w-xl">
               {image ? (
-                <AppImage src={image} alt={values.title || "Dish photo"} className="h-full w-full object-cover" />
+                <AppImage src={image} alt={values.title || "Dish photo"} className="h-full w-full object-contain" />
               ) : (
                 <span aria-hidden className="relative grid size-12 place-items-center text-brand-navy">
                   <Icon name="image" size={22} />
@@ -500,18 +554,27 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
             </div>
             <p className="mt-4 inline-block rounded-md bg-accent-soft px-2 py-1 text-[11px] font-semibold text-accent-ink">Image Studio</p>
             <h2 className="mt-2 text-base font-bold text-brand-navy">{image ? "Your current photo" : "Give your dish a photo"}</h2>
-            <p className="mt-1 max-w-sm text-xs text-text-secondary">
-              Your dish details are already filled in. Generate four photos, pick a favorite, and refine it before saving.
+            <p className="mt-1 max-w-md text-xs text-text-secondary">
+              Your dish details are already filled in. Generate photos, pick a favorite and refine it, or choose one from the library.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              {GENERATABLE[kind] && (
-                <Button icon="sparkles" disabled={busy} onClick={() => void generate()}>
-                  Generate an image
+              <Button icon="sparkles" disabled={busy} onClick={() => setPhotoTool("studio")}>
+                Open Image Studio
+              </Button>
+              <Button variant="secondary" icon="folder" disabled={busy} onClick={() => setPhotoTool("library")}>
+                Choose from the library
+              </Button>
+              {image && (
+                <Button variant="ghost" onClick={() => { set("imageUrl", ""); void editor.linkImage(null); editor.setPendingGenerated(null); }}>
+                  Remove photo
                 </Button>
               )}
-              <Button variant="ghost" onClick={() => setSheet("photo")}>
-                Use an existing photo
-              </Button>
+            </div>
+            <div className="mt-4 sm:max-w-xl">
+              <Labelled label="Hosted image URL (this is what the app shows)" htmlFor="f-imageUrl">
+                <input id="f-imageUrl" type="url" value={values.imageUrl} placeholder="https://…" onChange={(e) => set("imageUrl", e.target.value)} className={FIELD} />
+              </Labelled>
+              <p className="mt-1 text-[11px] text-text-secondary">A photo needs its own approval before it is published. Image and content approval are separate decisions.</p>
             </div>
             {!values.imageUrl && placeholder && (
               <p className="mt-3 text-xs text-text-secondary">This photo is stored in this browser only. Paste a hosted image URL before publishing.</p>
@@ -582,26 +645,12 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
           <span />
         )}
       </footer>
+      </div>
+      <aside aria-label="Live card preview" className="sticky top-4 hidden xl:block">
+        {livePreview}
+      </aside>
+      </div>
 
-      {sheet === "steps" && (
-        <SideSheet title="Creation steps" onClose={() => setSheet(null)}>
-          <ol className="flex flex-col gap-1">
-            {steps.map((s, i) => (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  aria-current={i === index ? "step" : undefined}
-                  onClick={() => void go(s.key)}
-                  className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-text-primary", i === index ? "bg-[var(--admin-icon-well)]" : "hover:bg-navy-soft")}
-                >
-                  <span className="grid size-6 place-items-center rounded-md bg-[var(--admin-icon-well)] text-xs text-text-secondary">{i + 1}</span>
-                  {s.label}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </SideSheet>
-      )}
       {(sheet === "card" || sheet === "detail") && (
         <SideSheet title="App preview" onClose={() => setSheet(null)}>
           <div role="group" aria-label="Preview format" className="mb-4 flex gap-2">
@@ -611,7 +660,7 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
               </Button>
             ))}
           </div>
-          {sheet === "card" ? <PreviewCard type={cardType} values={cardValues} placeholder={placeholder} /> : <DetailPreview dish={dish} />}
+          {sheet === "card" ? livePreview : <DetailPreview dish={dish} />}
         </SideSheet>
       )}
       {sheet === "checks" && (
@@ -660,53 +709,11 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
           </div>
         </SideSheet>
       )}
-      {sheet === "notes" && (
-        <SideSheet title="Extra order instructions and tip" onClose={() => setSheet(null)}>
-          <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4 border-0 p-0">
-            <Labelled label="Additional instructions" htmlFor="f-extra">
-              <textarea id="f-extra" rows={4} value={hack.order.extra} placeholder="e.g. Ask for the dressing on the side" onChange={(e) => hack.change({ extra: e.target.value })} className={FIELD} />
-              <p className="mt-1 text-xs text-text-secondary">One per line.</p>
-            </Labelled>
-            <Labelled label="Pro tip" htmlFor="f-tip">
-              <textarea id="f-tip" rows={2} value={hack.order.tip} onChange={(e) => hack.change({ tip: e.target.value })} className={FIELD} />
-            </Labelled>
-          </fieldset>
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => setSheet(null)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
-      {sheet === "comparison" && (
-        <SideSheet title="Compare with the usual order" onClose={() => setSheet(null)}>
-          <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4 border-0 p-0">
-            <Labelled label="Usual order" htmlFor="f-usual">
-              <input id="f-usual" value={hack.order.usualName} placeholder="e.g. Crispy chicken meal" onChange={(e) => hack.change({ usualName: e.target.value })} className={FIELD} />
-            </Labelled>
-            <div className="grid grid-cols-2 gap-3">
-              <Labelled label="Calories (kcal)" htmlFor="f-usual-cal">
-                <input id="f-usual-cal" type="number" min={0} value={hack.order.usualCalories} onChange={(e) => hack.change({ usualCalories: e.target.value })} className={FIELD} />
-              </Labelled>
-              <Labelled label="Protein (g)" htmlFor="f-usual-protein">
-                <input id="f-usual-protein" type="number" min={0} value={hack.order.usualProtein} onChange={(e) => hack.change({ usualProtein: e.target.value })} className={FIELD} />
-              </Labelled>
-            </div>
-            {Number(hack.order.usualCalories) > 0 && Number(hack.order.calories) > 0 && (
-              <p className="text-sm text-text-secondary">
-                This hack is {Math.abs(Number(hack.order.usualCalories) - Number(hack.order.calories))} kcal{" "}
-                {Number(hack.order.calories) <= Number(hack.order.usualCalories) ? "lighter" : "heavier"} than the usual order.
-              </p>
-            )}
-          </fieldset>
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => setSheet(null)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
       {sheet === "ingredients" && (
         <SideSheet title="Ingredients in your final order" onClose={() => setSheet(null)}>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-text-secondary">Used to work out the estimate. They aren’t saved with the hack.</p>
-            <IngredientEntry value={hackFoods} onChange={setHackFoods} />
+            <IngredientStep value={hackFoods} onChange={setHackFoods} />
             <div className="flex justify-end">
               <Button onClick={() => setSheet(null)}>Done</Button>
             </div>
@@ -727,61 +734,6 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
         <SideSheet title="Open an existing dish" onClose={() => setSheet(null)}>
           <OpenExisting type={type} onOpen={(other) => navigate(ROUTES.adminCatalogueItem(kind, other))} />
         </SideSheet>
-      )}
-      {sheet === "photo" && (
-        <SideSheet title="Use an existing photo" onClose={() => setSheet(null)}>
-          <div className="flex flex-col gap-3">
-            <Button variant="secondary" onClick={() => { setSheet(null); setDialog("library"); }}>
-              Choose from library
-            </Button>
-            <Button variant="secondary" onClick={() => { setSheet(null); setDialog("upload"); }}>
-              Upload photo
-            </Button>
-            <Labelled label="Hosted image URL (this is what the app shows)" htmlFor="f-imageUrl">
-              <input id="f-imageUrl" type="url" value={values.imageUrl} placeholder="https://…" onChange={(e) => set("imageUrl", e.target.value)} className={FIELD} />
-            </Labelled>
-            {image && (
-              <Button variant="ghost" onClick={() => { set("imageUrl", ""); void editor.linkImage(null); editor.setPendingGenerated(null); }}>
-                Remove photo
-              </Button>
-            )}
-          </div>
-        </SideSheet>
-      )}
-      {dialog === "library" && (
-        <ImagePickerDialog
-          onClose={() => setDialog(null)}
-          onPick={(img) => {
-            void editor.linkImage(img);
-            setDialog(null);
-          }}
-          onUpload={() => setDialog("upload")}
-        />
-      )}
-      {dialog === "upload" && (
-        <UploadDialog
-          onClose={() => setDialog(null)}
-          onSaved={(img) => {
-            void editor.linkImage(img);
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog === "generate" && (
-        <GenerateImageDialog
-          kind={kind}
-          itemId={id}
-          draft={{ title: values.title, description: values.description, category, ingredients: rows(values.ingredients) }}
-          onUseDraft={(img) => {
-            editor.setPendingGenerated(img);
-            setDialog(null);
-          }}
-          onClose={() => setDialog(null)}
-          onPublished={(url) => {
-            if (url) set("imageUrl", url);
-            setDialog(null);
-          }}
-        />
       )}
       {dialog === "unpublish" && (
         <Dialog title="Unpublish this dish?" role="alertdialog" onClose={() => setDialog(null)} className="max-w-md">
@@ -815,6 +767,24 @@ export function CreatorFlow({ type, item }: { type: ContentType; item: AdminItem
           </div>
         </Dialog>
       )}
+      <ImageStudioDrawer
+        open={photoTool === "studio"}
+        onClose={() => setPhotoTool(null)}
+        seed={{
+          title: values.title ?? "",
+          kind: recipe ? "recipe" : "fast_hack",
+          chain: recipe ? undefined : restaurantName || undefined,
+          imageUrl: image ?? undefined,
+          entityId: id ?? undefined,
+        }}
+        onUsePhoto={takePhoto}
+      />
+      <LibraryView open={photoTool === "library"} onClose={() => setPhotoTool(null)} onUsePhoto={takePhoto} />
+      <LeaveDialog
+        guard={guard}
+        saving={busy}
+        onSave={savable ? async () => !!(await editor.run("draft", undefined, true)) : undefined}
+      />
     </div>
   );
 }

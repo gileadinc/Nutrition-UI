@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { adminApi } from "@/lib/api";
 import { Icon, type IconName } from "@/components/Icon";
 import { Logo } from "@/components/Shell/Logo";
 import { isAdmin, useSession } from "@/lib/auth";
@@ -12,26 +11,10 @@ import { signOut } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { crumbsFor } from "./breadcrumbs";
 import { ReportIssueDialog } from "./ReportIssueDialog";
+import { NotificationCentre } from "./shell/NotificationCentre";
+import { useDisplayName } from "./shell/preferences";
+import { useReviewBacklog } from "./shell/reviewBacklog";
 import { Loading } from "./ui";
-
-/** How many items are waiting in the review queue (re-checked whenever the page changes). */
-function useReviewCount(pathname: string, enabled: boolean) {
-  const [count, setCount] = useState<number | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    const kinds = ["recipes", "fast-hacks", "restaurants", "menu-items"] as const;
-    Promise.all(kinds.map((k) => adminApi.list(k, { limit: 100 })))
-      .then((pages) => {
-        if (live) setCount(pages.flatMap((p) => p.items).filter((i) => String(i.status ?? "").toUpperCase() === "IN_REVIEW").length);
-      })
-      .catch(() => live && setCount(null));
-    return () => {
-      live = false;
-    };
-  }, [pathname, enabled]);
-  return count;
-}
 
 type Access = "checking" | "signed-out" | "forbidden" | "admin";
 
@@ -71,7 +54,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
         label: "Content",
         icon: "folder",
         to: ROUTES.adminCatalogue,
-        also: [ROUTES.adminStudio, ROUTES.adminCreate, "/admin/images"],
+        also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
       },
       { label: "Review", icon: "task", to: ROUTES.adminReview },
       { label: "Support", icon: "flag", to: ROUTES.adminSupport },
@@ -80,11 +63,14 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   },
 ];
 
-/** The jobs an editor repeats most, after the two behind "Create content". No `to` = not built yet. */
-const QUICK_ACTIONS: { label: string; icon: IconName; to?: string }[] = [
-  { label: "Generate images", icon: "sparkles", to: `${ROUTES.adminStudio}?tab=generate` },
-  { label: "Upload an image", icon: "arrowUpSmall", to: `${ROUTES.adminStudio}?tab=library` },
-  { label: "Bulk import", icon: "folderAdd", to: ROUTES.adminImport },
+/** Where "Create content" and the N shortcut go: ForkStudio opens its create flow. */
+const CREATE_TO = `${ROUTES.adminCatalogue}?create=1`;
+
+/** The jobs an editor repeats most, after "Create content". ForkStudio views are chosen with `?view=`. */
+const QUICK_ACTIONS: { label: string; icon: IconName; to: string }[] = [
+  { label: "Generate images", icon: "sparkles", to: `${ROUTES.adminCatalogue}?view=image-studio` },
+  { label: "Upload an image", icon: "arrowUpSmall", to: `${ROUTES.adminCatalogue}?view=library` },
+  { label: "Bulk import", icon: "folderAdd", to: `${ROUTES.adminCatalogue}?view=bulk` },
   { label: "Add a restaurant", icon: "restaurant", to: ROUTES.adminCatalogueNew("restaurants") },
 ];
 
@@ -145,33 +131,22 @@ function SideNav({
 }
 
 function QuickActions({ onNavigate }: { onNavigate: () => void }) {
-  const cls = "flex h-9 items-center gap-3 rounded-full px-3 text-[13px] font-medium text-text-secondary";
   return (
     <section aria-label="Quick actions" className="mx-3 mb-3 mt-2 border-t border-border-divider pt-3">
       <h2 className={EYEBROW}>Quick actions</h2>
       <ul className="flex flex-col gap-0.5">
-        {QUICK_ACTIONS.map((a) => {
-          const body = (
-            <>
+        {QUICK_ACTIONS.map((a) => (
+          <li key={a.label}>
+            <Link
+              to={a.to}
+              onClick={onNavigate}
+              className="flex h-9 items-center gap-3 rounded-full px-3 text-[13px] font-medium text-text-secondary hover:bg-navy-soft hover:text-text-primary"
+            >
               <Icon name={a.icon} size={16} className="text-[var(--admin-icon-well-ink)]" />
               {a.label}
-            </>
-          );
-          return (
-            <li key={a.label}>
-              {a.to ? (
-                <Link to={a.to} onClick={onNavigate} className={cn(cls, "hover:bg-navy-soft hover:text-text-primary")}>
-                  {body}
-                </Link>
-              ) : (
-                <span aria-disabled="true" className={cn(cls, "cursor-default opacity-60")}>
-                  {body}
-                  <span className="ml-auto text-[10px]">Soon</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -193,7 +168,7 @@ function Sidebar({
         <Logo />
       </Link>
       <Link
-        to={ROUTES.adminCreate}
+        to={CREATE_TO}
         onClick={onNavigate}
         className="mx-3 mb-5 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-white hover:bg-primary-hover"
       >
@@ -214,7 +189,9 @@ function AccountMenu({ email, onReport }: { email: string | null; onReport: () =
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
-  const name = email ?? "Admin";
+  const saved = useDisplayName();
+  // The name saved in Settings, else the part of the email before the @.
+  const name = saved || email?.split("@")[0] || "Admin";
 
   useEffect(() => {
     if (!open) return;
@@ -244,14 +221,21 @@ function AccountMenu({ email, onReport }: { email: string | null; onReport: () =
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-navy-soft text-brand-navy">
           <Icon name="person" size={16} />
         </span>
-        <span className="hidden max-w-[8rem] truncate md:inline">{name.split("@")[0]}</span>
+        <span className="hidden max-w-[8rem] truncate md:inline">{name}</span>
       </button>
       {open && (
         <div
           role="menu"
           className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-border-default bg-white p-2 shadow-lg"
         >
-          <p className="truncate px-2.5 py-1.5 text-[11px] text-text-secondary">{name}</p>
+          <div className="px-2.5 py-1.5">
+            <p className="truncate text-[13px] font-bold text-text-primary">{name}</p>
+            {email && email !== name && <p className="truncate text-[11px] text-text-secondary">{email}</p>}
+          </div>
+          <Link to={ROUTES.adminSettings} role="menuitem" className={item} onClick={() => setOpen(false)}>
+            <Icon name="settingsGear" size={15} className="text-text-secondary" />
+            Settings and display name
+          </Link>
           <button
             type="button"
             role="menuitem"
@@ -283,8 +267,8 @@ function AccountMenu({ email, onReport }: { email: string | null; onReport: () =
   );
 }
 
-function Breadcrumbs({ pathname, className }: { pathname: string; className?: string }) {
-  const crumbs = crumbsFor(pathname);
+function Breadcrumbs({ pathname, search, className }: { pathname: string; search: string; className?: string }) {
+  const crumbs = crumbsFor(pathname, search);
   return (
     <nav aria-label="Breadcrumb" className={className}>
       <ol className="flex min-w-0 items-center gap-1.5 text-xs text-text-secondary">
@@ -336,24 +320,6 @@ function SearchBox() {
   );
 }
 
-/** The review backlog: what is waiting on a person. */
-function ReviewBell({ count }: { count: number | null }) {
-  return (
-    <Link
-      to={ROUTES.adminReview}
-      aria-label={count ? `Review queue, ${count} waiting` : "Review queue"}
-      className="relative grid size-10 shrink-0 place-items-center rounded-full border border-border-default bg-white text-text-primary hover:bg-navy-soft"
-    >
-      <Icon name="bell" size={18} />
-      {!!count && (
-        <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-          {count}
-        </span>
-      )}
-    </Link>
-  );
-}
-
 /** Gate, sidebar and top bar for /admin. The backend still enforces access on every request. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const access = useSyncExternalStore<Access>(subscribe, readAccess, () => "checking");
@@ -362,7 +328,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   // Sign-in and password recovery are used while signed out.
   const isLoginRoute = [ROUTES.adminLogin, ROUTES.adminForgotPassword, ROUTES.adminResetPassword].some((p) => p === pathname);
-  const reviewCount = useReviewCount(pathname, access === "admin" && !isLoginRoute);
+  const backlog = useReviewBacklog(pathname, access === "admin" && !isLoginRoute);
+  const reviewCount = backlog.list?.length ?? null;
   const [navOpen, setNavOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
 
@@ -384,7 +351,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       if (e.key === "Escape") setNavOpen(false);
       else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
-        navigate(ROUTES.adminCreate);
+        navigate(CREATE_TO);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -399,10 +366,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const section = NAV.flatMap((g) => g.items).find((i) => isActive(pathname, i));
   const account = <AccountMenu email={email} onReport={() => setReporting(true)} />;
+  const bell = <NotificationCentre items={backlog.list} onOpen={backlog.refresh} />;
   const closeNav = () => setNavOpen(false);
 
   return (
-    <div className="admin-console flex min-h-dvh gap-2.5 bg-brand-cream lg:p-2.5">
+    <div className="admin-console flex min-h-dvh gap-2.5 bg-background-base lg:p-2.5">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to main content
+      </a>
       <aside className={cn(PANEL, "sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] lg:flex")}>
         <Sidebar pathname={pathname} reviewCount={reviewCount} onNavigate={closeNav} />
       </aside>
@@ -433,7 +407,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Logo mark decorative />
             </Link>
             <div className="ml-auto flex items-center gap-2">
-              <ReviewBell count={reviewCount} />
+              {bell}
               {account}
             </div>
           </div>
@@ -441,18 +415,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <SearchBox />
           </div>
         </div>
-        <Breadcrumbs pathname={pathname} className="border-b border-border-divider bg-white px-4 py-2 lg:hidden" />
+        <Breadcrumbs pathname={pathname} search={search} className="border-b border-border-divider bg-white px-4 py-2 lg:hidden" />
 
-        <header className="sticky top-0 z-20 hidden h-16 items-center gap-3 border-b border-border-divider bg-brand-cream/95 px-6 backdrop-blur lg:flex">
-          <Breadcrumbs pathname={pathname} className="hidden min-w-0 xl:block xl:max-w-[360px]" />
+        <header className="sticky top-0 z-20 hidden h-16 items-center gap-3 border-b border-border-divider bg-background-base/95 px-6 backdrop-blur lg:flex">
+          <Breadcrumbs pathname={pathname} search={search} className="hidden min-w-0 xl:block xl:max-w-[360px]" />
           <div className="ml-auto flex min-w-0 flex-1 justify-end">
             <SearchBox />
           </div>
-          <ReviewBell count={reviewCount} />
+          {bell}
           {account}
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 lg:px-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 outline-none lg:px-6">{children}</main>
       </div>
       {reporting && (
         <ReportIssueDialog page={section ? `Admin > ${section.label}` : "Admin"} onClose={() => setReporting(false)} />

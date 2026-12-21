@@ -38,6 +38,7 @@ const LABELS: Record<string, string> = {
   appVersion: "App version",
   errorCode: "Error code",
   errorMessage: "Error message",
+  errorDetails: "Error details",
 };
 const COPYABLE = new Set(["requestId", "awsRequestId"]);
 
@@ -52,7 +53,7 @@ function display(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (key === "timestamp") return logTime(String(value));
   if (key === "durationMs") return `${value} ms`;
-  return typeof value === "object" ? JSON.stringify(value) : String(value);
+  return typeof value === "object" ? JSON.stringify(value, null, 2) : String(value);
 }
 
 /** Every field of one request. */
@@ -88,7 +89,7 @@ export function LogDetails({ requestId, onClose }: { requestId: string; onClose:
           {keys.map((key) => (
             <div key={key} className="grid grid-cols-[8rem_1fr] gap-3 py-1.5">
               <dt className="text-text-secondary">{LABELS[key] ?? key}</dt>
-              <dd className={cn("flex min-w-0 items-start gap-2 break-all text-text-primary", key === "outcome" && OUTCOME_TEXT[log.outcome])}>
+              <dd className={cn("flex min-w-0 items-start gap-2 break-all text-text-primary", key === "errorDetails" && "whitespace-pre-wrap font-mono text-xs", key === "outcome" && OUTCOME_TEXT[log.outcome])}>
                 <span className="min-w-0">{display(key, values[key])}</span>
                 {COPYABLE.has(key) && !!values[key] && (
                   <button type="button" aria-label={`Copy ${LABELS[key]}`} onClick={() => copy(String(values[key]))} className="shrink-0 text-brand-navy">

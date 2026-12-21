@@ -22,12 +22,14 @@ import { isValidEmail } from "@/lib/nutrition";
 import { completeSignIn, endGuestSession, syncOnboardingToProfile } from "@/lib/store";
 import { safeNext } from "./Login";
 import { useSocialSignIn } from "./useSocialSignIn";
+import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 type Errors = Partial<
   Record<"firstName" | "email" | "password" | "confirmPassword" | "terms" | "form", string>
 >;
 
 export function SignupScreen() {
+  useRecaptchaPreload();
   const navigate = useNavigate();
   const next = safeNext(useSearchParam("next"));
   const social = useSocialSignIn(next);
@@ -35,7 +37,7 @@ export function SignupScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [agreed, setAgreed] = useState(true);
+  const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -146,7 +148,10 @@ export function SignupScreen() {
             role="checkbox"
             aria-checked={agreed}
             aria-label="Agree to the Terms and Privacy Policy"
-            onClick={() => setAgreed((v) => !v)}
+            onClick={() => {
+              setAgreed((v) => !v);
+              setErrors((prev) => ({ ...prev, terms: undefined }));
+            }}
             className="-m-1.5 mt-[-2px] flex shrink-0 p-1.5"
           >
             <span
