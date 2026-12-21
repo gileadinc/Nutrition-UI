@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BetaSignupError, submitBetaSignup } from "./submit";
 
 const DATA = {
@@ -49,6 +49,9 @@ describe("submitBetaSignup", () => {
 });
 
 describe("submitBetaSignup with reCAPTCHA", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY_DEV", "dev-key");
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -69,15 +72,7 @@ describe("submitBetaSignup with reCAPTCHA", () => {
   const bodies = (fetchMock: ReturnType<typeof vi.fn>) =>
     fetchMock.mock.calls.map((c) => JSON.parse(c[1].body));
 
-  it("sends no token until the flag is on", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(ok());
-    vi.stubGlobal("fetch", fetchMock);
-    await submitBetaSignup(DATA, URL);
-    expect(bodies(fetchMock)[0]).not.toHaveProperty("recaptchaToken");
-  });
-
-  it("sends a token when the flag is on, and a new one on retry", async () => {
-    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_BETA_FORM", "true");
+  it("sends a token, and a new one on retry", async () => {
     stubGoogle();
     const fetchMock = vi
       .fn()
@@ -93,8 +88,16 @@ describe("submitBetaSignup with reCAPTCHA", () => {
     expect(second).not.toBe(first);
   });
 
+  it("sends without a token when no site key is configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY_DEV", "");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockResolvedValue(ok());
+    vi.stubGlobal("fetch", fetchMock);
+    await submitBetaSignup(DATA, URL);
+    expect(bodies(fetchMock)[0].recaptchaToken).toBeUndefined();
+  });
+
   it("tells the person to try later when verification is unavailable", async () => {
-    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_BETA_FORM", "true");
     stubGoogle();
     vi.stubGlobal(
       "fetch",

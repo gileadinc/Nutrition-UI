@@ -10,20 +10,33 @@ import { isApiError } from "@/lib/api/ApiError";
  *
  * There is one API and it uses the production key, so once its check is on, only tokens from the
  * production domains pass: localhost and Vercel previews get CAPTCHA_INVALID.
+ *
+ * With no key configured for the host the script isn't loaded and requests go out without a token.
  */
 
-/** Public by design (they ship in the page); one per environment, each registered for its own domains. */
-export const SITE_KEYS = {
-  /** localhost */
-  dev: "6Lc_IUouAAAAABSTLTqr_093S0E5yBjrvjHLPPRq",
-  /** *.vercel.app */
-  staging: "6LdLIUouAAAAAOKix5AwO96MYgB3j762ZIhgqy_f",
-  /** forkthisapp.com, .app, .org, .co */
-  prod: "6LdTIUouAAAAAK_q8jM-_NEQDoiOtHg1CqO9Qow9",
-} as const;
+/**
+ * Site keys come from the environment only (they are public, but they differ per environment and
+ * are issued per domain). One per environment, each registered for its own domains. The names must
+ * be written out in full so Next.js can inline them into the browser bundle.
+ */
+function envKey(which: "dev" | "staging" | "prod"): string | null {
+  const value =
+    which === "dev"
+      ? process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_DEV
+      : which === "staging"
+        ? process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_STAGING
+        : process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_PROD;
+  return value?.trim() || null;
+}
 
-/** The site key for the page's host. Anything that isn't localhost or Vercel is treated as production. */
-export function siteKeyFor(hostname: string): string {
+/**
+ * The site key for the page's host, or null when none is configured for it. localhost uses the dev
+ * key, *.vercel.app the staging key, and anything else is treated as production.
+ * `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` overrides all three.
+ */
+export function siteKeyFor(hostname: string): string | null {
+  const override = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY?.trim();
+  if (override) return override;
   const host = hostname.toLowerCase();
   if (
     host === "localhost" ||
@@ -31,14 +44,24 @@ export function siteKeyFor(hostname: string): string {
     host === "[::1]" ||
     host.endsWith(".localhost")
   ) {
-    return SITE_KEYS.dev;
+    return envKey("dev");
   }
-  if (host === "vercel.app" || host.endsWith(".vercel.app")) return SITE_KEYS.staging;
-  return SITE_KEYS.prod;
+  if (host === "vercel.app" || host.endsWith(".vercel.app")) return envKey("staging");
+  return envKey("prod");
 }
 
-function currentSiteKey(): string {
-  return process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || siteKeyFor(window.location.hostname);
+let warned = false;
+
+function currentSiteKey(): string | null {
+  const key = siteKeyFor(window.location.hostname);
+  if (!key && !warned) {
+    warned = true;
+    console.warn(
+      `reCAPTCHA is off: no site key is configured for ${window.location.hostname}. ` +
+        "Set NEXT_PUBLIC_RECAPTCHA_SITE_KEY_DEV / _STAGING / _PROD (see .env.example).",
+    );
+  }
+  return key;
 }
 
 interface Grecaptcha {
@@ -60,9 +83,11 @@ let loading: Promise<Grecaptcha | null> | null = null;
 function load(): Promise<Grecaptcha | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
   if (loading) return loading;
+  const siteKey = currentSiteKey();
+  if (!siteKey) return Promise.resolve(null);
   loading = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(currentSiteKey())}`;
+    script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`;
     script.async = true;
     script.onload = () => {
       const grecaptcha = window.grecaptcha;
@@ -117,7 +142,9 @@ export async function getRecaptchaToken(action: string): Promise<string | undefi
   try {
     const grecaptcha = await within(load(), TIMEOUT_MS);
     if (!grecaptcha) return undefined;
-    const token = await within(grecaptcha.execute(currentSiteKey(), { action }), TIMEOUT_MS);
+    const siteKey = currentSiteKey();
+    if (!siteKey) return undefined;
+    const token = await within(grecaptcha.execute(siteKey, { action }), TIMEOUT_MS);
     return token || undefined;
   } catch {
     return undefined;
