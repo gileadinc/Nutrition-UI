@@ -1505,7 +1505,7 @@ const HAND_PRESETS = [
   { label: "Snack", kcal: 145, protein: 5, carbs: 20, fat: 5 },
   { label: "Protein Shake", kcal: 167, protein: 27, carbs: 8, fat: 3 },
   { label: "Light Meal", kcal: 330, protein: 30, carbs: 30, fat: 10 },
-  { label: "Regular Meal", kcal: 580, protein: 40, carbs: 60, fat: 20 },
+  { label: "Regular Meal", kcal: 560, protein: 40, carbs: 55, fat: 20 },
   { label: "Big Meal", kcal: 820, protein: 50, carbs: 92, fat: 28 },
 ] as const;
 
@@ -1700,7 +1700,7 @@ function ByHandPanel({
           <div className="flex flex-col gap-3">
             <MacroStepper
               label="Protein"
-              dot="var(--color-brand-navy)"
+              dot="var(--color-design-orange)"
               value={f.protein}
               onChange={(v) => setF({ ...f, protein: v })}
             />
