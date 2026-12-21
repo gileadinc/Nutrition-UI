@@ -392,7 +392,7 @@ function RecipesAndHacks() {
         </div>
         {/* Hacks: copy left, photo right on iPad; photo first on mobile. Same box as desktop, uncropped and tilted. */}
         <div className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
-          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="my-6 ml-[calc(-1.5vw-20px)] w-[79vw] max-w-[26rem] rotate-[10deg] [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:my-0 md:w-[82%] md:max-w-[26rem]" />
+          <AppImage src={`${IMG}/hacks-box-full.webp`} alt="" className="my-6 ml-[calc(-15vw-20px)] w-[100vw] max-w-[38rem] rotate-[10deg] [filter:drop-shadow(0_14px_18px_rgba(20,30,60,0.28))] md:order-2 md:mx-auto md:my-0 md:w-[82%] md:max-w-[26rem]" />
           <div className="px-[8.5%] md:order-1 md:px-0">
             <h2 className="text-[42px] leading-[0.9] tracking-[-0.06em] text-accent type-numeral md:text-[clamp(88px,9.5vw,150px)]">
               Hacks
