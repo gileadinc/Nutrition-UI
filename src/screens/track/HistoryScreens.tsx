@@ -17,7 +17,13 @@ import {
   MetricChart,
   shortDate,
 } from "@/components/Track/MetricCharts";
-import { Link, useBack, useNavigate, useSearchParams } from "@/lib/nav";
+import {
+  DayGroupedList,
+  HistoryHeader,
+  dayGroupHeading,
+  type HistoryDayGroup,
+} from "@/components/Track/LogParts";
+import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { useFilterParams } from "@/lib/hooks";
 import { isoDate } from "@/lib/nutrition";
 import {
@@ -1272,14 +1278,14 @@ const longDay = (iso: string) => {
 };
 
 export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
-  const { days } = useTrackDays(7);
-  const back = useBack("/track");
+  const { days } = useTrackDays(14);
   const navigate = useNavigate();
   const cfg = KIND[kind];
   const f = useFilterParams({}, ["adv"]);
   const adv = f.get("adv") === "1";
   const day = f.get("day");
   const of = f.get("of");
+  const todayKey = isoDate(new Date());
   const newest = [...days].reverse();
   const all = newest.flatMap((d) =>
     kind === "meals"
@@ -1292,7 +1298,7 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
         }))
       : d.hydration.map((w) => ({
           id: w.id,
-          title: `${longDay(d.date)} · ${timeOf(w.loggedAt)}`,
+          title: `${timeOf(w.loggedAt)} logged`,
           meta: `${w.ounces} oz logged`,
           date: d.date,
           bucket: w.ounces >= 16 ? "Large" : "Small",
@@ -1309,30 +1315,28 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
     label: b,
     count: all.filter((e) => e.bucket === b && (!day || e.date === day)).length,
   }));
+  const groups: HistoryDayGroup[] = newest
+    .filter((d) => shown.some((e) => e.date === d.date))
+    .map((d) => {
+      const rows = shown
+        .filter((e) => e.date === d.date)
+        .map((e) => ({ id: e.id, icon: cfg.icon, iconColor: cfg.color, title: e.title, meta: e.meta }));
+      const total =
+        kind === "meals"
+          ? dayCalories(d) > 0
+            ? `${fmt(dayCalories(d))} kcal · ${d.meals.length} ${d.meals.length === 1 ? "meal" : "meals"}`
+            : ""
+          : dayWaterOz(d) > 0
+            ? `${dayWaterOz(d)} oz`
+            : "";
+      return { date: d.date, heading: dayGroupHeading(d.date, todayKey), total, rows };
+    });
   return (
     <PageContainer
       variant="focused"
       pathname={kind === "meals" ? "/track/meals" : "/track/water/history"}
     >
-      <header className="flex items-start gap-3">
-        <button
-          type="button"
-          aria-label="Go back"
-          onClick={back}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
-        >
-          <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
-        </button>
-        <div>
-          <h1
-            className="text-2xl type-display text-brand-navy"
-            style={{ letterSpacing: "-1.08px" }}
-          >
-            {cfg.title}
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">Review your recent tracking activity.</p>
-        </div>
-      </header>
+      <HistoryHeader title={cfg.title} />
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -1371,26 +1375,7 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
           </div>
         </div>
       ) : (
-        <ul className="mt-[18px] flex flex-col gap-2.5">
-          {shown.map((e) => (
-            <li key={e.id} className="panel flex items-center gap-3 p-3.5">
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-full"
-                style={{ backgroundColor: `color-mix(in srgb, ${cfg.color} 12%, transparent)` }}
-              >
-                <Icon name={cfg.icon} size={18} color={cfg.color} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                  {e.title}
-                </span>
-                <span className="block truncate text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                  {e.meta}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <DayGroupedList groups={groups} />
       )}
     </PageContainer>
   );
