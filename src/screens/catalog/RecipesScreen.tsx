@@ -24,13 +24,53 @@ import {
   replaceInGroup,
   groupOf,
 } from "@/components";
+import { SELECTED_CHIP } from "@/components/styles";
 import { useFilterParams } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { recipeNutrition, useCustomRecipes } from "@/lib/store/customRecipes";
 import { RECIPE_FILTER, dietaryMatch, fitFor } from "@/lib/nutrition";
 import { useDayBudget, useProfile, useAllRecipes, useSaved } from "@/lib/store";
 import { getErrorMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { isLimitedCheck, toRecipeVM, type RecipeVM } from "./adapt";
+
+/** Compact always-visible pill, mirrors ChipGroup's button but with no legend/wrapper. */
+function QuickChip({
+  label,
+  on,
+  count,
+  onPress,
+}: {
+  label: string;
+  on: boolean;
+  count: number;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPress}
+      className={cn(
+        "tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        on
+          ? cn(SELECTED_CHIP, "type-button")
+          : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400 hover:bg-brand-cream",
+      )}
+    >
+      {label}
+      <span
+        aria-hidden
+        className={cn(
+          "rounded-full px-1.5 text-[12px] tabular-nums",
+          on ? "bg-white/20 text-on-selected" : "bg-brand-cream text-text-secondary",
+        )}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -280,7 +320,7 @@ export function RecipesScreen() {
       layout="discover"
       image={r.image}
       title={r.title}
-      subtitle={[r.time, r.badge].filter(Boolean).join(" · ") || undefined}
+      subtitle={r.description || undefined}
       leadingBadge={r.time || undefined}
       badge={r.badge || undefined}
       meta={`${r.calories} kcal · ${r.protein}g protein`}
@@ -337,6 +377,15 @@ export function RecipesScreen() {
           sortOptions={SORTS}
           onSort={(v) => f.set("sort", v === "recommended" ? null : v)}
         />
+        {!profile?.goal && (
+          <Link
+            to="/you/goal"
+            className="tap-44 relative mt-1 flex w-fit items-center gap-1.5 text-[13px] type-button-secondary text-primary hover:underline"
+          >
+            <Icon name="settingsGear" size={14} color="currentColor" />
+            Set your goal to see what fits
+          </Link>
+        )}
         <BudgetPills />
         <div className="mt-3">
           <CategoryPills
@@ -347,6 +396,39 @@ export function RecipesScreen() {
               ...Object.fromEntries(MEALS.map((m) => [m, countWith({ category: m })])),
             }}
           />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <QuickChip
+            label="30g+ protein"
+            on={cur.minProtein === 30}
+            count={countWith({ minProtein: 30 })}
+            onPress={() => f.setNumber("protein", cur.minProtein === 30 ? 0 : 30, DEF.minProtein)}
+          />
+          <QuickChip
+            label="Under 500 kcal"
+            on={cur.maxCalories === 500}
+            count={countWith({ maxCalories: 500 })}
+            onPress={() =>
+              f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories)
+            }
+          />
+          <QuickChip
+            label="8 ingredients or fewer"
+            on={cur.maxIngredients === 8}
+            count={countWith({ maxIngredients: 8 })}
+            onPress={() =>
+              f.setNumber("items", cur.maxIngredients === 8 ? DEF.maxIngredients : 8, DEF.maxIngredients)
+            }
+          />
+          {dietOptions.map((o) => (
+            <QuickChip
+              key={o.value}
+              label={o.label}
+              on={dietSelected.includes(o.value)}
+              count={o.count}
+              onPress={() => f.toggle("tag", o.value)}
+            />
+          ))}
         </div>
       </section>
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
