@@ -7,11 +7,15 @@ import { PrimaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
 import {
+  DayGroupedList,
+  HistoryHeader,
   LogSectionTitle,
   ProgressCard,
   QuickList,
   TodayPanel,
   TrackLogLayout,
+  dayGroupHeading,
+  type HistoryDayGroup,
 } from "@/components/Track/LogParts";
 import { Link, useBack, useNavigate } from "@/lib/nav";
 import { useFilterParams } from "@/lib/hooks";
@@ -286,13 +290,13 @@ const longDay = (iso: string) => {
 
 export function ActivityHistoryScreen() {
   const hydrated = useHydrated();
-  const back = useBack("/track");
   const navigate = useNavigate();
   const { entries } = useActivity();
   const f = useFilterParams({}, ["adv"]);
   const adv = f.get("adv") === "1";
   const day = f.get("day");
   const of = f.get("of");
+  const todayKey = isoDate(new Date());
   const all = (hydrated ? entries : []).map((e) => ({
     id: e.id,
     title: e.name,
@@ -301,7 +305,7 @@ export function ActivityHistoryScreen() {
     bucket: e.name,
   }));
   const shown = all.filter((e) => (!day || e.date === day) && (!of || e.bucket === of));
-  const days = [...new Set(all.map((e) => e.date))];
+  const days = [...new Set(all.map((e) => e.date))].sort((a, b) => b.localeCompare(a));
   const dayOpts = days.map((d) => ({
     value: d,
     label: longDay(d),
@@ -312,27 +316,31 @@ export function ActivityHistoryScreen() {
     label: b,
     count: all.filter((e) => e.bucket === b && (!day || e.date === day)).length,
   }));
+  const groups: HistoryDayGroup[] = days
+    .filter((d) => shown.some((e) => e.date === d))
+    .map((d) => {
+      const rows = shown
+        .filter((e) => e.date === d)
+        .map((e) => ({
+          id: e.id,
+          icon: iconFor(e.title),
+          iconColor: "var(--color-brand-navy)",
+          title: e.title,
+          meta: e.meta,
+        }));
+      const dayMinutes = entries
+        .filter((e) => isoDate(new Date(e.loggedAt)) === d)
+        .reduce((s, e) => s + e.minutes, 0);
+      return {
+        date: d,
+        heading: dayGroupHeading(d, todayKey),
+        total: dayMinutes > 0 ? `${dayMinutes} min` : "",
+        rows,
+      };
+    });
   return (
     <PageContainer variant="focused" pathname="/track/activity/history">
-      <header className="flex items-start gap-3">
-        <button
-          type="button"
-          aria-label="Go back"
-          onClick={back}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
-        >
-          <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
-        </button>
-        <div>
-          <h1
-            className="text-2xl type-display text-brand-navy"
-            style={{ letterSpacing: "-1.08px" }}
-          >
-            Activity History
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">Review your recent tracking activity.</p>
-        </div>
-      </header>
+      <HistoryHeader title="Activity History" />
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -371,23 +379,7 @@ export function ActivityHistoryScreen() {
           </div>
         </div>
       ) : (
-        <ul className="mt-[18px] flex flex-col gap-2.5">
-          {shown.map((e) => (
-            <li key={e.id} className="panel flex items-center gap-3 p-3.5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-teal-soft">
-                <Icon name={iconFor(e.title)} size={18} color="var(--color-brand-navy)" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                  {e.title}
-                </span>
-                <span className="block truncate text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                  {longDay(e.date)} · {e.meta}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <DayGroupedList groups={groups} />
       )}
     </PageContainer>
   );

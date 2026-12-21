@@ -16,7 +16,6 @@ import {
   PrimaryButton,
   Rail,
   SectionHeader,
-  SectionLink,
   Skeleton,
 } from "@/components";
 import { SECTION_TITLE } from "@/components/styles";
@@ -28,6 +27,7 @@ import {
   firstNameOf,
   invalidate,
   startGuestSession,
+  useActivity,
   useAppSession,
   useDayBudget,
   useFastHacks,
@@ -178,162 +178,209 @@ function FirstRunTour({ onClose }: { onClose: () => void }) {
 }
 
 const RING_VB = 104;
-const RING_STROKE = 10;
+const RING_STROKE = 9;
 const RING_C = RING_VB / 2;
-const RING_R = 47;
+/** Three concentric rings, widest (calories) to narrowest (water). */
+const RING_RADII = { calories: 47, protein: 36, water: 25 };
 
-/** Today's progress: three small rings (calories / protein / water) and a selectable summary. */
-function TodayProgress({ budget }: { budget: Budget }) {
-  const [sel, setSel] = useState(0);
-  const [hover, setHover] = useState<number | null>(null);
+const fmtNum = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** Today's progress: concentric calories/protein/water rings plus an eaten/burned breakdown. */
+function TodayProgress({ budget, burned }: { budget: Budget; burned: number }) {
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
     return () => cancelAnimationFrame(id);
   }, []);
-  const rows = [
+  const frac = (consumed: number, goal: number) =>
+    goal === 0 ? 0 : Math.min(1, Math.max(0, consumed / goal));
+  const rings = [
     {
-      label: "Calories",
-      value: budget.calories.consumed,
-      goal: budget.calories.goal,
-      unit: "kcal",
-      color: "var(--color-accent-graphic)",
-      ink: "var(--color-accent-ink)",
+      key: "calories",
+      r: RING_RADII.calories,
+      frac: frac(budget.calories.consumed, budget.calories.goal),
+      color: "var(--accent-orange)",
     },
     {
-      label: "Protein",
-      value: budget.protein.consumed,
-      goal: budget.protein.goal,
-      unit: "g",
-      color: "var(--color-brand-navy)",
-      ink: "var(--color-brand-navy)",
+      key: "protein",
+      r: RING_RADII.protein,
+      frac: frac(budget.protein.consumed, budget.protein.goal),
+      color: "var(--navy-500)",
     },
     {
-      label: "Water",
-      value: budget.water.consumed,
-      goal: budget.water.goal,
-      unit: "oz",
-      color: "var(--color-graphic)",
-      ink: "var(--color-brand-navy)",
+      key: "water",
+      r: RING_RADII.water,
+      frac: frac(budget.water.consumed, budget.water.goal),
+      color: "var(--teal-500)",
     },
   ];
-  const active = hover ?? sel;
-  const cur = rows[active];
-  const frac = (r: (typeof rows)[number]) =>
-    r.goal === 0 ? 0 : Math.min(1, Math.max(0, r.value / r.goal));
-  const pct = (r: (typeof rows)[number]) => Math.round(frac(r) * 100);
-  const fmt = (n: number) => n.toLocaleString("en-US");
-  const circ = 2 * Math.PI * RING_R;
+  const eaten = budget.calories.consumed + burned;
   const remaining =
-    cur.value > cur.goal
-      ? `${fmt(cur.value - cur.goal)} ${cur.unit} over goal`
-      : cur.goal - cur.value <= 0
+    budget.calories.consumed > budget.calories.goal
+      ? `${fmtNum(budget.calories.consumed - budget.calories.goal)} kcal over goal`
+      : budget.calories.goal - budget.calories.consumed <= 0
         ? "Goal reached"
-        : `${fmt(cur.goal - cur.value)} ${cur.unit} remaining today`;
+        : `${fmtNum(budget.calories.goal - budget.calories.consumed)} kcal remaining today`;
   return (
-    <div className="panel @container px-4 pb-4 pt-4 md:px-5">
-      <div className="flex items-center gap-3">
-        <h2 className={cn(SECTION_TITLE, "min-w-0 flex-1 truncate")}>Today&apos;s progress</h2>
-        <SectionLink to="/track">View progress</SectionLink>
-      </div>
-      <div
-        role="group"
-        data-testid="home-progress-rings"
-        aria-label={rows.map((r) => `${r.label}: ${r.value} of ${r.goal} ${r.unit}`).join(", ")}
-        className="mt-4 grid grid-cols-3 gap-1.5 @sm:gap-3"
-        onMouseLeave={() => setHover(null)}
-      >
-        {rows.map((r, i) => {
-          const on = active === i;
-          return (
-            <button
-              key={r.label}
-              type="button"
-              aria-pressed={sel === i}
-              aria-label={`${r.label}, ${fmt(r.value)} of ${fmt(r.goal)} ${r.unit}`}
-              onClick={() => setSel(i)}
-              onMouseEnter={() => setHover(i)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
-              className={cn(
-                "tap-44 group relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-3 transition-[opacity,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none",
-                !on && "opacity-55",
-              )}
-              style={{
-                backgroundColor: on ? `color-mix(in srgb, ${r.color} 8%, white)` : undefined,
-              }}
-            >
-              <span aria-hidden className="relative block aspect-square w-full max-w-[104px]">
-                <svg viewBox={`0 0 ${RING_VB} ${RING_VB}`} className="absolute inset-0 size-full">
+    <div className="panel px-4 pb-4 pt-4 md:px-5">
+      <h2 className={cn(SECTION_TITLE, "truncate")}>Today&apos;s Progress</h2>
+      <div className="mt-4 flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] uppercase tracking-[0.08em] type-meta text-text-secondary">
+            Net calories
+          </p>
+          <p className="mt-1 text-[22px] leading-7 type-numeral tabular-nums text-brand-navy">
+            {fmtNum(budget.calories.consumed)} / {fmtNum(budget.calories.goal)}{" "}
+            <span style={{ color: "var(--accent-orange)" }}>kcal</span>
+          </p>
+          <p className="mt-0.5 text-[13px] type-meta text-text-secondary">{remaining}</p>
+          <ul className="mt-3 flex flex-col gap-1.5">
+            <li className="flex items-center gap-2 text-[13px] type-meta text-text-primary">
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: "var(--navy-500)" }}
+              />
+              Protein {fmtNum(budget.protein.consumed)}/{fmtNum(budget.protein.goal)}g
+            </li>
+            <li className="flex items-center gap-2 text-[13px] type-meta text-text-primary">
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: "var(--teal-500)" }}
+              />
+              Water {fmtNum(budget.water.consumed)}/{fmtNum(budget.water.goal)} oz
+            </li>
+          </ul>
+          <p className="mt-3 text-[12px] leading-4 type-meta text-text-secondary">
+            {fmtNum(eaten)} eaten · {fmtNum(burned)} burned = {fmtNum(budget.calories.consumed)} net
+            kcal
+          </p>
+        </div>
+        <span aria-hidden className="relative block size-[104px] shrink-0">
+          <svg viewBox={`0 0 ${RING_VB} ${RING_VB}`} className="absolute inset-0 size-full">
+            {rings.map((ring) => {
+              const circ = 2 * Math.PI * ring.r;
+              return (
+                <g key={ring.key}>
                   <circle
                     cx={RING_C}
                     cy={RING_C}
-                    r={RING_R}
+                    r={ring.r}
                     fill="none"
-                    stroke={r.color}
-                    strokeOpacity={0.14}
+                    stroke={ring.color}
+                    strokeOpacity={0.16}
                     strokeWidth={RING_STROKE}
                   />
                   <circle
                     cx={RING_C}
                     cy={RING_C}
-                    r={RING_R}
+                    r={ring.r}
                     fill="none"
-                    stroke={r.color}
+                    stroke={ring.color}
                     strokeWidth={RING_STROKE}
                     strokeLinecap="round"
-                    strokeDasharray={`${circ * frac(r) * (settled ? 1 : 0)} ${circ}`}
+                    strokeDasharray={`${circ * ring.frac * (settled ? 1 : 0)} ${circ}`}
                     transform={`rotate(-90 ${RING_C} ${RING_C})`}
-                    strokeOpacity={frac(r) === 0 ? 0 : 1}
+                    strokeOpacity={ring.frac === 0 ? 0 : 1}
                     className="transition-[stroke-dasharray] duration-1000 ease-out motion-reduce:transition-none"
                   />
-                </svg>
-                <span className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span
-                    className="text-[clamp(15px,5.5cqw,22px)] leading-none type-numeral tabular-nums tracking-[-0.8px]"
-                    style={{ color: r.ink }}
-                  >
-                    {fmt(r.value)}
-                  </span>
-                  <span className="mt-0.5 text-[12px] leading-4 type-meta text-text-secondary">
-                    {r.unit}
-                  </span>
-                </span>
-              </span>
-              <span className="flex min-w-0 max-w-full flex-col items-center">
-                <span className="max-w-full truncate text-[13px] type-item-title text-text-primary">
-                  {r.label}
-                </span>
-                <span className="text-[12px] type-meta tabular-nums text-text-secondary">
-                  {pct(r)}%
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <div aria-live="polite" data-testid="home-progress-center" className="mt-3 text-center">
-        <div key={cur.label} className="motion-safe:animate-[fade-in_200ms_ease-out]">
-          <p className="text-[12px] uppercase tracking-[0.08em] type-meta text-text-secondary">
-            {cur.label}
-          </p>
-          <p
-            data-testid="home-progress-total"
-            className="mt-0.5 text-[16px] leading-6 type-row-figure tabular-nums"
-            style={{ color: cur.ink }}
-          >
-            {fmt(cur.value)} / {fmt(cur.goal)} {cur.unit}
-          </p>
-          <p className="text-[12px] leading-4 type-meta text-text-secondary">{remaining}</p>
-        </div>
+                </g>
+              );
+            })}
+          </svg>
+        </span>
       </div>
     </div>
   );
 }
 
-function ProgressColumn({ withShortcuts, budget }: { withShortcuts: boolean; budget: Budget }) {
+const HERO_TILES = [
+  {
+    key: "log",
+    title: "Log Your Day",
+    subtitle: "Eat, Drink, Move",
+    icon: "/img/home/hero/run.png",
+    from: "#BBDCF7",
+    to: "#5B93D3",
+    ink: "#1C3A5E",
+  },
+  {
+    key: "hacks",
+    title: "Fast Food Hacks",
+    subtitle: "Quick Picks Nearby",
+    icon: "/img/home/hero/burger.png",
+    from: "#F8DE9B",
+    to: "#E8A23C",
+    ink: "#6B4710",
+  },
+  {
+    key: "cook",
+    title: "Cook At Home",
+    subtitle: "Healthy Recipes",
+    icon: "/img/home/hero/pot.png",
+    from: "#F3BE9A",
+    to: "#DD7A42",
+    ink: "#6B3414",
+  },
+];
+
+/** "What do you need right now?" hero: three big gradient action tiles. */
+function HeroTiles({ onLog }: { onLog: () => void }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {HERO_TILES.map((t) => {
+        const content = (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static design asset, not responsive content */}
+            <img
+              aria-hidden
+              src={t.icon}
+              alt=""
+              className="pointer-events-none absolute right-5 top-5 size-24 object-contain opacity-80"
+            />
+            <span className="relative z-10" style={{ color: t.ink }}>
+              <span className="block text-[17px] type-section-title">{t.title}</span>
+              <span className="mt-0.5 block text-[13px] type-meta opacity-80">{t.subtitle}</span>
+            </span>
+          </>
+        );
+        const className =
+          "tap-44 group relative flex min-h-[176px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
+        const style = { backgroundImage: `linear-gradient(180deg, ${t.from}, ${t.to})` };
+        if (t.key === "log") {
+          return (
+            <button key={t.key} type="button" onClick={onLog} className={className} style={style}>
+              {content}
+            </button>
+          );
+        }
+        return (
+          <Link
+            key={t.key}
+            to={t.key === "hacks" ? "/fast-hacks" : "/recipes"}
+            className={className}
+            style={style}
+          >
+            {content}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProgressColumn({
+  withShortcuts,
+  budget,
+  burned,
+}: {
+  withShortcuts: boolean;
+  budget: Budget;
+  burned: number;
+}) {
   const saved = useSaved();
-  const progress = <TodayProgress budget={budget} />;
+  const progress = <TodayProgress budget={budget} burned={burned} />;
   if (!withShortcuts) return progress;
   return (
     <div className="flex flex-col gap-3">
@@ -354,6 +401,7 @@ export function HomeScreen() {
   const { profile } = useProfile();
   const logs = useLogSheet();
   const { budget } = useDayBudget();
+  const { todayCalories: burned } = useActivity();
   const saved = useSaved();
   const lg = useIsLg();
   const home = useHome();
@@ -422,7 +470,7 @@ export function HomeScreen() {
       {showTour && <FirstRunTour onClose={closeTour} />}
       <ListingHeader
         eyebrow={`HI, ${name.toUpperCase()}`}
-        title="What fits today?"
+        title="What do you need right now?"
         titleFontSize={26}
         subtitle="Food choices shaped around your goal and day."
         searchHint="Ask for a high-protein option nearby"
@@ -430,17 +478,10 @@ export function HomeScreen() {
         topActionTo="/you/notifications"
         topActionIcon="bell"
         topActionLabel="Notifications"
-        action={
-          <button
-            type="button"
-            onClick={() => logs.open("meal")}
-            className="tap-44 relative flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-[15px] type-button text-white transition-colors hover:bg-primary-hover"
-          >
-            <Icon name="plusSign" size={18} color="currentColor" />
-            Log a meal
-          </button>
-        }
       />
+      <div className="mt-5">
+        <HeroTiles onLog={() => logs.open("home")} />
+      </div>
       <BentoGrid className="mt-6">
         <BentoCell className="xl:col-span-8">
           <FilterChips
@@ -503,7 +544,7 @@ export function HomeScreen() {
           </div>
         </BentoCell>
         <BentoCell className="xl:sticky xl:top-24 xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1 xl:self-start">
-          <ProgressColumn withShortcuts={lg} budget={budget} />
+          <ProgressColumn withShortcuts={lg} budget={budget} burned={burned} />
         </BentoCell>
         <BentoCell className="xl:col-span-8">
           <SectionHeader title="Cook at home" action={{ label: "See all Cook", to: "/recipes" }} />

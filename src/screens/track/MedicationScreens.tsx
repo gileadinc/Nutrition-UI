@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
 import { PageContainer } from "@/components/Layout";
 import { ConfirmDialog } from "@/components/Collections";
@@ -10,10 +10,14 @@ import { Segmented } from "@/components/Segmented";
 import { CenteredShell, StatePanel } from "@/components/Feedback";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
 import {
+  DayGroupedList,
+  HistoryHeader,
   MultiChipRow,
   LogSectionTitle,
   TodayPanel,
   TrackLogLayout,
+  dayGroupHeading,
+  type HistoryDayGroup,
 } from "@/components/Track/LogParts";
 import { Link, useBack, useNavigate, useParams } from "@/lib/nav";
 import { useFilterParams, useNow } from "@/lib/hooks";
@@ -843,21 +847,20 @@ export function MedicationHistoryScreen() {
   const of = f.get("of");
   const todayKey = history[0]?.date;
   const now = useNow(60_000);
-  const all: { id: string; title: string; meta: ReactNode; date: string; bucket: string }[] =
-    hydrated
-      ? history.flatMap((d) =>
-          d.meds.map((m) => {
-            const bucket = m.taken ? "Logged" : d.date === todayKey ? doseStatus(m, now) : "Missed";
-            return {
-              id: `${d.date}-${m.id}`,
-              title: m.name,
-              meta: `${longDay(d.date)} · ${m.dose} · ${bucket}`,
-              date: d.date,
-              bucket,
-            };
-          }),
-        )
-      : [];
+  const all: { id: string; title: string; meta: string; date: string; bucket: string }[] = hydrated
+    ? history.flatMap((d) =>
+        d.meds.map((m) => {
+          const bucket = m.taken ? "Logged" : d.date === todayKey ? doseStatus(m, now) : "Missed";
+          return {
+            id: `${d.date}-${m.id}`,
+            title: m.name,
+            meta: `${m.dose} · ${bucket}`,
+            date: d.date,
+            bucket,
+          };
+        }),
+      )
+    : [];
   const shown = all.filter((e) => (!day || e.date === day) && (!of || e.bucket === of));
   const dayOpts = history.map((d) => ({
     value: d.date,
@@ -869,9 +872,29 @@ export function MedicationHistoryScreen() {
     label: b,
     count: all.filter((e) => e.bucket === b && (!day || e.date === day)).length,
   }));
+  const groups: HistoryDayGroup[] = history
+    .filter((d) => shown.some((e) => e.date === d.date))
+    .map((d) => {
+      const rows = shown
+        .filter((e) => e.date === d.date)
+        .map((e) => ({
+          id: e.id,
+          icon: "medication" as const,
+          iconColor: "var(--color-brand-navy)",
+          title: e.title,
+          meta: e.meta,
+        }));
+      const takenCount = d.meds.filter((m) => m.taken).length;
+      return {
+        date: d.date,
+        heading: dayGroupHeading(d.date, todayKey ?? d.date),
+        total: d.meds.length > 0 ? `${takenCount} OF ${d.meds.length} LOGGED` : "",
+        rows,
+      };
+    });
   return (
     <PageContainer variant="focused" pathname="/track/medication/history">
-      <PageHeading title="Medication History" subtitle="Review your recent tracking activity." />
+      <HistoryHeader title="Medication History" />
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -910,28 +933,7 @@ export function MedicationHistoryScreen() {
           </div>
         </div>
       ) : (
-        <ul className="mt-[18px] flex flex-col gap-2.5">
-          {shown.map((e) => (
-            <li key={e.id} className="panel flex items-center gap-3 p-3.5">
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: "color-mix(in srgb, var(--color-brand-navy) 12%, transparent)",
-                }}
-              >
-                <Icon name="medication" size={18} color="var(--color-brand-navy)" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                  {e.title}
-                </span>
-                <span className="block truncate text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                  {e.meta}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <DayGroupedList groups={groups} />
       )}
     </PageContainer>
   );

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
-  BudgetPills,
   CategoryPills,
   CenteredShell,
   ChipGroup,
@@ -14,23 +13,63 @@ import {
   FoodCard,
   Icon,
   ListPageSkeleton,
-  ListingToolbar,
   PageContainer,
   QuickPicks,
   RangeSlider,
+  SavedCountLink,
   SectionTitle,
   StatePanel,
   matchesGroups,
   replaceInGroup,
   groupOf,
 } from "@/components";
+import { PAGE_TITLE, SELECTED_CHIP } from "@/components/styles";
 import { useFilterParams } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { recipeNutrition, useCustomRecipes } from "@/lib/store/customRecipes";
 import { RECIPE_FILTER, dietaryMatch, fitFor } from "@/lib/nutrition";
 import { useDayBudget, useProfile, useAllRecipes, useSaved } from "@/lib/store";
 import { getErrorMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { isLimitedCheck, toRecipeVM, type RecipeVM } from "./adapt";
+
+/** Compact always-visible pill, mirrors ChipGroup's button but with no legend/wrapper. */
+function QuickChip({
+  label,
+  on,
+  count,
+  onPress,
+}: {
+  label: string;
+  on: boolean;
+  count: number;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPress}
+      className={cn(
+        "tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        on
+          ? cn(SELECTED_CHIP, "type-button")
+          : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400 hover:bg-brand-cream",
+      )}
+    >
+      {label}
+      <span
+        aria-hidden
+        className={cn(
+          "rounded-full px-1.5 text-[12px] tabular-nums",
+          on ? "bg-white/20 text-on-selected" : "bg-brand-cream text-text-secondary",
+        )}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -171,6 +210,44 @@ export function RecipesScreen() {
 
   const panel = (p: string) => (
     <>
+      <FilterSection
+        title="Meal type"
+        summary={summary([cur.category || false])}
+        active={cur.category !== null}
+      >
+        <CategoryPills
+          selected={cur.category}
+          onSelect={(c) => f.set("meal", c)}
+          counts={{
+            all: countWith({ category: null }),
+            ...Object.fromEntries(MEALS.map((m) => [m, countWith({ category: m })])),
+          }}
+        />
+      </FilterSection>
+      <FilterSection
+        title="Sort by"
+        summary={SORTS.find((o) => o.value === sort)?.label ?? SORTS[0].label}
+        active={sort !== SORTS[0].value}
+      >
+        <div className="flex flex-wrap gap-2">
+          {SORTS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={sort === o.value}
+              onClick={() => f.set("sort", o.value === "recommended" ? null : o.value)}
+              className={cn(
+                "tap-44 relative flex h-10 items-center rounded-full border px-3.5 text-[13px] transition-colors",
+                sort === o.value
+                  ? cn(SELECTED_CHIP, "type-button")
+                  : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </FilterSection>
       <FitsTodayToggle
         checked={cur.fitsToday}
         count={countWith({ fitsToday: true })}
@@ -280,7 +357,7 @@ export function RecipesScreen() {
       layout="discover"
       image={r.image}
       title={r.title}
-      subtitle={[r.time, r.badge].filter(Boolean).join(" · ") || undefined}
+      subtitle={r.description || undefined}
       leadingBadge={r.time || undefined}
       badge={r.badge || undefined}
       meta={`${r.calories} kcal · ${r.protein}g protein`}
@@ -310,11 +387,16 @@ export function RecipesScreen() {
         aria-label="Browse and filter"
         className="relative z-30 border-b border-border-divider bg-brand-cream pb-3 xl:sticky xl:top-16"
       >
-        <ListingToolbar
-          title="CookThis!"
-          compact
-          showDesktopFilters
-          actions={
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className={cn(PAGE_TITLE, "truncate")}>CookThis!</h1>
+            <p className="mt-1 truncate text-[13px] type-meta text-text-secondary">
+              <span className="type-row-figure text-text-primary">{results.length}</span>{" "}
+              {results.length === 1 ? "recipe" : "recipes"} · Delicious, healthy meals to hit your
+              goals.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               to="/recipes/new"
               aria-label="New recipe"
@@ -323,30 +405,63 @@ export function RecipesScreen() {
               <Icon name="plusSign" size={14} color="currentColor" />
               <span className="hidden md:inline">New recipe</span>
             </Link>
-          }
-          subtitle="Delicious, healthy meals to hit your goals."
-          count={results.length}
-          noun="recipe"
-          searchTo="/search?scope=recipes"
-          savedCount={savedCount}
-          savedTo="/you/saved?tab=recipes"
-          activeCount={applied.length}
-          filtersOpen={open}
-          onOpenFilters={() => setOpen(true)}
-          sort={sort}
-          sortOptions={SORTS}
-          onSort={(v) => f.set("sort", v === "recommended" ? null : v)}
-        />
-        <BudgetPills />
-        <div className="mt-3">
-          <CategoryPills
-            selected={cur.category}
-            onSelect={(c) => f.set("meal", c)}
-            counts={{
-              all: countWith({ category: null }),
-              ...Object.fromEntries(MEALS.map((m) => [m, countWith({ category: m })])),
-            }}
+            <SavedCountLink count={savedCount} to="/you/saved?tab=recipes" />
+          </div>
+        </div>
+        {!profile?.goal && (
+          <Link
+            to="/you/goal"
+            className="tap-44 relative mt-1 flex w-fit items-center gap-1.5 text-[13px] type-button-secondary text-primary hover:underline"
+          >
+            <Icon name="settingsGear" size={14} color="currentColor" />
+            Set your goal to see what fits
+          </Link>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={applied.length > 0 ? `Filters, ${applied.length} active` : "Filters"}
+            className="tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] type-button text-white"
+          >
+            <Icon name="filterSliders" size={16} color="currentColor" />
+            Filters
+          </button>
+          <QuickChip
+            label="30g+ protein"
+            on={cur.minProtein === 30}
+            count={countWith({ minProtein: 30 })}
+            onPress={() => f.setNumber("protein", cur.minProtein === 30 ? 0 : 30, DEF.minProtein)}
           />
+          <QuickChip
+            label="Under 500 kcal"
+            on={cur.maxCalories === 500}
+            count={countWith({ maxCalories: 500 })}
+            onPress={() =>
+              f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories)
+            }
+          />
+          <QuickChip
+            label="8 ingredients or fewer"
+            on={cur.maxIngredients === 8}
+            count={countWith({ maxIngredients: 8 })}
+            onPress={() =>
+              f.setNumber("items", cur.maxIngredients === 8 ? DEF.maxIngredients : 8, DEF.maxIngredients)
+            }
+          />
+          {dietOptions
+            .filter((o) => o.count > 0 || dietSelected.includes(o.value))
+            .map((o) => (
+              <QuickChip
+                key={o.value}
+                label={o.label}
+                on={dietSelected.includes(o.value)}
+                count={o.count}
+                onPress={() => f.toggle("tag", o.value)}
+              />
+            ))}
         </div>
       </section>
       <AppliedFilters filters={applied} onClearAll={resetFilters} />

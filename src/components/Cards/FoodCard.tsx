@@ -104,7 +104,7 @@ export function FoodCard({
                 {title}
               </h3>
               {subtitle && (
-                <span className="mt-1 block text-[12px] type-meta text-text-secondary">
+                <span className="mt-1 line-clamp-2 text-[12px] type-meta text-text-secondary">
                   {subtitle}
                 </span>
               )}

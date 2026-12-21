@@ -6,9 +6,9 @@
  * Production origins must be on that endpoint's CORS allow-list, and it requires every field below
  * to be non-empty.
  *
- * reCAPTCHA: that endpoint will verify `recaptchaToken` once Dagi's change merges, and it has no off
- * switch, so a request without a token will fail from then on. Until the timing is agreed the token is
- * left out; set `NEXT_PUBLIC_RECAPTCHA_BETA_FORM=true` (and redeploy) when his change goes live.
+ * reCAPTCHA: every sign-up asks for a fresh v3 token (action `beta_signup`) and sends it as
+ * `recaptchaToken`. If Google can't be reached, or no site key is configured for the host, it is sent
+ * without one and the endpoint decides.
  */
 
 import { getRecaptchaToken, isRetryableCaptchaCode, recaptchaMessage } from "@/lib/recaptcha";
@@ -40,14 +40,9 @@ export async function submitBetaSignup(
   data: BetaSignup,
   url: string = process.env.NEXT_PUBLIC_CREVA_FORM_URL || DEFAULT_CREVA_FORM_URL,
 ): Promise<void> {
-  const useCaptcha = process.env.NEXT_PUBLIC_RECAPTCHA_BETA_FORM === "true";
-  let response = await post(
-    url,
-    data,
-    useCaptcha ? await getRecaptchaToken("beta_signup") : undefined,
-  );
+  let response = await post(url, data, await getRecaptchaToken("beta_signup"));
   // A token is single-use: if it was missing, bad or expired, ask for a new one and send once more.
-  if (!response.ok && useCaptcha && isRetryableCaptchaCode(await errorCodeOf(response))) {
+  if (!response.ok && isRetryableCaptchaCode(await errorCodeOf(response))) {
     response = await post(url, data, await getRecaptchaToken("beta_signup"));
   }
   if (!response.ok) throw failure(response.status, await errorCodeOf(response));

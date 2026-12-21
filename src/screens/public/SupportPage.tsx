@@ -27,7 +27,8 @@ export function SupportPage() {
       <main className="mx-auto max-w-3xl px-5 pb-16 pt-8 md:pt-12">
         <h1 className="text-3xl leading-tight type-display text-brand-navy md:text-4xl">Support</h1>
         <p className="mt-3 text-[15px] leading-6 text-text-secondary">
-          Questions, problems or feedback about ForkThis!? Email us and we&apos;ll get back to you.
+          ForkThis! is made by SamJoeProductions, LLC. Questions, problems or feedback? Email us and we&apos;ll get
+          back to you.
         </p>
 
         <section aria-labelledby="contact" className="mt-6 rounded-2xl border border-border-default p-5">
@@ -69,12 +70,27 @@ export function SupportPage() {
 
         <section aria-labelledby="your-data">
           <h2 id="your-data" className={H2}>
-            Your data
+            Your account and data
           </h2>
+          <p className="mt-3 text-[15px] leading-6 text-text-primary">
+            Forgot your password? Use <strong>Forgot password</strong> on the sign-in screen to get a reset link by
+            email.
+          </p>
           <p className="mt-3 text-[15px] leading-6 text-text-primary">
             Signed in to the app, open <strong>You → Help &amp; support</strong> to download everything we hold about you
             or to delete your account and its data. If you can&apos;t sign in, email us from your account address and we
             can help.
+          </p>
+        </section>
+
+        <section aria-labelledby="wellness">
+          <h2 id="wellness" className={H2}>
+            Wellness disclaimer
+          </h2>
+          <p className="mt-3 text-[15px] leading-6 text-text-primary">
+            ForkThis! provides general nutrition and lifestyle guidance only — including calorie and macro estimates,
+            Fast Hacks, recipes and suggestions from Melo. None of this is medical advice. Talk to a qualified
+            clinician before changing your diet, especially around a medical condition.
           </p>
         </section>
 
