@@ -331,6 +331,74 @@ function TodayProgress({ budget }: { budget: Budget }) {
   );
 }
 
+const HERO_TILES = [
+  {
+    key: "log",
+    title: "Log Your Day",
+    subtitle: "Eat, drink, move",
+    icon: "runningShoes" as const,
+    from: "#8CB7E8",
+    to: "#4C7FC2",
+  },
+  {
+    key: "hacks",
+    title: "Fast Food Hacks",
+    subtitle: "Quick picks nearby",
+    icon: "tabHack" as const,
+    from: "#F0B94D",
+    to: "#E8893A",
+  },
+  {
+    key: "cook",
+    title: "Cook At Home",
+    subtitle: "Healthy recipes",
+    icon: "kitchenUtensils" as const,
+    from: "#F2935A",
+    to: "#E0632E",
+  },
+];
+
+/** "What do you need right now?" hero: three big gradient action tiles. */
+function HeroTiles({ onLog }: { onLog: () => void }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {HERO_TILES.map((t) => {
+        const content = (
+          <>
+            <span className="relative z-10 flex size-11 items-center justify-center rounded-2xl bg-white/20">
+              <Icon name={t.icon} size={22} color="white" />
+            </span>
+            <span className="relative z-10 mt-6">
+              <span className="block text-[17px] type-section-title text-white">{t.title}</span>
+              <span className="mt-0.5 block text-[13px] type-meta text-white/85">{t.subtitle}</span>
+            </span>
+          </>
+        );
+        const className =
+          "tap-44 group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
+        const style = { backgroundImage: `linear-gradient(135deg, ${t.from}, ${t.to})` };
+        if (t.key === "log") {
+          return (
+            <button key={t.key} type="button" onClick={onLog} className={className} style={style}>
+              {content}
+            </button>
+          );
+        }
+        return (
+          <Link
+            key={t.key}
+            to={t.key === "hacks" ? "/fast-hacks" : "/recipes"}
+            className={className}
+            style={style}
+          >
+            {content}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 function ProgressColumn({ withShortcuts, budget }: { withShortcuts: boolean; budget: Budget }) {
   const saved = useSaved();
   const progress = <TodayProgress budget={budget} />;
@@ -422,7 +490,7 @@ export function HomeScreen() {
       {showTour && <FirstRunTour onClose={closeTour} />}
       <ListingHeader
         eyebrow={`HI, ${name.toUpperCase()}`}
-        title="What fits today?"
+        title="What do you need right now?"
         titleFontSize={26}
         subtitle="Food choices shaped around your goal and day."
         searchHint="Ask for a high-protein option nearby"
@@ -430,17 +498,10 @@ export function HomeScreen() {
         topActionTo="/you/notifications"
         topActionIcon="bell"
         topActionLabel="Notifications"
-        action={
-          <button
-            type="button"
-            onClick={() => logs.open("meal")}
-            className="tap-44 relative flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-[15px] type-button text-white transition-colors hover:bg-primary-hover"
-          >
-            <Icon name="plusSign" size={18} color="currentColor" />
-            Log a meal
-          </button>
-        }
       />
+      <div className="mt-5">
+        <HeroTiles onLog={() => logs.open("home")} />
+      </div>
       <BentoGrid className="mt-6">
         <BentoCell className="xl:col-span-8">
           <FilterChips
