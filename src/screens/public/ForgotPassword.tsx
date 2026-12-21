@@ -10,10 +10,8 @@ import { authApi, getErrorMessage, isApiError } from "@/lib/api";
 import { useNavigate } from "@/lib/nav";
 import { isValidEmail } from "@/lib/nutrition";
 import { startGuestSession, toast } from "@/lib/store";
-import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 export function ForgotPasswordScreen() {
-  useRecaptchaPreload();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();

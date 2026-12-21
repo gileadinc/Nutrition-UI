@@ -11,7 +11,6 @@ import { Link, useNavigate, useSearchParam } from "@/lib/nav";
 import { isValidEmail } from "@/lib/nutrition";
 import { completeSignIn, syncOnboardingToProfile } from "@/lib/store";
 import { useSocialSignIn } from "./useSocialSignIn";
-import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 /** Only follow same-origin relative `next` targets. */
 export const safeNext = (v: string | null) =>
@@ -26,7 +25,6 @@ function LoginFrame({ children }: { children: ReactNode }) {
 }
 
 export function LoginScreen() {
-  useRecaptchaPreload();
   const navigate = useNavigate();
   const next = safeNext(useSearchParam("next"));
   const [email, setEmail] = useState("");
