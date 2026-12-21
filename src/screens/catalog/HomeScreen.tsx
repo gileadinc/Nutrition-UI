@@ -331,30 +331,73 @@ function TodayProgress({ budget }: { budget: Budget }) {
   );
 }
 
+/** Large watermark line-art glyphs for the hero tiles (running figure, burger, steaming pot). */
+function HeroGlyph({ name }: { name: "run" | "burger" | "pot" }) {
+  const common = {
+    fill: "none",
+    stroke: "white",
+    strokeWidth: 2.4,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  if (name === "run") {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden className="size-full">
+        <circle cx="40" cy="12" r="5" {...common} />
+        <path d="M18 54l10-12 4-10 10 4 8 10" {...common} />
+        <path d="M28 32l4-12 10-4" {...common} />
+        <path d="M14 40l12-6" {...common} />
+      </svg>
+    );
+  }
+  if (name === "burger") {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden className="size-full">
+        <path d="M10 26c0-9 10-16 22-16s22 7 22 16" {...common} />
+        <line x1="8" y1="32" x2="56" y2="32" {...common} />
+        <path d="M10 32c2 4 6 4 8 1s6-3 8 0 6 3 8 0 6-3 8 0 6 1 8-1" {...common} />
+        <path d="M9 40h46" {...common} />
+        <path d="M10 48c2 4 10 6 22 6s20-2 22-6" {...common} />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden className="size-full">
+      <path d="M22 16c0-4 2-8 4-8M32 16c0-5 3-9 5-9M42 16c0-4 2-7 3-7" {...common} />
+      <path d="M12 26h40" {...common} />
+      <path d="M14 26v10c0 10 8 18 18 18s18-8 18-18V26" {...common} />
+      <path d="M52 30c4 0 7 3 7 6s-3 6-7 6" {...common} />
+    </svg>
+  );
+}
+
 const HERO_TILES = [
   {
     key: "log",
     title: "Log Your Day",
-    subtitle: "Eat, drink, move",
-    icon: "runningShoes" as const,
-    from: "#8CB7E8",
-    to: "#4C7FC2",
+    subtitle: "Eat, Drink, Move",
+    glyph: "run" as const,
+    from: "#BBDCF7",
+    to: "#5B93D3",
+    ink: "#1C3A5E",
   },
   {
     key: "hacks",
     title: "Fast Food Hacks",
-    subtitle: "Quick picks nearby",
-    icon: "tabHack" as const,
-    from: "#F0B94D",
-    to: "#E8893A",
+    subtitle: "Quick Picks Nearby",
+    glyph: "burger" as const,
+    from: "#F8DE9B",
+    to: "#E8A23C",
+    ink: "#6B4710",
   },
   {
     key: "cook",
     title: "Cook At Home",
-    subtitle: "Healthy recipes",
-    icon: "kitchenUtensils" as const,
-    from: "#F2935A",
-    to: "#E0632E",
+    subtitle: "Healthy Recipes",
+    glyph: "pot" as const,
+    from: "#F3BE9A",
+    to: "#DD7A42",
+    ink: "#6B3414",
   },
 ];
 
@@ -365,18 +408,18 @@ function HeroTiles({ onLog }: { onLog: () => void }) {
       {HERO_TILES.map((t) => {
         const content = (
           <>
-            <span className="relative z-10 flex size-11 items-center justify-center rounded-2xl bg-white/20">
-              <Icon name={t.icon} size={22} color="white" />
+            <span className="pointer-events-none absolute -right-2 bottom-0 size-28 opacity-60">
+              <HeroGlyph name={t.glyph} />
             </span>
-            <span className="relative z-10 mt-6">
-              <span className="block text-[17px] type-section-title text-white">{t.title}</span>
-              <span className="mt-0.5 block text-[13px] type-meta text-white/85">{t.subtitle}</span>
+            <span className="relative z-10" style={{ color: t.ink }}>
+              <span className="block text-[17px] type-section-title">{t.title}</span>
+              <span className="mt-0.5 block text-[13px] type-meta opacity-80">{t.subtitle}</span>
             </span>
           </>
         );
         const className =
-          "tap-44 group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
-        const style = { backgroundImage: `linear-gradient(135deg, ${t.from}, ${t.to})` };
+          "tap-44 group relative flex min-h-[132px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
+        const style = { backgroundImage: `linear-gradient(180deg, ${t.from}, ${t.to})` };
         if (t.key === "log") {
           return (
             <button key={t.key} type="button" onClick={onLog} className={className} style={style}>

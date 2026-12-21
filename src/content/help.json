@@ -1,8 +1,24 @@
 {
   "faq": [
     {
-      "q": "How is my calorie target calculated?",
-      "a": "We estimate what your body burns at rest from your height, weight and age (the Mifflin-St Jeor formula), multiply it by your activity level to get your TDEE, then adjust for your goal: −500 kcal to lose weight, +500 to build muscle, −200 for body recomposition, and no change to maintain."
+      "q": "I can't sign in, or I forgot my password — what do I do?",
+      "a": "On the sign-in screen, tap \"Forgot password\" and enter the email on your account; we'll send you a link to set a new one. Still stuck? Email us from the address you signed up with and we'll help you back in."
+    },
+    {
+      "q": "How do I delete my account?",
+      "a": "In the app, open You → Help & support and choose \"Delete account\" under Your data — this removes your profile, saved items and logs. If you can't sign in, email us from your account address and we'll delete it for you."
+    },
+    {
+      "q": "How does nutrition tracking work?",
+      "a": "Log meals, water and weight, and we total them against a daily calorie and macro target we calculate from your profile. We estimate what your body burns at rest from your height, weight and age (the Mifflin-St Jeor formula), multiply it by your activity level to get your TDEE, then adjust for your goal: −500 kcal to lose weight, +500 to build muscle, −200 for body recomposition, and no change to maintain."
+    },
+    {
+      "q": "What are Fast Hacks and recipes?",
+      "a": "Fast Hacks are our suggested orders at real restaurant chains — a way to eat out and still land close to your targets. Recipes are meals you can cook yourself. Both show calories, macros and ingredients up front, and are filtered to skip anything that conflicts with your allergies or diet."
+    },
+    {
+      "q": "What is Melo, and does it give medical advice?",
+      "a": "Melo is an in-app assistant that suggests Fast Hacks and recipes based on your remaining calories and macros for the day. It works from your tracked data and our catalogue, not from a medical professional, and its suggestions are general nutrition guidance, not medical advice."
     },
     {
       "q": "What do BMI and TDEE mean?",
@@ -18,7 +34,7 @@
     },
     {
       "q": "Is this medical advice?",
-      "a": "No. The numbers here are general estimates. Talk to a qualified clinician before changing your diet, especially around surgery or a medical condition."
+      "a": "No. ForkThis! provides general nutrition and lifestyle information only, not medical advice. The numbers here are general estimates. Talk to a qualified clinician before changing your diet, especially around surgery or a medical condition."
     }
   ]
 }
