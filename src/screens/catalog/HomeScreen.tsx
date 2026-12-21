@@ -331,48 +331,12 @@ function TodayProgress({ budget }: { budget: Budget }) {
   );
 }
 
-/** Hero tile watermark glyphs: light outline icons, traced to match the Figma handoff. */
-function HeroGlyph({ name }: { name: "run" | "burger" | "pot" }) {
-  const common = {
-    fill: "none",
-    stroke: "white",
-    strokeWidth: 2.5,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  if (name === "run") {
-    return (
-      <svg viewBox="0 0 40 40" aria-hidden className="size-full">
-        <circle cx="25" cy="7" r="3.5" {...common} />
-        <path d="M20 13l3 5-1.5 6M23 18l5.5-1.5M21.5 18l-7 2.5M14.5 20.5l-3.5 10M14.5 20.5l7 3 3 8M21 23.5l4.5-1.5" {...common} />
-      </svg>
-    );
-  }
-  if (name === "burger") {
-    return (
-      <svg viewBox="0 0 40 40" aria-hidden className="size-full">
-        <path d="M8 18c0-6 5.5-10 12-10s12 4 12 10" {...common} />
-        <path d="M6 22h28" {...common} />
-        <path d="M8 22c1.5 2.5 4 2.5 5.5.5s4-2 5.5.5 4 2.5 5.5.5 4-2 5.5.5" {...common} />
-        <path d="M7 27h26" {...common} />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden className="size-full">
-      <path d="M15 9c0-2 1-3.5 2-4.5M20 9c0-2.5 1.5-4.5 2.5-5.5M25 9c0-2 1-3.5 1.5-4" {...common} />
-      <path d="M8 17h24" {...common} />
-      <path d="M9 17v5c0 6.5 5 11.5 11 11.5s11-5 11-11.5v-5" {...common} />
-    </svg>
-  );
-}
-
 const HERO_TILES = [
   {
     key: "log",
     title: "Log Your Day",
     subtitle: "Eat, Drink, Move",
-    glyph: "run" as const,
+    icon: "/img/home/hero/run.png",
     from: "#BBDCF7",
     to: "#5B93D3",
     ink: "#1C3A5E",
@@ -381,7 +345,7 @@ const HERO_TILES = [
     key: "hacks",
     title: "Fast Food Hacks",
     subtitle: "Quick Picks Nearby",
-    glyph: "burger" as const,
+    icon: "/img/home/hero/burger.png",
     from: "#F8DE9B",
     to: "#E8A23C",
     ink: "#6B4710",
@@ -390,7 +354,7 @@ const HERO_TILES = [
     key: "cook",
     title: "Cook At Home",
     subtitle: "Healthy Recipes",
-    glyph: "pot" as const,
+    icon: "/img/home/hero/pot.png",
     from: "#F3BE9A",
     to: "#DD7A42",
     ink: "#6B3414",
@@ -404,12 +368,13 @@ function HeroTiles({ onLog }: { onLog: () => void }) {
       {HERO_TILES.map((t) => {
         const content = (
           <>
-            <span
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static design asset, not responsive content */}
+            <img
               aria-hidden
-              className="pointer-events-none absolute right-4 top-1/2 size-11 -translate-y-1/2 opacity-90"
-            >
-              <HeroGlyph name={t.glyph} />
-            </span>
+              src={t.icon}
+              alt=""
+              className="pointer-events-none absolute right-5 top-5 size-24 object-contain opacity-80"
+            />
             <span className="relative z-10" style={{ color: t.ink }}>
               <span className="block text-[17px] type-section-title">{t.title}</span>
               <span className="mt-0.5 block text-[13px] type-meta opacity-80">{t.subtitle}</span>
@@ -417,7 +382,7 @@ function HeroTiles({ onLog }: { onLog: () => void }) {
           </>
         );
         const className =
-          "tap-44 group relative flex min-h-[132px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
+          "tap-44 group relative flex min-h-[176px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
         const style = { backgroundImage: `linear-gradient(180deg, ${t.from}, ${t.to})` };
         if (t.key === "log") {
           return (
