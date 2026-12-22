@@ -100,6 +100,14 @@ export function presetsOf(config: ImageStudioConfig | null): RestaurantPreset[] 
   return config?.restaurantPresets ?? [];
 }
 
+const isOpenAi = (m: ImageStudioConfig["models"][number]) => /openai|gpt|dall-?e/i.test(`${m.key} ${m.label ?? ""}`);
+
+/** The model the studio starts on: the server's active one if it's OpenAI's, else the first OpenAI model set up. "" when none is. */
+export function openAiModelKey(config: ImageStudioConfig | null): string {
+  const usable = (config?.models ?? []).filter((m) => m.configured !== false && isOpenAi(m));
+  return (usable.find((m) => m.key === config?.config?.activeModelKey) ?? usable[0])?.key ?? "";
+}
+
 /** The configured default for a selector, if the config carries one (`config.generationDefaults` / `amendments`). */
 export function defaultFor(config: ImageStudioConfig | null, field: SelectorField): string | undefined {
   const c = config?.config as Record<string, unknown> | undefined;

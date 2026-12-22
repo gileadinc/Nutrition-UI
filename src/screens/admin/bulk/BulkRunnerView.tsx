@@ -13,7 +13,7 @@ import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
 import { StudioModal } from "../studio/StudioModal";
 import { compileStudioPrompt, STUDIO_NEGATIVE_PROMPT, type FoodAngle } from "../studio/studioBrief";
 import { assetTypeOf, failsWhiteEdge, optionError } from "../studio/studioSession";
-import { useStudioConfig, presetsOf } from "../studio/styleOptions";
+import { useStudioConfig, presetsOf, openAiModelKey } from "../studio/styleOptions";
 import { saveToLibrary } from "../studio/useShoot";
 import { MAX_BYTES, readDocument } from "./documentReader";
 import { checkRow, MAX_ROWS, prioritize, rowsFromCandidates, rowsFromCsv, runPool, sampleCsv, type BulkRow } from "./bulkRows";
@@ -32,6 +32,7 @@ type Kind = "fast_hack" | "recipe";
 export function BulkRunnerView({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { config } = useStudioConfig();
   const presets = useMemo(() => presetsOf(config), [config]);
+  const modelKey = openAiModelKey(config);
   const cat = useCatalogue();
   const catalogue = useMemo(() => (cat.data ? entries(cat.data, ["recipes", "fast-hacks"]) : []), [cat.data]);
 
@@ -122,6 +123,7 @@ export function BulkRunnerView({ open, onClose }: { open: boolean; onClose: () =
           cameraAngle: brief.cameraAngle,
           customPrompt: compileStudioPrompt(brief, 0),
           customNegativePrompt: STUDIO_NEGATIVE_PROMPT,
+          ...(modelKey && { modelKey }),
           ...(check.preset && row.kind === "fast_hack" && { restaurantKey: check.preset.key }),
         });
         const src = res.urls?.hero ?? res.urls?.feed;
@@ -133,7 +135,7 @@ export function BulkRunnerView({ open, onClose }: { open: boolean; onClose: () =
     },
     // matchFor reads the catalogue snapshot; rows and presets are the real inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [presets, patchRow, catalogue],
+    [presets, modelKey, patchRow, catalogue],
   );
 
   async function runAll() {

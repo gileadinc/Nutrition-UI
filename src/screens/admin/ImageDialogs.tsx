@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
-import { adminApi, adminImagesApi, getErrorMessage, type AdminContentKind, type ImageModel } from "@/lib/api";
+import { adminApi, adminImagesApi, getErrorMessage, type AdminContentKind } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,8 @@ import { addImage, fileToDataUrl, useLibrary, usedBy, type LibraryImage } from "
 import { withRecipeContext, type RecipeContext } from "./imagePrompt";
 import { Button } from "./primitives";
 import { FIELD, Spinner } from "./ui";
+import type { ImageStudioConfig } from "@/lib/api/endpoints/adminImages";
+import { openAiModelKey } from "./studio/styleOptions";
 
 /** Choose an image from the browser library. */
 export function ImagePickerDialog({
@@ -108,8 +110,10 @@ export function GenerateImageDialog({
   onUseDraft?: (img: GeneratedDraftImage) => void;
 }) {
   const spec = GENERATABLE[kind];
-  const [models, setModels] = useState<ImageModel[]>([]);
-  const [modelKey, setModelKey] = useState("");
+  const [config, setConfig] = useState<ImageStudioConfig | null>(null);
+  const [pickedModel, setModelKey] = useState<string | null>(null);
+  const models = config?.models ?? [];
+  const modelKey = pickedModel ?? openAiModelKey(config);
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<{ src: string; qa?: string; keys: { hero?: string; feed?: string; cook_banner?: string }; model?: string } | null>(null);
   const [busy, setBusy] = useState<"generate" | "publish" | null>(null);
@@ -118,7 +122,7 @@ export function GenerateImageDialog({
 
   useEffect(() => {
     let cancelled = false;
-    adminImagesApi.getConfig().then((r) => !cancelled && setModels(r.models)).catch(() => undefined);
+    adminImagesApi.getConfig().then((r) => !cancelled && setConfig(r)).catch(() => undefined);
     return () => {
       cancelled = true;
     };

@@ -7,6 +7,7 @@ import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Select } from "../primitives";
 import { Segmented } from "../ui";
+import { DishAutocomplete } from "./DishAutocomplete";
 import { StyleOptionsPanel } from "./StyleOptionsPanel";
 import { choicesFor, instructionFor, SELECTORS, type SelectorField } from "./styleOptions";
 import type { StudioMode, ImageStudio } from "./useImageStudio";
@@ -22,7 +23,7 @@ const QUICK_EDITS = ["Brighter", "Warmer", "Zoom in", "Crisper", "More space"];
 
 /** The prompt bar at the foot of the Image Studio: brief, answers to its questions, or an edit of the selected image. */
 export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: ImageStudio; hasSeedDish: boolean; seedImage?: string }) {
-  const { settings, set, text, setText, editing, selected, clarification, generating, presets, config, dish, submit } = studio;
+  const { settings, set, text, setText, editing, selected, clarification, generating, presets, config, modelKey, dish, submit } = studio;
   const area = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -117,22 +118,15 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
 
           <div className="grid gap-3 sm:grid-cols-2">
             {!hasSeedDish && (
-              <label className="block text-xs font-semibold text-text-primary">
-                Dish this photo is for {(settings.mode === "studio" || settings.mode === "chat") && <span className="font-normal text-error-ink">(required)</span>}
-                <Select value={settings.dishKey} onChange={(e) => set("dishKey", e.target.value)} className="mt-1">
-                  <option value="">{studio.catalogue.loading ? "Loading dishes…" : "None (make a standalone image)"}</option>
-                  {studio.catalogue.dishes.map((d) => (
-                    <option key={`${d.kind}:${d.item.id}`} value={`${d.kind}:${d.item.id}`}>
-                      {d.name} · {d.kind === "fast-hacks" ? "Fast Hack" : "Recipe"}
-                    </option>
-                  ))}
-                </Select>
+              <div className="text-xs font-semibold text-text-primary">
+                <label htmlFor="studio-dish">Dish this photo is for</label> {(settings.mode === "studio" || settings.mode === "chat") && <span className="font-normal text-error-ink">(required)</span>}
+                <DishAutocomplete inputId="studio-dish" dishes={studio.catalogue.dishes} loading={studio.catalogue.loading} value={settings.dishKey} onChange={(v) => set("dishKey", v)} />
                 {studio.catalogue.error && <span role="alert" className="mt-1 block font-normal text-error-ink">{studio.catalogue.error}</span>}
-              </label>
+              </div>
             )}
             <label className="block text-xs font-semibold text-text-primary">
               Model <span className="font-normal text-text-secondary">(this run)</span>
-              <Select value={settings.modelKey} onChange={(e) => set("modelKey", e.target.value)} className="mt-1">
+              <Select value={modelKey} onChange={(e) => set("modelKey", e.target.value)} className="mt-1">
                 <option value="">Studio default</option>
                 {(config?.models ?? []).map((m) => (
                   <option key={m.key} value={m.key} disabled={m.configured === false}>

@@ -28,7 +28,7 @@ import {
   type StudioOption,
   type StudioTurn,
 } from "./studioSession";
-import { cleanStyle, presetsOf, useStudioConfig } from "./styleOptions";
+import { cleanStyle, openAiModelKey, presetsOf, useStudioConfig } from "./styleOptions";
 import { saveToLibrary } from "./useShoot";
 
 export type StudioMode = "brief" | "studio" | "custom" | "chat";
@@ -59,7 +59,8 @@ export interface StudioSettings {
   restaurantKey: string;
   /** `recipes:ID` / `fast-hacks:ID` of the dish the photo is for, when the studio wasn't opened for one. */
   dishKey: string;
-  modelKey: string;
+  /** null until the operator picks one, so the OpenAI default applies; "" is the server's own default. */
+  modelKey: string | null;
   style: StyleOptions;
   /** A reference photo (image-to-image) the operator uploaded, as a data URI. */
   refData: { name: string; uri: string } | null;
@@ -73,7 +74,7 @@ const DEFAULT_SETTINGS: StudioSettings = {
   kind: "fast_hack",
   restaurantKey: "",
   dishKey: "",
-  modelKey: "",
+  modelKey: null,
   style: {},
   refData: null,
   refUrl: "",
@@ -175,6 +176,8 @@ export function useImageStudio({
   const restaurantKey = settings.restaurantKey || (seed?.chain ? (matchPreset(presets, seed.chain)?.key ?? "") : "");
   const restaurant = presets.find((p) => p.key === restaurantKey);
   const restaurantName = restaurant?.displayName?.replace(/\s+Style$/i, "") ?? seed?.chain;
+
+  const modelKey = settings.modelKey ?? openAiModelKey(config);
 
   /* ---------- opening with a seed ---------- */
 
@@ -363,11 +366,11 @@ export function useImageStudio({
         customPrompt: compileStudioPrompt(brief, slot + OPTION_COUNT * attempt),
         customNegativePrompt: STUDIO_NEGATIVE_PROMPT,
         ...(brief.kind === "fast_hack" && restaurantKey && { restaurantKey }),
-        ...(settings.modelKey && { modelKey: settings.modelKey }),
+        ...(modelKey && { modelKey }),
         ...referenceFor(),
       }));
     },
-    [settings.style, restaurantKey, settings.modelKey, startTurn, targetFor, referenceFor],
+    [settings.style, restaurantKey, modelKey, startTurn, targetFor, referenceFor],
   );
 
   const runStudioRules = useCallback(() => {
@@ -387,10 +390,10 @@ export function useImageStudio({
       ...targetFor(dish.name),
       ...style,
       ...(dish.kind === "fast_hack" && restaurantKey && !style.restaurantKey && { restaurantKey }),
-      ...(settings.modelKey && { modelKey: settings.modelKey }),
+      ...(modelKey && { modelKey }),
       ...referenceFor(),
     }));
-  }, [dish, settings.style, restaurantKey, settings.modelKey, whiteEdgeRequired, startTurn, targetFor, referenceFor]);
+  }, [dish, settings.style, restaurantKey, modelKey, whiteEdgeRequired, startTurn, targetFor, referenceFor]);
 
   const runCustom = useCallback(
     (prompt: string) => {
@@ -412,11 +415,11 @@ export function useImageStudio({
         ...cleanStyle(settings.style),
         customPrompt: full,
         customNegativePrompt: CUSTOM_AVOID,
-        ...(settings.modelKey && { modelKey: settings.modelKey }),
+        ...(modelKey && { modelKey }),
         ...referenceFor(),
       }));
     },
-    [catalogueContext, dish, startTurn, targetFor, settings.style, settings.modelKey, referenceFor],
+    [catalogueContext, dish, startTurn, targetFor, settings.style, modelKey, referenceFor],
   );
 
   const runEdit = useCallback(
@@ -443,7 +446,7 @@ export function useImageStudio({
           customPrompt: instruction,
           editStrength: settings.style.editStrength ?? 0.65,
           ...(selectedTurn.brief && { cameraAngle: selectedTurn.brief.cameraAngle }),
-          ...(settings.modelKey && { modelKey: settings.modelKey }),
+          ...(modelKey && { modelKey }),
         }),
         ([ok]) => {
           // Show the edited image as soon as it lands.
@@ -451,7 +454,7 @@ export function useImageStudio({
         },
       );
     },
-    [selected, selectedTurn, startTurn, targetFor, settings.style.editStrength, settings.modelKey],
+    [selected, selectedTurn, startTurn, targetFor, settings.style.editStrength, modelKey],
   );
 
   const runChat = useCallback(
@@ -634,6 +637,7 @@ export function useImageStudio({
 
   return {
     config,
+    modelKey,
     configError,
     presets,
     catalogue: { loading: !cat.data && !cat.error, error: cat.error, dishes },
