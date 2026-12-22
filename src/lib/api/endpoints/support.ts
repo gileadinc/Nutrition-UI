@@ -1,5 +1,4 @@
 import { authHeader } from "@/lib/auth/session";
-import { withRecaptcha } from "@/lib/recaptcha";
 import { apiClient } from "../client";
 import { toQuery } from "./query";
 
@@ -44,9 +43,7 @@ const one = (id: string) => `${ALL}/${encodeURIComponent(id)}`;
 const SLOW = 30000;
 
 export const submit = (ticket: NewTicket) =>
-  withRecaptcha("support_ticket", (recaptchaToken) =>
-    apiClient.post<SupportTicket>(MINE, { ...ticket, recaptchaToken }, { headers: authHeader(), timeoutMs: SLOW }),
-  );
+  apiClient.post<SupportTicket>(MINE, ticket, { headers: authHeader(), timeoutMs: SLOW });
 export const mine = () => apiClient.get<SupportTicket[]>(MINE, { headers: authHeader() });
 export const all = (status?: TicketStatus) =>
   apiClient.get<SupportTicket[]>(`${ALL}${toQuery({ status })}`, { headers: authHeader() });

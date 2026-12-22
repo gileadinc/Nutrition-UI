@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
 import { Button, Notice, Select, Textarea } from "../primitives";
+import { DishAutocomplete } from "./DishAutocomplete";
 import { QaChecks } from "./QaChecks";
 import { ProofTile } from "./StudioStream";
 import { StudioModal } from "./StudioModal";
@@ -108,17 +109,10 @@ function Inspector({ studio, option, title }: { studio: ImageStudio; option: Stu
             For <b>{dish.name}</b>
           </p>
         ) : (
-          <label className="block text-xs font-semibold text-text-primary">
-            Dish
-            <Select value={settings.dishKey} onChange={(e) => set("dishKey", e.target.value)} className="mt-1">
-              <option value="">{studio.catalogue.loading ? "Loading dishes…" : "Choose a dish"}</option>
-              {studio.catalogue.dishes.map((d) => (
-                <option key={`${d.kind}:${d.item.id}`} value={`${d.kind}:${d.item.id}`}>
-                  {d.name} · {d.kind === "fast-hacks" ? "Fast Hack" : "Recipe"}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div className="text-xs font-semibold text-text-primary">
+            <label htmlFor="studio-approve-dish">Dish</label>
+            <DishAutocomplete inputId="studio-approve-dish" dishes={studio.catalogue.dishes} loading={studio.catalogue.loading} value={settings.dishKey} onChange={(v) => set("dishKey", v)} />
+          </div>
         )}
 
         <fieldset className="flex flex-col gap-2">

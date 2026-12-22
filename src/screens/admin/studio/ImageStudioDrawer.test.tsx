@@ -34,7 +34,10 @@ const preview = (n: number, qa: object = { whiteEdgeVerified: true, overallQaPas
 beforeEach(() => {
   images.getConfig.mockResolvedValue({
     config: {},
-    models: [{ key: "test-model", label: "Test model", configured: true }],
+    models: [
+      { key: "test-model", label: "Test model", configured: true },
+      { key: "openai-image", label: "OpenAI Image", configured: true },
+    ],
     restaurantPresets: [{ key: "chickfila", displayName: "Chick-fil-A Style", defaultCameraAngle: "eye_level_0deg" }],
   });
   admin.list.mockResolvedValue({ items: [], pagination: { page: 1, limit: 100, total: 0, totalPages: 1, hasNextPage: false } });
@@ -43,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  localStorage.clear(); // the dish list is cached there
 });
 
 async function ask(text: string) {
@@ -58,6 +62,30 @@ describe("ImageStudioDrawer", () => {
   it("renders nothing while closed", () => {
     render(<ImageStudioDrawer open={false} onClose={() => {}} />);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("starts on the OpenAI model, and picks the dish by typing its name", async () => {
+    admin.list.mockImplementation(async (kind: string) => ({
+      items: kind === "recipes" ? [{ id: "r1", title: "Lentil soup" }] : [],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNextPage: false },
+    }));
+    images.preview.mockResolvedValue(preview(1));
+    render(<ImageStudioDrawer open onClose={() => {}} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /model and studio options/i }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: /^model/i })).toHaveValue("openai-image"));
+
+    const box = screen.getByRole("combobox", { name: /dish this photo is for/i });
+    await waitFor(() => expect(box).toHaveAttribute("placeholder", expect.stringMatching(/^Type/)));
+    await user.click(box);
+    expect(screen.queryByRole("option", { name: /lentil/i })).toBeNull();
+    await user.type(box, "lent");
+    await user.click(screen.getByRole("option", { name: /lentil soup/i }));
+    expect(box).toHaveValue("Lentil soup · Recipe");
+
+    await ask("Tomato lentil soup — lentils and carrots");
+    await waitFor(() => expect(images.preview).toHaveBeenCalled());
+    expect(images.preview.mock.calls[0][0]).toMatchObject({ modelKey: "openai-image", entityId: "r1" });
   });
 
   it("asks one clarifying question before spending a generation", async () => {

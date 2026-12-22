@@ -22,14 +22,12 @@ import { isValidEmail } from "@/lib/nutrition";
 import { completeSignIn, endGuestSession, syncOnboardingToProfile } from "@/lib/store";
 import { safeNext } from "./Login";
 import { useSocialSignIn } from "./useSocialSignIn";
-import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 type Errors = Partial<
   Record<"firstName" | "email" | "password" | "confirmPassword" | "terms" | "form", string>
 >;
 
 export function SignupScreen() {
-  useRecaptchaPreload();
   const navigate = useNavigate();
   const next = safeNext(useSearchParam("next"));
   const social = useSocialSignIn(next);

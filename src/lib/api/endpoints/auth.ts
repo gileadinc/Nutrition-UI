@@ -1,6 +1,5 @@
 import { apiClient } from "../client";
 import { authHeader } from "@/lib/auth/session";
-import { withRecaptcha } from "@/lib/recaptcha";
 
 /**
  * Auth endpoints for the Nutrition backend (tag: `auth`).
@@ -33,9 +32,7 @@ export interface SignUpResponse {
 }
 
 export function signUp(payload: SignUpRequest): Promise<SignUpResponse> {
-  return withRecaptcha("signup", (recaptchaToken) =>
-    apiClient.post<SignUpResponse>("/api/auth/signup", { ...payload, recaptchaToken }),
-  );
+  return apiClient.post<SignUpResponse>("/api/auth/signup", payload);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -62,9 +59,7 @@ export interface SignInResponse {
 }
 
 export function signIn(payload: SignInRequest): Promise<SignInResponse> {
-  return withRecaptcha("signin", (recaptchaToken) =>
-    apiClient.post<SignInResponse>("/api/auth/signin", { ...payload, recaptchaToken }),
-  );
+  return apiClient.post<SignInResponse>("/api/auth/signin", payload);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -84,12 +79,7 @@ export interface ForgotPasswordResponse {
 export function forgotPassword(
   payload: ForgotPasswordRequest,
 ): Promise<ForgotPasswordResponse | null> {
-  return withRecaptcha("forgot_password", (recaptchaToken) =>
-    apiClient.post<ForgotPasswordResponse | null>("/api/auth/forgot-password", {
-      ...payload,
-      recaptchaToken,
-    }),
-  );
+  return apiClient.post<ForgotPasswordResponse | null>("/api/auth/forgot-password", payload);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -103,9 +93,7 @@ export interface ResetPasswordRequest {
 }
 
 export function resetPassword(payload: ResetPasswordRequest): Promise<null> {
-  return withRecaptcha("reset_password", (recaptchaToken) =>
-    apiClient.post<null>("/api/auth/reset-password", { ...payload, recaptchaToken }),
-  );
+  return apiClient.post<null>("/api/auth/reset-password", payload);
 }
 
 /* -------------------------------------------------------------------------- */
