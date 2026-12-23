@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/screens/landing/Landing";
 
-const TITLE = "ForkThis! — healthy made easier";
+const TITLE = "ForkThis! — Healthy Made Easier";
 const DESCRIPTION =
   "Practical swaps, everyday recipes, low-pressure tracking, and free browsing — built by a doctor and someone who has lived it.";
 
