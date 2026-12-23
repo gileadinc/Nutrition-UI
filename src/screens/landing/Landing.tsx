@@ -112,8 +112,7 @@ function Hero() {
           </BetaSignupButton>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
-          It&apos;s all free.
-          <br className="md:hidden" /> Join the beta to be among the first to try ForkThis!
+          It&apos;s all free. Join the beta to be among the first to try ForkThis!
         </p>
         {/* Phones: the salad sits under the buttons, bleeding off the right edge. */}
         <AppImage src={`${IMG}/salad.webp`} alt="" className="-mr-5 mt-8 ml-auto w-[80%] max-w-none self-end md:hidden" />
