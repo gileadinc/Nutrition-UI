@@ -452,17 +452,16 @@ function Team() {
       id="team"
       className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white pb-14 pt-16 md:-mt-12 md:rounded-t-[4rem] md:pb-20 md:pt-24"
     >
-      <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(44vw,900px)] translate-x-1/4 items-center md:flex">
-        <AppImage
-          src={`${IMG}/mission-ramen.webp`}
-          alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
-          className="w-full"
-        />
-      </div>
+      {/* Oversized bowl from just past the middle, running off the right edge; sized in vw like the text column. */}
+      <AppImage
+        src={`${IMG}/mission-ramen.webp`}
+        alt="A bowl of ramen with sliced pork, mushrooms and a halved soft-boiled egg"
+        className="pointer-events-none absolute left-[51.5vw] top-1/2 hidden w-[74vw] max-w-none -translate-y-1/2 rotate-[3deg] md:block lg:top-[3.5vw] lg:translate-y-0"
+      />
       <div className={cn(WRAP, "relative")}>
         <div className="md:max-w-[58%]">
           <Eyebrow n="04" label="The team" />
-          <h2 className={cn(H2, "max-w-[19rem] text-[32px] md:max-w-none md:text-[clamp(44px,4.4vw,64px)] md:leading-[1.1]")}>
+          <h2 className={cn(H2, "max-w-[19rem] text-[32px] md:max-w-none md:text-[clamp(32px,3.35vw,64px)] md:leading-[1.1]")}>
             Built by a doctor and someone who has lived it.
           </h2>
           <div className="mt-6 space-y-5 text-justify text-sm leading-[1.75] type-meta text-text-primary md:mt-8 md:space-y-8 md:text-[15px] md:leading-[1.85]">
