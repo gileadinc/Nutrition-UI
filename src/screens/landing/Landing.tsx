@@ -112,8 +112,7 @@ function Hero() {
           </BetaSignupButton>
         </div>
         <p className="mt-5 text-sm type-meta text-text-secondary">
-          It&apos;s all free.
-          <br className="md:hidden" /> Join the beta to be among the first to try ForkThis!
+          It&apos;s all free. Join the beta to be among the first to try ForkThis!
         </p>
         {/* Phones: the salad sits under the buttons, bleeding off the right edge. */}
         <AppImage src={`${IMG}/salad.webp`} alt="" className="-mr-5 mt-8 ml-auto w-[80%] max-w-none self-end md:hidden" />
@@ -207,8 +206,8 @@ function Features() {
       <div className="md:text-center">
         <h2 className={cn(H2, "text-[34px] tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
           <span className="text-accent-graphic">ForkThis!</span>{" "}
-          <span className="font-medium text-black">
-            makes <span className="md:hidden">eating </span>healthy easier
+          <span className="text-black">
+            makes <span className="md:hidden">eating </span>healthy easier.
           </span>
         </h2>
         <p className={cn(SUB, "mt-5 md:mx-auto md:max-w-[46rem] md:text-base")}>
