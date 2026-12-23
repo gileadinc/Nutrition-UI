@@ -206,8 +206,8 @@ function Features() {
       <div className="md:text-center">
         <h2 className={cn(H2, "text-[34px] tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
           <span className="text-accent-graphic">ForkThis!</span>{" "}
-          <span className="font-medium text-black">
-            makes <span className="md:hidden">eating </span>healthy easier
+          <span className="text-black">
+            makes <span className="md:hidden">eating </span>healthy easier.
           </span>
         </h2>
         <p className={cn(SUB, "mt-5 md:mx-auto md:max-w-[46rem] md:text-base")}>
