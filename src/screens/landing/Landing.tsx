@@ -155,7 +155,7 @@ function FeatureCard({
           <span className={leadClass}>{lead}</span>
           <span className="text-[#0f1c3f]">This!</span>
         </h3>
-        <p className="mt-[2.5cqw] line-clamp-3 h-[18cqw] text-[clamp(12px,4.5cqw,17px)] leading-[1.35] type-meta text-[#3b4252]">{body}</p>
+        <p className="mt-[2.5cqw] min-h-[5.4em] md:max-lg:min-h-[6.75em] text-[clamp(12px,4.5cqw,17px)] leading-[1.35] type-meta text-[#3b4252]">{body}</p>
       </div>
     </div>
   );
@@ -452,17 +452,17 @@ function Team() {
       id="team"
       className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white pb-14 pt-16 md:-mt-12 md:rounded-t-[4rem] md:pb-20 md:pt-24"
     >
-      <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(44vw,900px)] translate-x-1/4 items-center md:flex">
-        <AppImage
-          src={`${IMG}/mission-ramen.webp`}
-          alt="A bowl of ramen with shiitake mushrooms and a halved soft-boiled egg"
-          className="w-full"
-        />
-      </div>
+      {/* Oversized bowl running off the right edge. Its left offset keeps the chopsticks clear of the text column;
+          on desktop it is sized from the section's height so the bottom is never clipped on wide screens. */}
+      <AppImage
+        src={`${IMG}/mission-ramen.webp`}
+        alt="A bowl of ramen with sliced pork, mushrooms and a halved soft-boiled egg"
+        className="pointer-events-none absolute left-[57vw] top-1/2 hidden w-[74vw] max-w-none -translate-y-1/2 rotate-[3deg] md:block lg:top-[5%] lg:h-[88%] lg:max-h-[74vw] lg:w-auto lg:translate-y-0"
+      />
       <div className={cn(WRAP, "relative")}>
         <div className="md:max-w-[58%]">
           <Eyebrow n="04" label="The team" />
-          <h2 className={cn(H2, "max-w-[19rem] text-[32px] md:max-w-none md:text-[clamp(44px,4.4vw,64px)] md:leading-[1.1]")}>
+          <h2 className={cn(H2, "max-w-[19rem] text-[32px] md:max-w-none md:text-[clamp(32px,3.35vw,64px)] md:leading-[1.1]")}>
             Built by a doctor and someone who has lived it.
           </h2>
           <div className="mt-6 space-y-5 text-justify text-sm leading-[1.75] type-meta text-text-primary md:mt-8 md:space-y-8 md:text-[15px] md:leading-[1.85]">
@@ -552,12 +552,6 @@ function Contact() {
                 icon={<Icon name="shareEmail" size={20} />}
                 title="hello@forkthis.app"
                 sub="Write to us anytime"
-              />
-              <InfoCard
-                tone="bg-navy-100 text-brand-navy"
-                icon={<Icon name="location" size={20} />}
-                title="Remote-first team"
-                sub="Built across time zones"
               />
             </ul>
           </div>
