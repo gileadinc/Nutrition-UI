@@ -452,11 +452,12 @@ function Team() {
       id="team"
       className="relative z-10 -mt-10 overflow-hidden rounded-t-[3rem] bg-white pb-14 pt-16 md:-mt-12 md:rounded-t-[4rem] md:pb-20 md:pt-24"
     >
-      {/* Oversized bowl running off the right edge. Its left offset keeps the chopsticks clear of the text column. */}
+      {/* Oversized bowl running off the right edge. Its left offset keeps the chopsticks clear of the text column;
+          on desktop it is sized from the section's height so the bottom is never clipped on wide screens. */}
       <AppImage
         src={`${IMG}/mission-ramen.webp`}
         alt="A bowl of ramen with sliced pork, mushrooms and a halved soft-boiled egg"
-        className="pointer-events-none absolute left-[57vw] top-1/2 hidden w-[74vw] max-w-none -translate-y-1/2 rotate-[3deg] md:block lg:top-[3.5vw] lg:translate-y-0"
+        className="pointer-events-none absolute left-[57vw] top-1/2 hidden w-[74vw] max-w-none -translate-y-1/2 rotate-[3deg] md:block lg:top-[5%] lg:h-[88%] lg:max-h-[74vw] lg:w-auto lg:translate-y-0"
       />
       <div className={cn(WRAP, "relative")}>
         <div className="md:max-w-[58%]">
