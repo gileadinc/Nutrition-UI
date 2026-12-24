@@ -15,6 +15,7 @@ import {
   useMeloContext,
 } from "@/lib/melo";
 import { MeloComposer } from "./Composer";
+import { AssistantMark } from "./AssistantMark";
 import { MeloAnswer, TypingIndicator, UserBubble } from "./Bubbles";
 
 export type ChatSize = "sheet" | "page";
@@ -124,7 +125,7 @@ export function MeloChat({
   }, [turns.length, typing, pinned]);
   useEffect(() => () => stopSpeaking(), []);
 
-  const wide = size === "page" ? "max-w-5xl" : "max-w-2xl";
+  const wide = size === "page" ? "max-w-3xl" : "max-w-2xl";
   const latestAssistant = [...turns].reverse().find((t) => t.role === "assistant")?.id;
 
   return (
@@ -143,21 +144,35 @@ export function MeloChat({
         >
           {turns.length === 0 ? (
             <div className={cn("mx-auto flex w-full flex-col gap-5", wide)}>
-              <div>
+              <div className="flex flex-col items-center text-center">
+                <AssistantMark size={size === "sheet" ? 56 : 80} />
                 <h2
                   className={cn(
-                    "type-display text-text-primary",
-                    size === "sheet"
-                      ? "text-[26px] leading-7"
-                      : "text-[30px] leading-8 md:text-[32px] md:leading-9",
+                    "mt-5 type-display tracking-[-1px] text-brand-navy",
+                    size === "sheet" ? "text-2xl leading-8" : "text-[2rem] leading-10",
                   )}
                 >
-                  {name ? `Hi ${name}, what’s on the plate?` : "Hi, what’s on the plate?"}
+                  <span className="block">{name ? `Hi ${name}.` : "Hello there."}</span>
+                  <span
+                    className={cn(
+                      "block type-body",
+                      size !== "sheet" && "max-sm:text-[length:min(2rem,7.9vw)]",
+                    )}
+                  >
+                    What sounds good today?
+                  </span>
                 </h2>
-                <p className="mt-1.5 text-sm leading-5 text-text-secondary">
-                  Ask about eating out, cooking or how today is going. I answer from your log and
-                  the catalogue.
+                <p className="mt-3 text-sm type-meta leading-6 text-text-secondary">
+                  A little help with eating out, cooking at home, and finding what fits your day.
                 </p>
+              </div>
+              <div>
+                <MeloComposer
+                  onSend={send}
+                  disabled={typing}
+                  placeholder="Ask anything about your next meal…"
+                  autoFocus={autoFocus}
+                />
               </div>
               <Today onNavigate={onNavigate} />
               <section aria-labelledby="melo-starters">
@@ -265,21 +280,24 @@ export function MeloChat({
           </button>
         )}
       </div>
-      <div
-        className={cn(
-          "border-t border-border-divider bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5",
-          size === "page" && "md:px-8",
-        )}
-      >
-        <div className={cn("mx-auto", wide)}>
-          <MeloComposer
-            onSend={send}
-            disabled={typing}
-            placeholder={turns.length === 0 ? "Ask ForkThis!…" : "Ask a follow-up…"}
-            autoFocus={autoFocus}
-          />
+      {/* Before the first question the composer sits under the greeting; after it, along the bottom. */}
+      {turns.length > 0 && (
+        <div
+          className={cn(
+            "border-t border-border-divider bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5",
+            size === "page" && "md:px-8",
+          )}
+        >
+          <div className={cn("mx-auto", wide)}>
+            <MeloComposer
+              onSend={send}
+              disabled={typing}
+              placeholder="Ask a follow-up…"
+              autoFocus={autoFocus}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

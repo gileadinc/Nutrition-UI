@@ -71,10 +71,10 @@ export function AssistantScreen() {
   }, [context, ready, waited, ctx, setParams]);
 
   return (
-    <div className="page-settle flex h-[calc(100dvh-76px)] w-full gap-4 md:h-[calc(100dvh-108px)] md:p-4 lg:p-5">
+    <div className="page-settle flex h-[calc(100dvh-64px)] w-full bg-brand-cream md:h-[calc(100dvh-85px)]">
       <aside
         aria-label="Conversations"
-        className="hidden w-72 shrink-0 flex-col gap-3 overflow-y-auto pr-3 lg:flex xl:w-80"
+        className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border-divider bg-navy-soft/60 px-4 py-5 xl:flex"
       >
         <div className="flex items-center justify-between gap-2 pt-1">
           <h2 className="text-[15px] type-section-title text-text-primary">Chats</h2>
@@ -84,13 +84,13 @@ export function AssistantScreen() {
       </aside>
       <section
         aria-label="Chat with ForkThis!"
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-white md:panel md:overflow-hidden"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         <MeloHeader
           title="ForkThis!"
           subtitle={SUBTITLE}
           onBack={back}
-          className="border-b border-border-divider px-3 py-2 md:px-5 md:py-3 md:[&>button:first-child]:hidden"
+          className="border-b border-border-divider px-3 py-2 md:px-6 md:py-4 md:[&>button:first-child]:hidden"
           actions={
             <>
               <VoiceSettings />
