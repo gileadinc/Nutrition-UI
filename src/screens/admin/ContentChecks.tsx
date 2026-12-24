@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections";
-import { adminChecksApi, getErrorMessage, type AdminItem } from "@/lib/api";
-import type { OrderScriptStatus, Report, ReviewKind } from "@/lib/api/endpoints/adminContentChecks";
+import { adminApi, adminChecksApi, getErrorMessage, type AdminItem } from "@/lib/api";
+import type { OrderScriptStatus, RecipeStepsStatus, Report, ReviewKind } from "@/lib/api/endpoints/adminContentChecks";
 import type { AllergenInfo, AllergenKey } from "@/lib/api/models";
 import { useApiResource } from "@/lib/hooks";
 import { toast } from "@/lib/store/toast";
@@ -75,6 +75,10 @@ function Job({ name, run, onSaved }: { name: string; run: (dryRun: boolean) => P
         <div className="rounded-xl bg-[var(--admin-icon-well)] p-3">
           <p className="mb-2 text-xs font-semibold text-brand-navy">Preview — nothing has been saved</p>
           <Numbers report={preview} label={`${name} preview`} />
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer font-semibold text-brand-navy">Full report</summary>
+            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap text-[11px] text-text-primary">{JSON.stringify(preview, null, 2)}</pre>
+          </details>
         </div>
       )}
       {confirming && (
@@ -137,7 +141,7 @@ function ReviewList({ label, load, deps, onOpen }: { label: string; load: (page:
   );
 }
 
-function AllergenDialog({ kind, item, onClose, onSaved }: { kind: ReviewKind; item: AdminItem; onClose: () => void; onSaved: () => void }) {
+function AllergenForm({ kind, item, onClose, onSaved }: { kind: ReviewKind; item: AdminItem; onClose: () => void; onSaved: () => void }) {
   const info = item.allergens as AllergenInfo | undefined;
   const [contains, setContains] = useState<AllergenKey[]>(info?.contains ?? []);
   const [mayContain, setMayContain] = useState<AllergenKey[]>(info?.mayContain ?? []);
@@ -179,9 +183,17 @@ function AllergenDialog({ kind, item, onClose, onSaved }: { kind: ReviewKind; it
     </fieldset>
   );
 
+  const evidence = (item.allergens as { evidence?: unknown } | undefined)?.evidence;
+
   return (
-    <Dialog title={String(item.title ?? "Allergens")} onClose={onClose} className="max-w-xl">
+    <>
       {listOf(item.ingredients).length > 0 && <p className="mb-4 text-xs text-text-secondary">Ingredients: {listOf(item.ingredients).join(", ")}</p>}
+      {evidence != null && (
+        <p className="mb-4 break-words rounded-xl bg-[var(--admin-icon-well)] p-3 text-xs text-text-primary">
+          <span className="font-semibold">Words found: </span>
+          {evidenceText(evidence)}
+        </p>
+      )}
       {group("Contains", contains, setContains, mayContain, setMayContain)}
       {group("May contain", mayContain, setMayContain, contains, setContains)}
       <label className="block text-xs font-semibold text-text-primary">
@@ -196,13 +208,39 @@ function AllergenDialog({ kind, item, onClose, onSaved }: { kind: ReviewKind; it
           Verify
         </Button>
       </div>
-    </Dialog>
+    </>
   );
 }
 
-function StepsDialog({ item, onClose, onSaved }: { item: AdminItem; onClose: () => void; onSaved: () => void }) {
-  const original = listOf((item.orderScriptReview as { original?: unknown } | undefined)?.original);
-  const [text, setText] = useState(listOf(item.orderScript).join("\n"));
+/** The backfill's evidence has no documented shape: a list of words, or words under each allergen. */
+function evidenceText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(evidenceText).join(", ");
+  if (value && typeof value === "object")
+    return Object.entries(value)
+      .map(([k, v]) => `${words(k)}: ${evidenceText(v)}`)
+      .join("; ");
+  return String(value);
+}
+
+/** A list row may not carry everything, and saving a part-loaded item would overwrite the rest. */
+function FullItem({ kind, id, children }: { kind: ReviewKind; id: string; children: (item: AdminItem) => ReactNode }) {
+  const res = useApiResource(() => adminApi.get(kind, id), [kind, id]);
+  if (res.error)
+    return (
+      <p role="alert" className="text-sm text-error-ink">
+        {res.error}
+      </p>
+    );
+  if (!res.data) return <Loading />;
+  return children(res.data);
+}
+
+function OrderStepsForm({ item, onSaved }: { item: AdminItem; onSaved: () => void }) {
+  const review = item.orderScriptReview as { original?: unknown; notes?: unknown } | undefined;
+  const original = listOf(review?.original);
+  const reviewNotes = listOf(review?.notes);
+  const saved = listOf(item.orderScript);
+  const [text, setText] = useState(saved.join("\n"));
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const steps = text.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -213,15 +251,20 @@ function StepsDialog({ item, onClose, onSaved }: { item: AdminItem; onClose: () 
       await adminChecksApi.saveOrderScript(item.id, { orderScript: steps, orderScriptStatus: "approved", orderScriptNotes: notes.trim() || undefined });
       toast.success("Order steps approved");
       onSaved();
-      onClose();
     } catch (error) {
       toast.error(getErrorMessage(error));
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   return (
-    <Dialog title={String(item.title ?? "Order steps")} onClose={onClose} className="max-w-3xl">
+    <>
+      {reviewNotes.length > 0 && (
+        <p className="mb-3 rounded-xl bg-[var(--admin-icon-well)] p-3 text-xs text-text-primary">
+          <span className="font-semibold">Reviewer notes: </span>
+          {reviewNotes.join(" ")}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <h3 className="mb-1 text-xs font-semibold text-text-primary">Before cleanup</h3>
@@ -246,18 +289,141 @@ function StepsDialog({ item, onClose, onSaved }: { item: AdminItem; onClose: () 
       </label>
       <div className="mt-5 flex items-center justify-between gap-2">
         <p className="text-[11px] text-text-secondary">{steps.length ? `${steps.length} steps` : "Saving with no steps removes them."}</p>
-        <Button loading={busy} onClick={() => void approve()}>
+        <Button loading={busy} disabled={!steps.length && !saved.length} onClick={() => void approve()}>
           Approve steps
         </Button>
       </div>
+    </>
+  );
+}
+
+/** The Fast Hack editor's "How to Order", saved on its own. */
+export function OrderStepsCard({ item }: { item: AdminItem }) {
+  return (
+    <section aria-labelledby="order-steps-title" className={CARD}>
+      <h2 id="order-steps-title" className="mb-3 text-[15px] type-display text-brand-navy">
+        How to Order
+      </h2>
+      <OrderStepsForm item={item} onSaved={() => {}} />
+    </section>
+  );
+}
+
+function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: AdminItem; onRewritten: () => void; onClose: () => void; onSaved: () => void }) {
+  const review = recipe.stepsReview as { notes?: unknown; original?: unknown } | undefined;
+  const saved = listOf(recipe.steps).join("\n");
+  const original = listOf(review?.original);
+  const notes = listOf(review?.notes);
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState<"" | "approve" | "write">("");
+  const steps = text.split("\n").map((s) => s.trim()).filter(Boolean);
+
+  async function approve() {
+    setBusy("approve");
+    try {
+      // Steps go only when edited, so approving never replaces what the server holds.
+      await adminApi.update("recipes", recipe.id, text === saved ? { stepsStatus: "approved" } : { stepsStatus: "approved", steps });
+      toast.success("Recipe steps approved");
+      onSaved();
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      setBusy("");
+    }
+  }
+
+  async function write() {
+    setBusy("write");
+    try {
+      await adminChecksApi.generateRecipeSteps([recipe.id]);
+      onRewritten();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      setBusy("");
+    }
+  }
+
+  return (
+    <>
+      {listOf(recipe.ingredients).length > 0 && <p className="mb-3 text-xs text-text-secondary">Ingredients: {listOf(recipe.ingredients).join(", ")}</p>}
+      {notes.length > 0 && (
+        <p className="mb-3 rounded-xl bg-[var(--admin-icon-well)] p-3 text-xs text-text-primary">
+          <span className="font-semibold">Reviewer notes: </span>
+          {notes.join(" ")}
+        </p>
+      )}
+      {original.length > 0 && (
+        <details className="mb-3 text-xs text-text-secondary">
+          <summary className="cursor-pointer font-semibold text-brand-navy">Steps before</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            {original.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ol>
+        </details>
+      )}
+      <label className="block text-xs font-semibold text-text-primary">
+        Preparation steps (one per line)
+        <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} className={cn(FIELD, "mt-1")} />
+      </label>
+      <p className="mt-2 text-[11px] text-text-secondary">
+        {steps.length ? `${steps.length} steps` : "No steps yet. If AI can’t write them from this recipe’s data, type them here."}
+      </p>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        {!saved && (
+          <Button variant="secondary" loading={busy === "write"} disabled={!!busy} onClick={() => void write()}>
+            Write steps with AI
+          </Button>
+        )}
+        <Button loading={busy === "approve"} disabled={!!busy || !steps.length} onClick={() => void approve()}>
+          Approve steps
+        </Button>
+      </div>
+    </>
+  );
+}
+
+type RecipeStepsProps = { item: AdminItem; onClose: () => void; onSaved: () => void };
+
+/** Loads the whole recipe: a list row may not carry its steps and review notes. */
+function RecipeStepsLoader({ item, onRewritten, onClose, onSaved }: RecipeStepsProps & { onRewritten: () => void }) {
+  const res = useApiResource(() => adminApi.get("recipes", item.id), [item.id]);
+  if (res.error)
+    return (
+      <p role="alert" className="text-sm text-error-ink">
+        {res.error}
+      </p>
+    );
+  if (!res.data) return <Loading />;
+  return <RecipeStepsForm recipe={res.data} onRewritten={onRewritten} onClose={onClose} onSaved={onSaved} />;
+}
+
+function RecipeStepsDialog({ item, onClose, onSaved }: RecipeStepsProps) {
+  // Bumped after AI writes, to load the recipe afresh.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <Dialog title={String(item.title ?? "Recipe steps")} onClose={onClose} className="max-w-2xl">
+      <RecipeStepsLoader
+        key={attempt}
+        item={item}
+        onClose={onClose}
+        onSaved={onSaved}
+        onRewritten={() => {
+          // Saved on the server now, so the list behind is out of date too.
+          onSaved();
+          setAttempt((a) => a + 1);
+        }}
+      />
     </Dialog>
   );
 }
 
-/** Allergen flags and Fast Hack order steps: run the server's jobs and work through what needs a person. */
+/** Allergen flags, recipe steps and Fast Hack order steps: run the server's jobs and work through what needs a person. */
 export function ContentChecks() {
   const [kind, setKind] = useState<ReviewKind>("recipes");
   const [stepStatus, setStepStatus] = useState<OrderScriptStatus>("needs_review");
+  const [recipeStatus, setRecipeStatus] = useState<RecipeStepsStatus>("needs_review");
+  const [recipeItem, setRecipeItem] = useState<AdminItem | null>(null);
   const [allergenItem, setAllergenItem] = useState<AdminItem | null>(null);
   const [stepItem, setStepItem] = useState<AdminItem | null>(null);
   const [version, setVersion] = useState(0);
@@ -296,6 +462,29 @@ export function ContentChecks() {
         </div>
       </section>
 
+      <section aria-labelledby="recipe-step-checks" className={cn(CARD, "flex flex-col gap-4")}>
+        <div>
+          <h2 id="recipe-step-checks" className="text-[15px] type-display text-brand-navy">
+            Recipe steps
+          </h2>
+          <p className="text-xs text-text-secondary">Steps to review already show in the app. Check them against the ingredients, then approve.</p>
+        </div>
+        <div>
+          <div className="mb-2 flex flex-wrap gap-2">
+            <Chip on={recipeStatus === "needs_review"} onClick={() => setRecipeStatus("needs_review")}>
+              Steps to review
+            </Chip>
+            <Chip on={recipeStatus === "missing"} onClick={() => setRecipeStatus("missing")}>
+              Missing steps
+            </Chip>
+            <Chip on={recipeStatus === "incomplete"} onClick={() => setRecipeStatus("incomplete")}>
+              Incomplete
+            </Chip>
+          </div>
+          <ReviewList key={`${recipeStatus}-${version}`} label="Recipe steps needing work" deps={[recipeStatus, version]} load={(page) => adminChecksApi.recipesByStepStatus(recipeStatus, page)} onOpen={setRecipeItem} />
+        </div>
+      </section>
+
       <section aria-labelledby="step-checks" className={cn(CARD, "flex flex-col gap-4")}>
         <div>
           <h2 id="step-checks" className="text-[15px] type-display text-brand-navy">
@@ -317,8 +506,29 @@ export function ContentChecks() {
         </div>
       </section>
 
-      {allergenItem && <AllergenDialog kind={kind} item={allergenItem} onClose={() => setAllergenItem(null)} onSaved={reload} />}
-      {stepItem && <StepsDialog item={stepItem} onClose={() => setStepItem(null)} onSaved={reload} />}
+      {allergenItem && (
+        <Dialog title={String(allergenItem.title ?? "Allergens")} onClose={() => setAllergenItem(null)} className="max-w-xl">
+          <FullItem kind={kind} id={allergenItem.id}>
+            {(item) => <AllergenForm kind={kind} item={item} onClose={() => setAllergenItem(null)} onSaved={reload} />}
+          </FullItem>
+        </Dialog>
+      )}
+      {recipeItem && <RecipeStepsDialog item={recipeItem} onClose={() => setRecipeItem(null)} onSaved={reload} />}
+      {stepItem && (
+        <Dialog title={String(stepItem.title ?? "Order steps")} onClose={() => setStepItem(null)} className="max-w-3xl">
+          <FullItem kind="fast-hacks" id={stepItem.id}>
+            {(item) => (
+              <OrderStepsForm
+                item={item}
+                onSaved={() => {
+                  reload();
+                  setStepItem(null);
+                }}
+              />
+            )}
+          </FullItem>
+        </Dialog>
+      )}
     </div>
   );
 }

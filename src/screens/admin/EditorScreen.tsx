@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { fetchAllPages } from "@/lib/store/catalog";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
+import { OrderStepsCard } from "./ContentChecks";
 import { macroCheck, requirements, type Requirement } from "./checks";
 import { buildPayload, contentType, itemName, toFormValues, type ContentType, type FieldDef, type FormValues } from "./contentTypes";
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
@@ -45,7 +46,15 @@ export function EditorScreen({ kind, id }: { kind: string; id: string | null }) 
   const data = id === null ? null : item.data;
   // Recipes and Fast Hacks use the six-step creator; restaurants and menu items keep the form below.
   if (type.kind === "recipes" || type.kind === "fast-hacks") {
-    return id === null ? <NewCard type={type} /> : <CreatorFlow key={id} type={type} item={data} />;
+    if (id === null) return <NewCard type={type} />;
+    const flow = <CreatorFlow key={id} type={type} item={data} />;
+    if (type.kind === "recipes" || !data) return flow;
+    return (
+      <div className="flex flex-col gap-5">
+        {flow}
+        <OrderStepsCard key={id} item={data} />
+      </div>
+    );
   }
   return <Editor key={id ?? "new"} type={type} item={data} typedName={id === null ? (params.get("title")?.trim() ?? "") : ""} />;
 }

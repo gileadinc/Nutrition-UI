@@ -1,4 +1,4 @@
-/** Admin tools for allergen flags and Fast Hack order steps (backend notes NLA-176, 177, 179). */
+/** Admin tools for allergen flags, recipe steps and Fast Hack order steps (backend notes NLA-176 to 179). */
 import { apiClient } from "../client";
 import { authHeader } from "@/lib/auth/session";
 import type { AllergenKey, AllergenInfo, Paginated } from "../models";
@@ -47,3 +47,14 @@ export const hacksByStepStatus = (status: OrderScriptStatus, page: number) =>
 
 export const saveOrderScript = (id: string, body: { orderScript: string[]; orderScriptStatus: "approved"; orderScriptNotes?: string }) =>
   apiClient.patch<AdminItem>(`/api/admin/fast-hacks/${encodeURIComponent(id)}`, body, { headers: authHeader() });
+
+export type RecipeStepsStatus = "needs_review" | "missing" | "incomplete";
+
+export const recipesByStepStatus = (status: RecipeStepsStatus, page: number) =>
+  apiClient.get<Paginated<AdminItem>>(`/api/admin/recipes${toQuery({ stepsStatus: status, page, limit: 20 })}`, {
+    headers: authHeader(),
+  });
+
+/** Writes steps with AI and saves them as `needs_review`; approved steps are never touched. */
+export const generateRecipeSteps = (ids: string[]) =>
+  apiClient.post<Report>("/api/admin/recipes/steps/generate", { ids, dryRun: false }, { headers: authHeader(), timeoutMs: 300000 });
