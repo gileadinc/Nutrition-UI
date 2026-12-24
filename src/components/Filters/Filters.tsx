@@ -15,7 +15,7 @@ import { PAGE_TITLE, PILL, SELECTED_CHIP, SWITCH_ON } from "@/components/styles"
 export interface FacetOption {
   value: string;
   label: string;
-  /** Number of results if this option were applied (0 disables unselected options). */
+  /** Number of results if this option were applied (0 disables unselected options; negative hides it). */
   count: number;
   icon?: IconName;
 }
@@ -403,7 +403,11 @@ export function ChipGroup({
               type="button"
               aria-pressed={on}
               disabled={disabled}
-              aria-label={`${o.label}, ${o.count} ${o.count === 1 ? "result" : "results"}`}
+              aria-label={
+                o.count < 0
+                  ? o.label
+                  : `${o.label}, ${o.count} ${o.count === 1 ? "result" : "results"}`
+              }
               onClick={() => onToggle(o.value)}
               className={cn(
                 "tap-44 relative flex h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
@@ -420,19 +424,21 @@ export function ChipGroup({
                 o.icon && <Icon name={o.icon} size={16} color="currentColor" />
               )}
               {o.label}
-              <span
-                aria-hidden
-                className={cn(
-                  "rounded-full px-1.5 text-[12px] tabular-nums",
-                  on
-                    ? "bg-white/20 text-on-selected"
-                    : disabled
-                      ? "text-text-neutral-500"
-                      : "bg-brand-cream text-text-secondary",
-                )}
-              >
-                {o.count}
-              </span>
+              {o.count >= 0 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "rounded-full px-1.5 text-[12px] tabular-nums",
+                    on
+                      ? "bg-white/20 text-on-selected"
+                      : disabled
+                        ? "text-text-neutral-500"
+                        : "bg-brand-cream text-text-secondary",
+                  )}
+                >
+                  {o.count}
+                </span>
+              )}
             </button>
           );
         })}
