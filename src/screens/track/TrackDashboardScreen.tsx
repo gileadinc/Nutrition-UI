@@ -133,6 +133,7 @@ export function TrackDashboardScreen() {
             })}
             guest={guest}
             avatarSeed={guest ? "" : (firstNameOf(profile) ?? "")}
+            recorded={recorded}
           />
           <WelcomeBack className="mb-6 mt-3" />
           {!recorded && <EmptyOverview recorded={false} open={(flow) => logs.open(flow)} />}

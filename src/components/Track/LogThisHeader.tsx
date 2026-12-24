@@ -6,6 +6,7 @@ import { AppImage } from "@/components/AppImage";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
 import { SectionWordmark } from "@/components/Discover/Discover";
 import type { LogTab } from "./LogSheet";
+import { CustomizeButton } from "./TrackOverview";
 
 /**
  * LogThis!'s header (forkthis-web `TrackOverview`): the wordmark, "Your day at a glance · date",
@@ -16,11 +17,13 @@ export function LogThisHeader({
   dateLabel,
   guest,
   avatarSeed,
+  recorded,
 }: {
   goal: string;
   dateLabel: string;
   guest: boolean;
   avatarSeed: string;
+  recorded: boolean;
 }) {
   return (
     <header className="flex flex-col gap-2 md:gap-4 md:border-b md:border-border-divider md:pb-5">
@@ -36,14 +39,17 @@ export function LogThisHeader({
         </div>
         <div className="-mr-1.5 flex shrink-0 items-center gap-1">
           {!guest && (
-            <Link
-              to="/track/insights"
-              aria-label="Insights"
-              className="flex size-11 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus md:w-auto md:px-4"
-            >
-              <Icon name="tabTrack" size={16} color="currentColor" />
-              <span className="hidden text-sm type-button md:inline">Insights</span>
-            </Link>
+            <>
+              <Link
+                to="/track/insights"
+                aria-label="Insights"
+                className="flex size-11 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus md:w-auto md:px-4"
+              >
+                <Icon name="tabTrack" size={16} color="currentColor" />
+                <span className="hidden text-sm type-button md:inline">Insights</span>
+              </Link>
+              <CustomizeButton recorded={recorded} />
+            </>
           )}
           <Link
             to="/you"

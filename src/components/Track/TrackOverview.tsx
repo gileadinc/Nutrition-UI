@@ -890,11 +890,45 @@ function useStatuses(day: TrackDay) {
   return s;
 }
 
-/** The "Overview" block: eyebrow, Customize button and the widget grid. */
+/**
+ * The header's Customize button and its sheet: an icon on phones, a labelled pill from md up.
+ * `count` is how many cards are on screen, 0 on a day with nothing recorded.
+ */
+export function CustomizeButton({ recorded }: { recorded: boolean }) {
+  const [keys, setKeys] = useVisibleKeys();
+  const [open, setOpen] = useState(false);
+  const count = recorded ? keys.size : 0;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Customize overview, ${keys.size} ${keys.size === 1 ? "metric" : "metrics"} selected, ${count} recorded`}
+        className={cn(
+          "relative flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-[13px] type-button text-primary transition-colors hover:bg-navy-soft md:w-auto md:px-4",
+          count > 0 && "md:border-brand-navy md:bg-brand-navy md:text-white md:hover:bg-primary-hover",
+        )}
+      >
+        <Icon name="filterSliders" size={16} color="currentColor" />
+        <span className="hidden text-sm md:inline">Customize</span>
+        {count > 0 && (
+          <span
+            aria-hidden
+            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-white md:static md:h-auto md:min-w-5 md:bg-white md:px-1.5 md:py-0.5 md:text-[11px] md:text-brand-navy"
+          >
+            {count}
+          </span>
+        )}
+      </button>
+      {open && <CustomizeDialog keys={keys} onChange={setKeys} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The "Overview" block: the widget grid. Its Customize button is in the page header. */
 export function TrackOverview() {
   const day = useToday();
   const [keys, setKeys] = useVisibleKeys();
-  const [open, setOpen] = useState(false);
   const hide = (k: OverviewKey) => setKeys([...keys].filter((x) => x !== k));
   const headingId = useId();
   const statuses = useStatuses(day ?? EMPTY_DAY);
@@ -929,31 +963,9 @@ export function TrackOverview() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   return (
     <section aria-labelledby={headingId} data-testid="track-overview">
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id={headingId} className="eyebrow text-[12px]">
-            Overview
-          </h2>
-          <p className="mt-1 text-[13px] type-meta text-text-secondary">
-            {fresh ? "A fresh space for your day." : "Your recorded metrics, arranged your way."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={`Customize overview, ${keys.size} ${keys.size === 1 ? "metric" : "metrics"} shown`}
-          className="tap-44 relative flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand-navy px-4 text-[13px] type-button text-white transition-colors hover:bg-primary-hover"
-        >
-          <Icon name="filterSliders" size={16} color="currentColor" />
-          Customize
-          <span
-            aria-hidden
-            className="flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 py-0.5 text-[11px] tabular-nums text-brand-navy"
-          >
-            {keys.size}
-          </span>
-        </button>
-      </div>
+      <h2 id={headingId} className="sr-only">
+        Overview
+      </h2>
       {fresh ? (
         <div className="panel mt-3 overflow-hidden">
           <div
@@ -1063,7 +1075,6 @@ export function TrackOverview() {
           Nothing is shown. Tap Customize to bring metrics back.
         </p>
       )}
-      {open && <CustomizeDialog keys={keys} onChange={setKeys} onClose={() => setOpen(false)} />}
     </section>
   );
 }
