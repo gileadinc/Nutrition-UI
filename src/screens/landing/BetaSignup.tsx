@@ -25,7 +25,8 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     // Honeypot: real people never tick the hidden box. Pretend success so bots learn nothing.
     if (form.get("botcheck")) return setStatus("done");
     const get = (key: string) => String(form.get(key) ?? "");
@@ -53,6 +54,7 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
         phone: get("phone"),
         source: get("source"),
       });
+      formEl.reset();
       setStatus("done");
     } catch (err) {
       setError(err instanceof BetaSignupError ? err.message : "Something went wrong. Try again.");
@@ -61,26 +63,25 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
   }
 
   return (
-    <div className="relative">
+    <div>
+      {/* Shown above the form, which stays fully visible underneath. */}
       {status === "done" && (
-        <div className="absolute inset-0 z-10 flex flex-col justify-center rounded-2xl bg-white/95 p-4 backdrop-blur-sm">
-          <div role="status">
-            <p className="rounded-2xl bg-positive p-4 text-sm type-item-title text-positive-ink">
-              You’re on the list! We’ll email you as soon as the beta opens.
-            </p>
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
-              >
-                Close
-              </button>
-            )}
-          </div>
+        <div role="status" className="mb-5">
+          <p className="rounded-2xl bg-positive p-4 text-sm type-item-title text-positive-ink">
+            You’re on the list! We’ll email you as soon as the beta opens.
+          </p>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
+            >
+              Close
+            </button>
+          )}
         </div>
       )}
-      <form onSubmit={onSubmit} aria-hidden={status === "done"} inert={status === "done"} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-first`} className={LABEL}>
