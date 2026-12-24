@@ -85,7 +85,7 @@ interface RelatedLink {
 function relatedFor(pathname: string): { eyebrow: string; title: string; links: RelatedLink[] } {
   if (pathname.startsWith("/track")) {
     return {
-      eyebrow: "TRACKING WORKSPACE",
+      eyebrow: "Tracking workspace",
       title: "Keep today current",
       links: [
         { label: "Track dashboard", detail: "Today at a glance", to: "/track", icon: "activity" },
@@ -107,7 +107,7 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
   }
   if (pathname.startsWith("/you") || pathname === "/shopping-list") {
     return {
-      eyebrow: "YOUR ACCOUNT",
+      eyebrow: "Your account",
       title: "Plan and preferences",
       links: [
         { label: "Profile overview", detail: "Your plan at a glance", to: "/you", icon: "person" },
@@ -129,7 +129,7 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
   }
   if (pathname.startsWith("/recipes") || pathname.startsWith("/cook")) {
     return {
-      eyebrow: "COOKING WORKSPACE",
+      eyebrow: "Cooking workspace",
       title: "From idea to table",
       links: [
         {
@@ -154,11 +154,11 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
     };
   }
   return {
-    eyebrow: "FORKTHIS! WORKSPACE",
+    eyebrow: "ForkThis workspace",
     title: "Useful shortcuts",
     links: [
       { label: "Home", detail: "Recommendations for today", to: "/home", icon: "tabHome" },
-      { label: "Fast Hacks", detail: "Smarter restaurant orders", to: "/fast-hacks", icon: "bolt" },
+      { label: "Fast hacks", detail: "Smarter restaurant orders", to: "/fast-hacks", icon: "bolt" },
       { label: "Recipes", detail: "Cook around your goal", to: "/recipes", icon: "tabRecipes" },
     ],
   };

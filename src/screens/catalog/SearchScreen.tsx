@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, PageContainer, SearchField } from "@/components";
-import { AppImage } from "@/components/AppImage";
+import { ProductCardImage } from "@/components/Cards/ProductCard";
 import { discoveryApi, getErrorMessage, type MenuItem, type Recipe } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/hooks";
 import { Link, useNavigate, useSearchParams } from "@/lib/nav";
@@ -10,7 +10,6 @@ import { fitFor, fitsToday, type Budget } from "@/lib/nutrition";
 import { useAllFastHacks, useAllRecipes, useDayBudget, useRecentSearches } from "@/lib/store";
 import { nearParams, useUserLocation } from "@/lib/location";
 import { cn } from "@/lib/utils";
-import { SELECTED_CHIP } from "@/components/styles";
 import {
   humanize,
   isLimitedCheck,
@@ -21,27 +20,13 @@ import {
   type RecipeVM,
 } from "./adapt";
 
+const QUICK_PICKS = ["Breakfast", "High protein", "Low carb", "Under 500 calories", "Under 30 minutes"];
+
 const SUGGESTIONS = [
   "High protein under 500 calories",
   "Something nearby I can grab in 15 minutes",
-  "Vegetarian dinner I can cook tonight",
-  "Low carb lunch",
+  "Lower carb lunch",
 ];
-
-/** Quick filters: toggling one adds/removes its phrase in the query. */
-const FILTERS = [
-  { label: "High protein", phrase: "high protein" },
-  { label: "Under 500 kcal", phrase: "under 500 calories" },
-  { label: "Ready in 15 min", phrase: "under 15 minutes" },
-  { label: "Vegetarian", phrase: "vegetarian" },
-  { label: "Low carb", phrase: "low carb" },
-];
-const hasPhrase = (q: string, phrase: string) => q.toLowerCase().includes(phrase);
-const togglePhrase = (q: string, phrase: string) => {
-  const at = q.toLowerCase().indexOf(phrase);
-  if (at === -1) return `${q.trim()} ${phrase}`.trim();
-  return `${q.slice(0, at)} ${q.slice(at + phrase.length)}`.replace(/\s{2,}/g, " ").trim();
-};
 
 /** What a free-text query asks for: loose words plus numeric / dietary limits. */
 interface Parsed {
@@ -88,13 +73,6 @@ function parseQuery(query: string): Parsed {
   return out;
 }
 
-const understoodAs = (p: Parsed) => [
-  ...p.terms.map((t) => `\u201c${t}\u201d`),
-  ...(p.minProtein ? [`${p.minProtein} g+ protein`] : []),
-  ...(p.maxCalories ? [`Under ${p.maxCalories} kcal`] : []),
-  ...(p.maxMinutes ? [`Under ${p.maxMinutes} min`] : []),
-  ...p.diets,
-];
 
 /** Does a hit satisfy the numeric / dietary limits in the query? */
 function matchesLimits(h: Hit, p: Parsed) {
@@ -110,15 +88,6 @@ function matchesLimits(h: Hit, p: Parsed) {
   return true;
 }
 
-/** Which numbers a hit was matched on, for the "matched on ..." line. */
-const whyFor = (p: Parsed, h: { calories: number; protein: number }) => {
-  const why: string[] = [];
-  if (p.maxCalories != null) why.push(`${h.calories} kcal`);
-  if (p.minProtein != null) why.push(`${h.protein}g protein`);
-  return why;
-};
-
-const FITS_QUERY = "high protein under 500 calories";
 
 type Scope = "all" | "recipes" | "hacks";
 const scopeOf = (v: string | null): Scope => (v === "recipes" || v === "hacks" ? v : "all");
@@ -199,23 +168,15 @@ function toHits(items: unknown[]): { hacks: Hit[]; recipes: Hit[] } {
   return { hacks, recipes };
 }
 
-const chipClass = (on: boolean) =>
-  cn(
-    "tap-44 relative flex shrink-0 items-center rounded-full border px-4 py-2 text-[13px] tracking-[-0.585px]",
-    on
-      ? cn(SELECTED_CHIP, "type-button")
-      : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400",
-  );
-
 export function SearchScreen() {
   const navigate = useNavigate();
   const { budget } = useDayBudget();
   const { recent, remember, clear } = useRecentSearches();
-  const [params, setParams] = useSearchParams();
-  const scope = scopeOf(params.get("scope"));
+  const [params] = useSearchParams();
+  // The tabs change the scope in place; the route's ?scope= is where it starts.
+  const [scope, setScope] = useState<Scope>(() => scopeOf(params.get("scope")));
   const copy = COPY[scope];
   const [value, setValue] = useState(() => params.get("q") ?? "");
-  const [show, setShow] = useState<Scope>("all");
   const [active, setActive] = useState({ forQuery: "", index: -1 });
   const input = useRef<HTMLInputElement>(null);
   const q = value.trim();
@@ -246,14 +207,14 @@ export function SearchScreen() {
       .searchDiscovery({
         query: debouncedTerms,
         limit: 30,
-        scope,
+        scope: "all",
         latitude,
         longitude,
       })
       .then((res) => {
         if (!off)
           setState({
-            forQuery: debouncedTerms + scope,
+            forQuery: debouncedTerms,
             ...toHits(res.items),
             error: null,
             locationRequired: res.locationRequired === true,
@@ -263,7 +224,7 @@ export function SearchScreen() {
       .catch((err) => {
         if (!off)
           setState({
-            forQuery: debouncedTerms + scope,
+            forQuery: debouncedTerms,
             hacks: [],
             recipes: [],
             error: getErrorMessage(err),
@@ -274,7 +235,7 @@ export function SearchScreen() {
     return () => {
       off = true;
     };
-  }, [debouncedTerms, scope, latitude, longitude]);
+  }, [debouncedTerms, latitude, longitude]);
 
   // The catalogue: used when the query has no free-text words ("high protein") and for "Fits your day".
   const catalogue = useMemo(
@@ -285,34 +246,23 @@ export function SearchScreen() {
     [hacksRes.data, recipesRes.data],
   );
 
-  // "Fits your day": high-protein, under-500 picks that still fit today's budget.
-  const fitsParsed = useMemo(() => parseQuery(FITS_QUERY), []);
-  const fitsList = useMemo(
-    () =>
-      [...catalogue.hacks, ...catalogue.recipes]
-        .filter((h) => matchesLimits(h, fitsParsed))
-        .filter((h) => fitsToday(fitFor(h, budget)))
-        .sort((x, y) => y.protein - x.protein)
-        .slice(0, 4),
-    [catalogue, budget, fitsParsed],
-  );
-
   const byText = termsKey !== "";
   const fresh =
     q !== "" &&
     (byText
-      ? state.forQuery === debouncedTerms + scope && debouncedTerms === termsKey
+      ? state.forQuery === debouncedTerms && debouncedTerms === termsKey
       : !(hacksRes.isLoading || recipesRes.isLoading));
-  const showHacks = scope !== "recipes" && show !== "recipes";
-  const showRecipes = scope !== "hacks" && show !== "hacks";
+  const showHacks = scope !== "recipes";
+  const showRecipes = scope !== "hacks";
+  // Both catalogues always answer, so a tab's count never reads 0 because another is selected.
   const hacks = useMemo(() => {
-    if (!fresh || scope === "recipes") return [];
+    if (!fresh) return [];
     return (byText ? state.hacks : catalogue.hacks).filter((h) => matchesLimits(h, parsed));
-  }, [fresh, scope, byText, state, catalogue, parsed]);
+  }, [fresh, byText, state, catalogue, parsed]);
   const recipes = useMemo(() => {
-    if (!fresh || scope === "hacks") return [];
+    if (!fresh) return [];
     return (byText ? state.recipes : catalogue.recipes).filter((h) => matchesLimits(h, parsed));
-  }, [fresh, scope, byText, state, catalogue, parsed]);
+  }, [fresh, byText, state, catalogue, parsed]);
   const flat = useMemo(
     () => [...(showHacks ? hacks : []), ...(showRecipes ? recipes : [])],
     [hacks, recipes, showHacks, showRecipes],
@@ -340,300 +290,242 @@ export function SearchScreen() {
     } else if (e.key === "Enter" && q) remember(q);
   };
   const loading = q !== "" && !fresh;
-  const understood = understoodAs(parsed);
   const activeId = activeIdx >= 0 ? flat[activeIdx].id : null;
 
+  const tab = (key: Scope, label: string, count: number | null) => {
+    const on = scope === key;
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-pressed={on}
+        aria-label={count === null ? label : `${label}, ${count}`}
+        onClick={() => setScope(key)}
+        className={cn(
+          "tap-44 relative flex min-h-10 shrink-0 items-center rounded-full border px-4 text-[0.8125rem] type-item-title transition-colors",
+          on
+            ? "border-primary bg-primary text-white"
+            : "border-border-default bg-surface-card text-text-primary hover:border-text-neutral-400",
+        )}
+      >
+        {label}
+        {count !== null && (
+          <span
+            className={cn(
+              "ml-1.5 text-[0.75rem] tabular-nums",
+              on ? "text-white/85" : "text-text-secondary",
+            )}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const chip = (icon: "history" | "search", label: string, onClick: () => void) => (
+    <button
+      key={label}
+      type="button"
+      onClick={onClick}
+      className="tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-default bg-surface-card px-3.5 text-[0.8125rem] type-item-title text-text-primary hover:border-text-neutral-400"
+    >
+      <Icon name={icon} size={14} color="var(--color-text-neutral-600)" />
+      <span className="truncate">{label}</span>
+    </button>
+  );
+
+  const quickPicks = (
+    <section aria-label="Quick picks" className="mt-3">
+      <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Quick picks</h2>
+      <div className="rail-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        {QUICK_PICKS.map((p) => chip("search", p, () => setValue(p)))}
+      </div>
+    </section>
+  );
+
   return (
-    <PageContainer variant="focused" pathname="/search">
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          aria-label="Go back"
-          onClick={() => navigate(-1)}
-          className="tap-44 relative mt-1 flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
-        >
-          <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[28px] leading-9 type-display tracking-[-1.2px] text-brand-navy">
-            {copy.title}
-          </h1>
-          <p className="mt-1 text-[14px] type-meta text-text-secondary">
-            Search the way you would ask: a food, a goal, a limit, or all three.
-          </p>
-        </div>
-      </div>
-      <div className="mt-5">
-        <SearchField
-          id="search"
-          inputRef={input}
-          label={copy.label}
-          size="lg"
-          autoFocus
-          value={value}
-          onChange={setValue}
-          onKeyDown={onKeyDown}
-          role="combobox"
-          aria-expanded={total > 0}
-          aria-controls="search-results"
-          aria-activedescendant={activeIdx >= 0 ? `result-${flat[activeIdx].id}` : undefined}
-          placeholder={copy.placeholder}
-          inputClassName="text-sm placeholder:text-text-neutral-500"
-        />
-        <div
-          role="group"
-          aria-label="Quick filters"
-          className="rail-scroll -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
-        >
-          {FILTERS.map((f) => {
-            const on = hasPhrase(value, f.phrase);
-            return (
-              <button
-                key={f.phrase}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setValue((v) => togglePhrase(v, f.phrase))}
-                className={chipClass(on)}
-              >
-                {on && <Icon name="tick" size={14} color="currentColor" className="mr-1.5" />}
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {scope !== "all" && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 text-[13px] type-meta text-text-secondary">
-          <span>{scope === "recipes" ? "Recipes only." : "Fast hacks only."}</span>
+    <PageContainer variant="focused" pathname="/search" className="max-md:px-4 max-md:pt-2">
+      <div className="mx-auto w-full max-w-[760px]">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.delete("scope");
-              if (q) next.set("q", q);
-              else next.delete("q");
-              setParams(next, { replace: true });
-            }}
-            className="inline-flex min-h-11 items-center type-button text-primary"
+            aria-label="Go back"
+            onClick={() => navigate(-1)}
+            className="tap-44 relative flex size-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-surface-card"
           >
-            Search everything
+            <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
           </button>
-        </p>
-      )}
-      {q ? (
-        loading ? (
-          <p role="status" className="mt-6 text-[13px] type-meta text-text-secondary">
+          <SearchField
+            id="search"
+            inputRef={input}
+            label={copy.label}
+            size="lg"
+            autoFocus
+            value={value}
+            onChange={setValue}
+            onKeyDown={onKeyDown}
+            role="combobox"
+            aria-expanded={total > 0}
+            aria-controls="search-results"
+            aria-activedescendant={activeIdx >= 0 ? `result-${flat[activeIdx].id}` : undefined}
+            placeholder={copy.placeholder}
+            className="min-w-0 flex-1"
+            inputClassName="text-ellipsis text-[0.9375rem] type-body placeholder:text-text-neutral-400"
+          />
+        </div>
+
+        <div
+          role="group"
+          aria-label="Show"
+          className="rail-scroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
+        >
+          {tab("all", "All", q && fresh ? all : null)}
+          {tab("hacks", "Fast hacks", q && fresh ? hacks.length : null)}
+          {tab("recipes", "Recipes", q && fresh ? recipes.length : null)}
+        </div>
+
+        {!q ? (
+          <div className="pb-6">
+            {recent.length > 0 && (
+              <section aria-label="Recent searches" className="mt-3">
+                <div className="flex min-h-11 items-center">
+                  <h2 className="eyebrow flex-1 text-[0.75rem]">Recent</h2>
+                  <button
+                    type="button"
+                    onClick={clear}
+                    className="tap-44 relative px-2 text-[0.75rem] type-item-title text-text-neutral-600"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  {recent.map((r) => chip("history", r, () => setValue(r)))}
+                </div>
+              </section>
+            )}
+            {quickPicks}
+            <section aria-label="Try asking" className="mt-3">
+              <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Try asking</h2>
+              <div className="flex flex-col gap-2">
+                {SUGGESTIONS.map((sg) => (
+                  <button
+                    key={sg}
+                    type="button"
+                    onClick={() => {
+                      setValue(sg);
+                      input.current?.focus();
+                    }}
+                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-border-default bg-surface-card py-2 pl-3 pr-3.5 text-left transition-colors hover:border-brand-navy"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-soft"
+                    >
+                      <Icon name="sparkles" size={16} color="var(--color-primary)" />
+                    </span>
+                    <span className="min-w-0 flex-1 text-[0.875rem] type-item-title text-text-primary">
+                      {sg}
+                    </span>
+                    <Icon name="chevronRight" size={16} color="var(--color-text-secondary)" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : loading ? (
+          <p role="status" className="mt-6 text-[0.8125rem] type-meta text-text-secondary">
             Searching…
           </p>
         ) : byText && state.error ? (
-          <section className="panel mt-6 p-6 text-center">
+          <section className="mt-5 rounded-[18px] border border-border-default bg-surface-card px-5 pb-6 pt-6 text-center">
             <Icon name="alert" size={24} color="var(--color-text-secondary)" />
-            <p className="mt-2 text-sm type-section-title text-text-primary">
+            <p className="mt-2 text-[0.9375rem] type-section-title text-text-primary">
               Search isn&apos;t working right now
             </p>
-            <p className="mt-1 text-[13px] type-meta text-text-secondary">{state.error}</p>
+            <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">{state.error}</p>
           </section>
-        ) : all === 0 ? (
-          <section className="panel mt-8 p-6 text-center">
-            <span aria-hidden>
-              <AppImage
-                src="/img/search/empty-line"
-                alt=""
-                sizes="160px"
-                className="mx-auto h-auto w-40"
-              />
-            </span>
-            <p className="mt-2 text-sm type-section-title text-text-primary">
-              {byText && state.locationRequired ? "Where are you?" : <>Nothing matched “{q}”</>}
-            </p>
-            <p className="mt-1 text-[13px] type-meta text-text-secondary">
-              {byText && state.locationRequired
-                ? "This search is about places near you. Share your location and we’ll look nearby."
-                : (byText && state.message) ||
-                  "Try a shorter phrase, or browse the full catalogues."}
-            </p>
-            {byText && state.locationRequired && (
-              <button
-                type="button"
-                onClick={requestLocation}
-                className="tap-24 mt-3 text-[13px] type-button text-primary"
+        ) : all === 0 || total === 0 ? (
+          <div className="pb-6">
+            <section className="mt-5 rounded-[18px] border border-border-default bg-surface-card px-5 pb-3 pt-6 text-center">
+              <span
+                aria-hidden
+                className="mx-auto flex size-12 items-center justify-center rounded-full bg-navy-soft"
               >
-                Use my location
-              </button>
-            )}
-            <div className="mt-4 flex justify-center gap-3">
-              <Link to="/fast-hacks" className="tap-24 text-[13px] type-button text-primary">
-                Browse Fast Hacks
-              </Link>
-              <Link to="/recipes" className="tap-24 text-[13px] type-button text-primary">
-                Browse Recipes
-              </Link>
-            </div>
-          </section>
+                <Icon name="search" size={22} color="var(--color-primary)" />
+              </span>
+              <p className="mt-3 text-[0.9375rem] type-section-title text-text-primary">
+                {byText && state.locationRequired ? "Where are you?" : <>Nothing matched “{q}”</>}
+              </p>
+              <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">
+                {byText && state.locationRequired
+                  ? "This search is about places near you. Share your location and we’ll look nearby."
+                  : (byText && state.message) ||
+                    "Check the spelling, try fewer words, or start from one of these."}
+              </p>
+              <div className="mt-1 flex flex-wrap justify-center gap-1">
+                {byText && state.locationRequired && (
+                  <button
+                    type="button"
+                    onClick={requestLocation}
+                    className="tap-44 relative flex items-center px-3 text-[0.8125rem] type-item-title text-primary"
+                  >
+                    Use my location
+                  </button>
+                )}
+                <Link
+                  to="/fast-hacks"
+                  className="tap-44 relative flex items-center px-3 text-[0.8125rem] type-item-title text-primary"
+                >
+                  Browse fast hacks
+                </Link>
+                <Link
+                  to="/recipes"
+                  className="tap-44 relative flex items-center px-3 text-[0.8125rem] type-item-title text-primary"
+                >
+                  Browse recipes
+                </Link>
+              </div>
+            </section>
+            {quickPicks}
+          </div>
         ) : (
-          <div id="search-results" className="mt-6 flex flex-col gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="text-[13px] type-meta text-text-secondary" role="status">
-                <span className="type-row-figure text-text-primary">{total}</span>
-                {total === 1 ? " result" : " results"}
-                {scope === "all" &&
-                  show === "all" &&
-                  ` · ${hacks.length} to order, ${recipes.length} to cook`}
-              </p>
-              {scope === "all" && hacks.length > 0 && recipes.length > 0 && (
-                <div role="group" aria-label="Show" className="flex gap-2">
-                  {(
-                    [
-                      ["all", "All", all],
-                      ["hacks", "Eat out", hacks.length],
-                      ["recipes", "Cook", recipes.length],
-                    ] as const
-                  ).map(([key, label, n]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={show === key}
-                      onClick={() => setShow(key)}
-                      className={chipClass(show === key)}
-                    >
-                      {label} <span className="ml-1.5 tabular-nums opacity-80">{n}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {understood.length > 0 && (
-              <p className="flex flex-wrap items-center gap-2 text-[12px] type-meta text-text-secondary">
-                Understood as
-                {understood.map((u) => (
-                  <span key={u} className="rounded-full bg-navy-50 px-2.5 py-1 text-brand-navy">
-                    {u}
-                  </span>
-                ))}
-              </p>
-            )}
+          <div id="search-results" className="pb-6">
+            <p
+              className="mt-3.5 truncate text-[0.8125rem] type-meta text-text-secondary"
+              role="status"
+            >
+              <span className="type-item-title text-text-primary">{total}</span>
+              {total === 1 ? " result for " : " results for "}
+              <span className="type-item-title text-text-primary">“{q}”</span>
+            </p>
             {showHacks && (
               <ResultGroup
-                title="Eat out"
+                title="Fast hacks"
                 hits={hacks}
-                parsed={parsed}
-                emptyNote="Nothing on the restaurant side matches this."
+                query={q}
+                emptyNote="No fast hack matches this."
                 activeId={activeId}
                 budget={budget}
+                kind="hack"
                 onOpen={open}
               />
             )}
             {showRecipes && (
               <ResultGroup
-                title="Cook"
+                title="Recipes"
                 hits={recipes}
-                parsed={parsed}
-                emptyNote="Nothing in the recipe catalogue matches this."
+                query={q}
+                emptyNote="No recipe matches this."
                 activeId={activeId}
                 budget={budget}
+                kind="recipe"
                 onOpen={open}
               />
             )}
           </div>
-        )
-      ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10">
-          <div className="flex min-w-0 flex-col gap-8">
-            {recent.length > 0 && (
-              <section aria-label="Recent searches">
-                <div className="flex items-center">
-                  <h2 className="eyebrow flex-1 text-[13px]">Recent</h2>
-                  <button
-                    type="button"
-                    onClick={clear}
-                    className="tap-24 text-[12px] type-button-secondary text-text-secondary"
-                  >
-                    Clear
-                  </button>
-                </div>
-                <ul className="mt-2.5 flex flex-wrap gap-2">
-                  {recent.map((r) => (
-                    <li key={r}>
-                      <button
-                        type="button"
-                        onClick={() => setValue(r)}
-                        className="flex items-center gap-1.5 rounded-full border border-border-default bg-white px-3.5 py-1.5 text-[13px] type-button-secondary text-text-primary hover:border-text-neutral-400"
-                      >
-                        <Icon name="history" size={13} color="var(--color-text-secondary)" />
-                        {r}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <section aria-label="Try asking">
-              <h2 className="eyebrow text-[13px]">Try asking</h2>
-              <div className="mt-3 flex flex-col gap-2">
-                {SUGGESTIONS.map((sug) => (
-                  <button
-                    key={sug}
-                    type="button"
-                    onClick={() => {
-                      setValue(sug);
-                      input.current?.focus();
-                    }}
-                    className="panel group flex items-center gap-3 p-3.5 text-left transition-colors hover:border-brand-navy"
-                  >
-                    <span
-                      aria-hidden
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy-soft"
-                    >
-                      <Icon name="sparkles" size={15} color="var(--color-accent-ink)" />
-                    </span>
-                    <span className="min-w-0 flex-1 text-[14px] type-meta text-text-primary">
-                      {sug}
-                    </span>
-                    <Icon name="chevronRight" size={15} color="var(--color-text-neutral-400)" />
-                  </button>
-                ))}
-              </div>
-            </section>
-            <section aria-label="Browse the catalogues">
-              <h2 className="eyebrow text-[13px]">Rather browse?</h2>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Link
-                  to="/fast-hacks"
-                  className="panel flex min-h-14 items-center justify-between gap-2 px-4 text-[14px] type-button text-brand-navy hover:border-brand-navy"
-                >
-                  Fast Hacks <Icon name="chevronRight" size={15} color="currentColor" />
-                </Link>
-                <Link
-                  to="/recipes"
-                  className="panel flex min-h-14 items-center justify-between gap-2 px-4 text-[14px] type-button text-brand-navy hover:border-brand-navy"
-                >
-                  Recipes <Icon name="chevronRight" size={15} color="currentColor" />
-                </Link>
-              </div>
-            </section>
-          </div>
-          {fitsList.length > 0 && (
-            <section aria-label="Fits your day" className="min-w-0">
-              <h2 className="eyebrow text-[13px]">Fits your day</h2>
-              <p className="mt-1 text-[13px] type-meta tabular-nums text-text-secondary">
-                {budget.calories.remaining.toLocaleString("en-US")} kcal left · most protein first
-              </p>
-              <ul className="mt-3 flex flex-col gap-2.5">
-                {fitsList.map((h) => (
-                  <HitCard
-                    key={h.id}
-                    hit={h}
-                    fits
-                    active={false}
-                    why={whyFor(fitsParsed, h)}
-                    onOpen={open}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </PageContainer>
   );
 }
@@ -641,36 +533,39 @@ export function SearchScreen() {
 function ResultGroup({
   title,
   hits,
-  parsed,
+  query,
   emptyNote,
   activeId,
   budget,
+  kind,
   onOpen,
 }: {
   title: string;
   hits: Hit[];
-  parsed: Parsed;
+  query: string;
   emptyNote: string;
   activeId: string | null;
   budget: Budget;
+  kind: "hack" | "recipe";
   onOpen: (to: string) => void;
 }) {
   return (
-    <section aria-label={title}>
-      <h2 className="eyebrow text-[13px]">
+    <section aria-label={title} className="mt-3">
+      <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">
         {title} · {hits.length}
       </h2>
       {hits.length === 0 ? (
-        <p className="mt-2 text-[13px] type-meta text-text-secondary">{emptyNote}</p>
+        <p className="text-[0.8125rem] type-meta text-text-secondary">{emptyNote}</p>
       ) : (
-        <ul className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <ul className="flex flex-col gap-2">
           {hits.map((h) => (
-            <HitCard
+            <HitRow
               key={h.id}
               hit={h}
+              query={query}
+              kind={kind}
               fits={fitsToday(fitFor(h, budget))}
               active={activeId === h.id}
-              why={whyFor(parsed, h)}
               onOpen={onOpen}
             />
           ))}
@@ -680,19 +575,49 @@ function ResultGroup({
   );
 }
 
-function HitCard({
+/** The title with each typed word set bold. */
+function Highlighted({ text = "", query }: { text?: string; query: string }) {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+  if (words.length === 0) return <>{text}</>;
+  const pattern = new RegExp(
+    `(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    "ig",
+  );
+  return (
+    <>
+      {text.split(pattern).map((part, i) =>
+        i % 2 === 1 ? (
+          <b key={i} className="font-bold">
+            {part}
+          </b>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+/** One result: a bordered row with a thumbnail, the title, a meta line, an Order / Cook tag and "Fits today". */
+function HitRow({
   hit,
+  query,
+  kind,
   fits,
   active,
-  why,
   onOpen,
 }: {
   hit: Hit;
+  query: string;
+  kind: "hack" | "recipe";
   fits: boolean;
   active: boolean;
-  why: string[];
   onOpen: (to: string) => void;
 }) {
+  const isHack = kind === "hack";
   return (
     <li id={`result-${hit.id}`}>
       <button
@@ -700,48 +625,47 @@ function HitCard({
         onClick={() => onOpen(hit.to)}
         aria-current={active || undefined}
         className={cn(
-          "panel group flex w-full items-center gap-3.5 p-3 text-left transition-colors hover:border-brand-navy",
+          "group flex w-full items-center gap-3 rounded-[18px] border border-border-default bg-surface-card p-3 text-left transition-colors hover:border-brand-navy",
           active && "border-primary",
         )}
       >
-        <AppImage
-          src={hit.image}
-          alt=""
-          sizes="88px"
-          className="size-[4.5rem] shrink-0 rounded-xl object-cover"
+        <ProductCardImage
+          src={hit.image || null}
+          sizes="72px"
+          fit="cover"
+          className="size-[72px] rounded-[14px]"
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] type-item-title text-text-primary">
-            {hit.title}
+          <span className="block min-w-0 break-words text-[0.9375rem] type-item-title text-text-primary">
+            <Highlighted text={hit.title} query={query} />
           </span>
-          <span className="block truncate text-[12px] type-meta text-text-secondary">
-            {humanize(hit.subtitle)}
+          <span className="mt-px block min-w-0 break-words text-[0.75rem] type-meta text-text-secondary">
+            {[hit.subtitle ? humanize(hit.subtitle) : "", `${hit.calories}kcal`]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
-          <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] tabular-nums">
-            <span className="rounded-full bg-navy-50 px-2 py-0.5 text-brand-navy">
-              {hit.calories} kcal
-            </span>
-            <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-brand-navy">
-              {hit.protein} g protein
+          <span className="mt-1.5 flex items-center gap-1.5">
+            <span
+              className={cn(
+                "rounded-full px-2 py-[3px] text-[0.6875rem] font-semibold",
+                isHack ? "bg-navy-soft text-primary" : "bg-accent-soft text-accent-ink",
+              )}
+            >
+              {isHack ? "Order" : "Cook"}
             </span>
             {fits && (
-              <span className="rounded-full bg-positive px-2 py-0.5 text-positive-ink">
+              <span className="rounded-full bg-positive px-2 py-[3px] text-[0.6875rem] text-positive-ink">
                 Fits today
               </span>
             )}
           </span>
           {hit.limitedCheck && (
-            <span className="mt-1 block text-[12px] type-meta text-text-secondary">
+            <span className="mt-1 block text-[0.75rem] type-meta text-text-secondary">
               We could not check all ingredients.
             </span>
           )}
-          {why.length > 0 && (
-            <span className="mt-1 block truncate text-[12px] type-meta text-text-secondary">
-              matched on {why.join(" · ")}
-            </span>
-          )}
         </span>
-        <Icon name="chevronRight" size={16} color="var(--color-text-neutral-400)" />
+        <Icon name="chevronRight" size={16} color="var(--color-text-secondary)" />
       </button>
     </li>
   );
