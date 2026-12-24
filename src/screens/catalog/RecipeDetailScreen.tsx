@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import {
+  AllergenPanel,
   AllergenWarning,
   AsideSection,
   CenteredShell,
@@ -173,6 +174,7 @@ export function RecipeDetailScreen() {
       >
         <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
         {limited && <LimitedCheckNote />}
+        <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} />
         <MethodPanel steps={r.steps} />
         <IngredientsPanel
           items={r.ingredients}

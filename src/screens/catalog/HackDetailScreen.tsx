@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import {
+  AllergenPanel,
   AsideSection,
   CenteredShell,
   CounterScript,
@@ -32,6 +33,7 @@ import {
   useFastHack,
   useAllFastHacks,
   useMenuItem,
+  useProfile,
   useSaved,
 } from "@/lib/store";
 import { isLimitedCheck, menuItemToHack, toHackVM } from "./adapt";
@@ -46,6 +48,7 @@ export function HackDetailScreen() {
   );
   const list = useAllFastHacks();
   const saved = useSaved();
+  const { profile } = useProfile();
   const { budget } = useDayBudget();
   const surgery = useRecoveringFromSurgery();
   const portion = usePortionSheet({ context: "fork" });
@@ -166,6 +169,7 @@ export function HackDetailScreen() {
         }
       >
         {limited && <LimitedCheckNote />}
+        <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} />
         {h.orderScript.length > 0 && (
           <CounterScript lines={h.orderScript} restaurant={h.restaurant} />
         )}

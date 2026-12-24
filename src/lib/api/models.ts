@@ -39,6 +39,28 @@ export interface Personalization {
  */
 export type DietaryCheck = "ingredients" | "limited";
 
+export type AllergenKey =
+  | "milk"
+  | "egg"
+  | "peanut"
+  | "tree_nut"
+  | "wheat"
+  | "gluten"
+  | "soy"
+  | "fish"
+  | "shellfish"
+  | "sesame";
+
+/** Allergen flags on a recipe or Fast Hack. Only `verified` may be shown as fact. */
+export interface AllergenInfo {
+  status: "verified" | "needs_review" | "unknown";
+  contains: AllergenKey[];
+  mayContain: AllergenKey[];
+  source?: string | null;
+  notes?: string | null;
+  updatedAt?: string | null;
+}
+
 export interface Recipe {
   id: string;
   title: string;
@@ -58,6 +80,7 @@ export interface Recipe {
   averageRating?: number | null;
   ratingCount?: number;
   dietaryCheck?: DietaryCheck;
+  allergens?: AllergenInfo;
 }
 
 export interface MenuItem {
@@ -110,6 +133,7 @@ export interface FastHack {
   /** The ordering steps, when the backend has them. */
   orderScript?: string[];
   dietaryCheck?: DietaryCheck;
+  allergens?: AllergenInfo;
   [key: string]: unknown;
 }
 
