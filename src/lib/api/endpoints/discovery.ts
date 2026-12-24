@@ -69,7 +69,7 @@ export function getFeatureGate(featureKey: string): Promise<FeatureGate> {
 
 export interface DiscoverySearchResult {
   items: unknown[];
-  pagination?: unknown;
+  pagination?: import("../models").Pagination;
   /** What the allergy/diet filter did; recipes, Fast Hacks and menu items are filtered, restaurants are not. */
   personalization?: Personalization;
   suggestions: string[];

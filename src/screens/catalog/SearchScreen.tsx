@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, PageContainer, SearchField } from "@/components";
 import { ProductCardImage } from "@/components/Cards/ProductCard";
-import { discoveryApi, getErrorMessage, type MenuItem, type Recipe } from "@/lib/api";
+import { discoveryApi, getErrorMessage, type FastHack, type MenuItem, type Recipe } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/hooks";
 import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { fitFor, fitsToday, type Budget } from "@/lib/nutrition";
@@ -41,7 +41,7 @@ const FILLER = new Set(
   (
     "a an the i me my we can could would should will to for of on at in with and or but " +
     "something anything nearby near grab get find show give some want need looking " +
-    "meal meals food dinner lunch breakfast snack tonight today now quick quickly cook cooking eat"
+    "meal meals food tonight today now quick quickly cook cooking eat"
   ).split(" "),
 );
 
@@ -88,6 +88,20 @@ function matchesLimits(h: Hit, p: Parsed) {
   return true;
 }
 
+
+const PAGE_SIZE = 10;
+
+/** Every match for the words, not only the first page, so counts and limits cover them all. */
+async function searchAll(params: Parameters<typeof discoveryApi.searchDiscovery>[0]) {
+  // 100 is the most the search endpoint returns at once.
+  const page = (n: number) => discoveryApi.searchDiscovery({ ...params, page: n, limit: 100 });
+  const first = await page(1);
+  const pages = first.pagination?.totalPages ?? 1;
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2)),
+  );
+  return { ...first, items: [...first.items, ...rest.flatMap((r) => r.items)] };
+}
 
 type Scope = "all" | "recipes" | "hacks";
 const scopeOf = (v: string | null): Scope => (v === "recipes" || v === "hacks" ? v : "all");
@@ -162,7 +176,9 @@ function toHits(items: unknown[]): { hacks: Hit[]; recipes: Hit[] } {
   for (const raw of items) {
     const it = raw as { type?: string };
     if (it.type === "recipe") recipes.push(recipeToHit(toRecipeVM(raw as Recipe)));
-    else if (it.type === "menu_item" || it.type === "fast_hack")
+    // Fast Hacks are named by `title`; restaurant menu items by `name`.
+    else if (it.type === "fast_hack") hacks.push(hackToHit(toHackVM(raw as FastHack)));
+    else if (it.type === "menu_item")
       hacks.push(hackToHit(menuItemToHack(raw as MenuItem)));
   }
   return { hacks, recipes };
@@ -179,6 +195,7 @@ export function SearchScreen() {
   const [value, setValue] = useState(() => params.get("q") ?? "");
   const [active, setActive] = useState({ forQuery: "", index: -1 });
   const input = useRef<HTMLInputElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const q = value.trim();
   const parsed = useMemo(() => parseQuery(q), [q]);
   const termsKey = parsed.terms.join(" ");
@@ -190,7 +207,7 @@ export function SearchScreen() {
     error: string | null;
     /** The query needs a location ("near me") and none was sent. */
     locationRequired: boolean;
-    /** The backend's own words for "nothing matched". */
+    /** The backend's note that these are looser matches than what was typed. */
     message: string | null;
   }>({ forQuery: "", hacks: [], recipes: [], error: null, locationRequired: false, message: null });
   const { coords, request: requestLocation } = useUserLocation();
@@ -203,14 +220,7 @@ export function SearchScreen() {
   useEffect(() => {
     if (!debouncedTerms) return;
     let off = false;
-    discoveryApi
-      .searchDiscovery({
-        query: debouncedTerms,
-        limit: 30,
-        scope: "all",
-        latitude,
-        longitude,
-      })
+    searchAll({ query: debouncedTerms, scope: "all", latitude, longitude })
       .then((res) => {
         if (!off)
           setState({
@@ -218,7 +228,8 @@ export function SearchScreen() {
             ...toHits(res.items),
             error: null,
             locationRequired: res.locationRequired === true,
-            message: res.fallback?.message ?? res.extractedFilters?.fallbackMessage ?? null,
+            // Only a widened search needs explaining; an empty one has its own card.
+            message: res.items.length ? (res.fallback?.message ?? null) : null,
           });
       })
       .catch((err) => {
@@ -269,8 +280,19 @@ export function SearchScreen() {
   );
   const total = flat.length;
   const all = hacks.length + recipes.length;
-  const activeIdx = active.forQuery === value ? active.index : -1;
-  const setIdx = (i: number) => setActive({ forQuery: value, index: i });
+  // A new query or tab starts again from the first page.
+  const listKey = `${scope}|${q}`;
+  const [paging, setPaging] = useState({ forList: "", page: 1 });
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(paging.forList === listKey ? paging.page : 1, pageCount);
+  const shown = flat.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const activeKey = `${listKey}|${page}`;
+  const activeIdx = active.forQuery === activeKey ? active.index : -1;
+  const setIdx = (i: number) => setActive({ forQuery: activeKey, index: i });
+  const goToPage = (next: number) => {
+    setPaging({ forList: listKey, page: next });
+    top.current?.scrollIntoView({ block: "start" });
+  };
 
   const open = (to: string) => {
     if (q) remember(q);
@@ -280,17 +302,17 @@ export function SearchScreen() {
     if (total === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setIdx((activeIdx + 1) % total);
+      setIdx((activeIdx + 1) % shown.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setIdx(activeIdx <= 0 ? total - 1 : activeIdx - 1);
+      setIdx(activeIdx <= 0 ? shown.length - 1 : activeIdx - 1);
     } else if (e.key === "Enter" && activeIdx >= 0) {
       e.preventDefault();
-      open(flat[activeIdx].to);
+      open(shown[activeIdx].to);
     } else if (e.key === "Enter" && q) remember(q);
   };
   const loading = q !== "" && !fresh;
-  const activeId = activeIdx >= 0 ? flat[activeIdx].id : null;
+  const activeId = activeIdx >= 0 ? shown[activeIdx].id : null;
 
   const tab = (key: Scope, label: string, count: number | null) => {
     const on = scope === key;
@@ -346,7 +368,7 @@ export function SearchScreen() {
 
   return (
     <PageContainer variant="focused" pathname="/search" className="max-md:px-4 max-md:pt-2">
-      <div className="mx-auto w-full max-w-[760px]">
+      <div ref={top} className="mx-auto w-full max-w-[760px] scroll-mt-24">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -368,7 +390,7 @@ export function SearchScreen() {
             role="combobox"
             aria-expanded={total > 0}
             aria-controls="search-results"
-            aria-activedescendant={activeIdx >= 0 ? `result-${flat[activeIdx].id}` : undefined}
+            aria-activedescendant={activeIdx >= 0 ? `result-${shown[activeIdx].id}` : undefined}
             placeholder={copy.placeholder}
             className="min-w-0 flex-1"
             inputClassName="text-ellipsis text-[0.9375rem] type-body placeholder:text-text-neutral-400"
@@ -460,8 +482,7 @@ export function SearchScreen() {
               <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">
                 {byText && state.locationRequired
                   ? "This search is about places near you. Share your location and we’ll look nearby."
-                  : (byText && state.message) ||
-                    "Check the spelling, try fewer words, or start from one of these."}
+                  : "Check the spelling, try fewer words, or start from one of these."}
               </p>
               <div className="mt-1 flex flex-wrap justify-center gap-1">
                 {byText && state.locationRequired && (
@@ -499,10 +520,14 @@ export function SearchScreen() {
               {total === 1 ? " result for " : " results for "}
               <span className="type-item-title text-text-primary">“{q}”</span>
             </p>
+            {byText && state.message && (
+              <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">{state.message}</p>
+            )}
             {showHacks && (
               <ResultGroup
                 title="Fast hacks"
-                hits={hacks}
+                total={hacks.length}
+                hits={shown.filter((h) => hacks.includes(h))}
                 query={q}
                 emptyNote="No fast hack matches this."
                 activeId={activeId}
@@ -514,7 +539,8 @@ export function SearchScreen() {
             {showRecipes && (
               <ResultGroup
                 title="Recipes"
-                hits={recipes}
+                total={recipes.length}
+                hits={shown.filter((h) => recipes.includes(h))}
                 query={q}
                 emptyNote="No recipe matches this."
                 activeId={activeId}
@@ -523,6 +549,7 @@ export function SearchScreen() {
                 onOpen={open}
               />
             )}
+            {pageCount > 1 && <Pager page={page} count={pageCount} onChange={goToPage} />}
           </div>
         )}
       </div>
@@ -530,8 +557,73 @@ export function SearchScreen() {
   );
 }
 
+/** First, last and the pages around the current one; a gap stands for the rest. */
+function pageNumbers(page: number, count: number): (number | "gap")[] {
+  const wanted = [1, page - 1, page, page + 1, count].filter((n) => n >= 1 && n <= count);
+  const out: (number | "gap")[] = [];
+  let last = 0;
+  for (const n of [...new Set(wanted)].sort((a, b) => a - b)) {
+    // A single skipped page is shown rather than replaced by a gap.
+    if (n - last === 2) out.push(n - 1);
+    else if (n - last > 2) out.push("gap");
+    out.push(n);
+    last = n;
+  }
+  return out;
+}
+
+function Pager({
+  page,
+  count,
+  onChange,
+}: {
+  page: number;
+  count: number;
+  onChange: (page: number) => void;
+}) {
+  const base =
+    "tap-44 relative flex h-10 min-w-10 items-center justify-center rounded-full border text-[0.8125rem] type-item-title tabular-nums transition-colors";
+  const idle = "border-border-default bg-surface-card text-text-primary hover:border-brand-navy";
+  const step = (label: string, to: number, icon: "arrowBack" | "chevronRight") => (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={to < 1 || to > count}
+      onClick={() => onChange(to)}
+      className={cn(base, idle, "disabled:opacity-40")}
+    >
+      <Icon name={icon} size={16} color="var(--color-text-primary)" />
+    </button>
+  );
+  return (
+    <nav aria-label="Result pages" className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
+      {step("Previous page", page - 1, "arrowBack")}
+      {pageNumbers(page, count).map((n, i) =>
+        n === "gap" ? (
+          <span key={`gap-${i}`} aria-hidden className="px-1 text-text-secondary">
+            …
+          </span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            aria-label={`Page ${n}`}
+            aria-current={n === page ? "page" : undefined}
+            onClick={() => onChange(n)}
+            className={cn(base, "px-2", n === page ? "border-primary bg-primary text-white" : idle)}
+          >
+            {n}
+          </button>
+        ),
+      )}
+      {step("Next page", page + 1, "chevronRight")}
+    </nav>
+  );
+}
+
 function ResultGroup({
   title,
+  total,
   hits,
   query,
   emptyNote,
@@ -541,6 +633,8 @@ function ResultGroup({
   onOpen,
 }: {
   title: string;
+  /** Matches across every page; `hits` is only this page's share. */
+  total: number;
   hits: Hit[];
   query: string;
   emptyNote: string;
@@ -549,12 +643,14 @@ function ResultGroup({
   kind: "hack" | "recipe";
   onOpen: (to: string) => void;
 }) {
+  // This group's matches are all on other pages.
+  if (total > 0 && hits.length === 0) return null;
   return (
     <section aria-label={title} className="mt-3">
       <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">
-        {title} · {hits.length}
+        {title} · {total}
       </h2>
-      {hits.length === 0 ? (
+      {total === 0 ? (
         <p className="text-[0.8125rem] type-meta text-text-secondary">{emptyNote}</p>
       ) : (
         <ul className="flex flex-col gap-2">
