@@ -8,6 +8,7 @@ import { useActivity, useMedications, useWeight } from "@/lib/store";
 import { dayCalories, dayProtein, dayWaterOz, useTrackDays, type TrackDay } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
+import { CardHandle, CardOrder, dropProps, useCardOrder } from "./cardOrder";
 import { IdeasButton } from "./Ideas";
 import { HalfGauge, WeekColumns } from "./OverviewParts";
 import { SheetFrame, useLogSheet, type LogTab } from "./LogSheet";
@@ -163,6 +164,7 @@ export function WidgetCard({
 }) {
   const id = useId();
   const navigate = useNavigate();
+  const order = useCardOrder();
   const to = insights
     ? insights.startsWith("/")
       ? insights
@@ -170,6 +172,7 @@ export function WidgetCard({
     : null;
   return (
     <section
+      {...dropProps(order, title)}
       aria-labelledby={id}
       data-status={status?.tone}
       tabIndex={to ? 0 : undefined}
@@ -216,7 +219,8 @@ export function WidgetCard({
           )}
         </div>
         {action}
-        {to && (
+        {order && <CardHandle title={title} to={to} onHide={onHide} />}
+        {!order && to && (
           <Link
             to={to}
             aria-label={`View ${title} details`}
@@ -225,7 +229,7 @@ export function WidgetCard({
             <Icon name="expand" size={16} color="currentColor" />
           </Link>
         )}
-        {onHide && (
+        {!order && onHide && (
           <button
             type="button"
             onClick={onHide}
@@ -857,6 +861,24 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
   );
 }
 
+/** Every card the grid can hold, in its default order. */
+const CARD_TITLES = [
+  "Calories by meal",
+  "Calories through the day",
+  "Macros",
+  "Water",
+  "Activity",
+  "Daily limits",
+  "Weight",
+  "Medication",
+  "Steps",
+  "Sleep",
+  "How do you feel?",
+];
+
+const titlesOf = (k: OverviewKey) =>
+  k === "calories" ? ["Calories by meal", "Calories through the day"] : [LABEL[k]];
+
 const weekday = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 1);
 
@@ -1108,12 +1130,14 @@ export function TrackOverview() {
           </div>
         </div>
       ) : (
+        <CardOrder titles={CARD_TITLES} shown={(title) => OVERVIEW_KEYS.some((k) => has(k) && titlesOf(k).includes(title))}>
         <div
           aria-label="Today at a glance"
           className="@container mt-3 grid grid-flow-dense grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-12"
         >
           {shown.length > 0 && (
             <ul
+              style={{ order: -1 }}
               aria-label="Where today stands"
               className="flex flex-wrap items-center gap-2 @2xl:col-span-2 @5xl:col-span-12"
             >
@@ -1180,8 +1204,9 @@ export function TrackOverview() {
           )}
           {has("mood") && <MoodCard feeling={body.today.feeling ?? ""} onHide={() => hide("mood")} />}
           {/* Full-width slot (extra signals in the live app). Spanning 12 columns is what gives the cards above a 12-column track grid. */}
-          <div className="@2xl:col-span-2 @5xl:col-span-12" />
+          <div style={{ order: CARD_TITLES.length }} className="@2xl:col-span-2 @5xl:col-span-12" />
         </div>
+        </CardOrder>
       )}
       {keys.size === 0 && (
         <p className="mt-3 text-[13px] text-text-secondary">
