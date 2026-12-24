@@ -19,6 +19,7 @@ export interface AppImageProps {
   alt: string;
   sizes?: string;
   className?: string;
+  style?: React.CSSProperties;
   priority?: boolean;
 }
 
@@ -31,6 +32,7 @@ export function AppImage({
   alt,
   sizes = "100vw",
   className,
+  style,
   priority = false,
 }: AppImageProps) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function AppImage({
         role="img"
         aria-label={alt}
         className={cn("flex items-center justify-center bg-brand-warm-gray", className)}
+        style={style}
       >
         <Icon name="image" size={20} color="var(--color-text-neutral-400)" />
       </div>
@@ -57,6 +60,7 @@ export function AppImage({
       loading={priority ? "eager" : "lazy"}
       decoding="async"
       className={className}
+      style={style}
       onError={() => setFailed(src)}
     />
   );

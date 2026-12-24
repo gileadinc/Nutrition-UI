@@ -9,6 +9,10 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/constants";
 // Imported here, not via @import in globals.css: Tailwind's postcss import resolver
 // resolves relative paths from the project root under Turbopack and fails.
 import "@/styles/tokens.css";
+import "@/styles/gate.css";
+import "@/styles/logart.css";
+import "@/styles/discover.css";
+import "@/styles/tour.css";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });

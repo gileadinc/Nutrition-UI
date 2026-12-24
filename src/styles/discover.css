@@ -1,0 +1,41 @@
+/* Hack This! and Cook This! (2026-11-03). Motion only under `no-preference`:
+   tiles lift. Cards and their photos are static on hover. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile-lift {
+    transition:
+      transform 0.2s ease-out,
+      border-color 0.2s;
+  }
+  .tile-lift:hover {
+    transform: translateY(-2px);
+  }
+  .tile-lift:active {
+    transform: scale(0.97);
+  }
+}
+
+/* The "left today" pills: the ring round each icon draws in once and sweeps
+   round again on hover; the icon leans in a little. Reduced motion: still. */
+@media (prefers-reduced-motion: no-preference) {
+  .budget-ring {
+    animation: budget-ring-sweep 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .budget-pill:hover .budget-ring {
+    animation: budget-ring-sweep 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .budget-ring-icon {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .budget-pill:hover .budget-ring-icon {
+    transform: scale(1.14) rotate(-8deg);
+  }
+}
+@keyframes budget-ring-sweep {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: var(--ring-offset, 0);
+  }
+}

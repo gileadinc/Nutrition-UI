@@ -1,24 +1,27 @@
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 
-/** Restaurant logo images shipped in /public/img/restaurants. */
+/** Restaurant logo images (forkthis-web `RestaurantBrandMark`). */
 const RESTAURANT_LOGOS: Record<string, string> = {
-  Chipotle: "/img/restaurants/chipotle",
-  "Domino's": "/img/restaurants/dominos",
-  Sweetgreen: "/img/restaurants/sweetgreen",
-  "Chick-fil-A": "/img/restaurants/chick-fil-a",
-  "Panera Bread": "/img/restaurants/panera-bread",
+  Chipotle: "/img/figma-2026-10/6af96",
+  "Domino's": "/img/figma-2026-10/3ac09",
+  Sweetgreen: "/img/figma-2026-10/c3fa9",
+  "Chick-fil-A": "/img/figma-2026-10/254b8",
+  "Panera Bread": "/img/figma-2026-10/2c9a3",
+  Subway: "/img/restaurants/subway-mark",
 };
 
 /** Restaurants shown as a single letter tile. */
-const RESTAURANT_LETTERS: Record<string, string> = { Subway: "S" };
+const RESTAURANT_LETTERS: Record<string, string> = {};
 
 /** True when we have a brand mark for this restaurant name. */
 export const hasBrandMark = (name: string) =>
   name in RESTAURANT_LOGOS || name in RESTAURANT_LETTERS;
 
 const TILE =
-  "flex size-[22px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-border-default bg-white";
+  "flex size-[22px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border-default bg-white";
+const TILE_MD =
+  "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-border-default bg-white";
 const TILE_LG =
   "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border-default bg-white";
 
@@ -32,15 +35,15 @@ export function BrandMark({
   restaurant: string;
   /** Unknown restaurants get a tile with their first letter. */
   letterFallback?: boolean;
-  /** `lg` = 40px tile (Fast Hacks cards). */
-  size?: "sm" | "lg";
+  /** `md` = 28px tile (dish cards), `lg` = 40px tile. */
+  size?: "sm" | "md" | "lg";
   /** Show the site's restaurant icon when there is no logo on file. */
   initialFallback?: boolean;
 }) {
   const logo = RESTAURANT_LOGOS[restaurant];
   const letter = RESTAURANT_LETTERS[restaurant];
   const large = size === "lg";
-  const tile = large ? TILE_LG : TILE;
+  const tile = large ? TILE_LG : size === "md" ? TILE_MD : TILE;
   if (logo) {
     return (
       <span

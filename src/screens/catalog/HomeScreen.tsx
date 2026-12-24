@@ -1,29 +1,40 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import {
   BentoCell,
   BentoGrid,
+  DishCard,
   EmptyState,
   FilterChips,
-  FoodCard,
-  RatingBadge,
   GuestFeatureGate,
   Icon,
   ListingHeader,
   PageContainer,
-  PrimaryButton,
   Rail,
   SectionHeader,
   Skeleton,
+  cardColumnCount,
 } from "@/components";
-import { SECTION_TITLE } from "@/components/styles";
-import { profileApi } from "@/lib/api";
-import { useIsLg, useScrollToTopOnMount } from "@/lib/hooks";
-import { Link, useSearchParams } from "@/lib/nav";
-import { fitFor, GOAL_LABEL, type Budget } from "@/lib/nutrition";
+import { PAGE_TITLE } from "@/components/styles";
+import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
+import { HomeTour } from "@/components/Home/HomeTour";
 import {
+  CookSheet,
+  HomeBoxes,
+  HomeMetricRail,
+  PhoneCookChips,
+  QuickMealSheet,
+  TodayProgressCard,
+  type HomeBox,
+  type HomeMetric,
+} from "@/components/Home/HomeWidgets";
+import { profileApi } from "@/lib/api";
+import { useIsDesktop, useScrollToTopOnMount } from "@/lib/hooks";
+import { Link, useSearchParams } from "@/lib/nav";
+import { fitFor, GOAL_PHRASE, type Budget } from "@/lib/nutrition";
+import {
+  ACTIVE_MINUTES_GOAL,
   firstNameOf,
   invalidate,
   startGuestSession,
@@ -32,11 +43,14 @@ import {
   useDayBudget,
   useFastHacks,
   useHome,
+  useMedications,
   useProfile,
   useRecipes,
   useSaved,
+  useWeight,
 } from "@/lib/store";
-import { HOME, UI } from "@/content";
+import { useTrackDays } from "@/lib/track";
+import { UI } from "@/content";
 import { nearParams, useAskForLocation, usePlaceLabel, useUserLocation } from "@/lib/location";
 import { cn } from "@/lib/utils";
 import { useLogSheet } from "@/components/Track/LogSheet";
@@ -48,8 +62,8 @@ const EAT_OUT_CHIPS = [
   "High protein",
   "Nearby",
   "Ready in 15 min",
-  "Vegetarian",
-  "Low carb",
+  "Lower carb",
+  "Budget friendly",
 ];
 const COOK_CHIPS = [
   "All",
@@ -58,8 +72,7 @@ const COOK_CHIPS = [
   "Quick meals",
   "Easy prep",
   "Meal prep",
-  "Vegetarian",
-  "Low carb",
+  "Lower carb",
 ];
 
 const hackMatches = (h: HackVM, chip: string) => {
@@ -68,14 +81,14 @@ const hackMatches = (h: HackVM, chip: string) => {
       return h.protein >= 30;
     case "Under 500 calories":
       return h.calories < 500;
-    case "Vegetarian":
-      return h.tags.includes("Vegan");
-    case "Low carb":
+    case "Lower carb":
       return h.carbs <= 35;
     case "Nearby":
-      return h.distanceMi != null && h.distanceMi <= 2;
+      return h.distanceMi != null && h.distanceMi <= 1.5;
     case "Ready in 15 min":
       return h.tags.includes("Quick") || h.tags.includes("Quick & Easy");
+    case "Budget friendly":
+      return h.tags.some((t) => /deal|budget|value/i.test(t));
     default:
       return true;
   }
@@ -89,19 +102,16 @@ const recipeMatches = (r: RecipeVM, chip: string) => {
     case "Quick meals":
       return r.tags.includes("Quick & Easy");
     case "Easy prep":
-      return r.minutes <= 20;
+      return r.badge === "Easy";
     case "Meal prep":
       return r.tags.includes("Meal Prep");
-    case "Vegetarian":
-      return r.tags.includes("Veggie");
-    case "Low carb":
+    case "Lower carb":
       return r.carbs <= 30;
     default:
       return true;
   }
 };
 
-const TOUR = HOME.tour;
 const TOUR_KEY = "forkthis.homeTourDone";
 const tourDone = () => {
   try {
@@ -111,283 +121,111 @@ const tourDone = () => {
   }
 };
 
-function FirstRunTour({ onClose }: { onClose: () => void }) {
-  const [step, setStep] = useState(0);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const focusedStep = useRef(-1);
-  const item = TOUR[step];
-  const last = step === TOUR.length - 1;
-  // Move focus to the step title whenever the step changes.
+/** A Home rail cell: fixed width in the phone rail, the grid's cell from md. */
+const HOME_CARD = "w-[clamp(120px,calc((100vw-44px)/2.35),180px)] shrink-0 md:w-auto";
+
+/** Measure a shelf rather than guess from the viewport, so two full rows always show. */
+function useCardColumns(max: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(3);
   useEffect(() => {
-    if (focusedStep.current === step) return;
-    focusedStep.current = step;
-    headingRef.current?.focus({ preventScroll: true });
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
-    <section
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="first-run-tour-title"
-      className="panel fixed inset-x-4 bottom-[76px] z-40 p-5 md:inset-x-auto md:bottom-6 md:right-6 md:w-[24rem]"
-    >
-      <p className="text-[13px] type-meta text-text-secondary">
-        Quick tour · Step {step + 1} of {TOUR.length}
-      </p>
-      <h2
-        id="first-run-tour-title"
-        ref={headingRef}
-        tabIndex={-1}
-        className="mt-1.5 text-lg type-section-title text-brand-navy outline-none"
-      >
-        {item.title}
-      </h2>
-      <p className="mt-2 type-meta text-[13px] leading-5 text-text-secondary">{item.body}</p>
-      <div className="mt-5 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-full px-3 text-sm type-button-secondary text-text-secondary hover:bg-navy-soft"
-        >
-          Skip tour
-        </button>
-        <span className="flex-1" />
-        {step > 0 && (
-          <button
-            type="button"
-            onClick={() => setStep(step - 1)}
-            className="h-11 rounded-full px-3 text-sm type-button-secondary text-brand-navy hover:bg-navy-soft"
-          >
-            Back
-          </button>
-        )}
-        <PrimaryButton
-          size="medium"
-          label={last ? "Done" : "Next"}
-          className="h-11 w-auto px-5"
-          onPress={() => (last ? onClose() : setStep(step + 1))}
-        />
-      </div>
-    </section>,
-    document.body,
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width > 0) {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        setColumns(cardColumnCount(width, rem, max));
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [max]);
+  return { ref, columns };
+}
+
+/** Home's header line on a phone: a pin and the area name. */
+function PlaceLine({ place }: { place: string | null }) {
+  return (
+    <span className="flex h-[18px] max-w-full items-center gap-1 text-[0.6875rem] leading-[14px] tracking-[-0.15px] text-brand-navy">
+      <Icon name="location" size={12} />
+      <span className="truncate">{place ?? UI.location.eyebrow}</span>
+    </span>
   );
 }
 
-const RING_VB = 104;
-const RING_STROKE = 9;
-const RING_C = RING_VB / 2;
-/** Three concentric rings, widest (calories) to narrowest (water). */
-const RING_RADII = { calories: 47, protein: 36, water: 25 };
-
-const fmtNum = (n: number) => Math.round(n).toLocaleString("en-US");
-
-/** Today's progress: concentric calories/protein/water rings plus an eaten/burned breakdown. */
-function TodayProgress({ budget, burned }: { budget: Budget; burned: number }) {
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setSettled(true)));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  const frac = (consumed: number, goal: number) =>
-    goal === 0 ? 0 : Math.min(1, Math.max(0, consumed / goal));
-  const rings = [
-    {
-      key: "calories",
-      r: RING_RADII.calories,
-      frac: frac(budget.calories.consumed, budget.calories.goal),
-      color: "var(--accent-orange)",
-    },
-    {
-      key: "protein",
-      r: RING_RADII.protein,
-      frac: frac(budget.protein.consumed, budget.protein.goal),
-      color: "var(--navy-500)",
-    },
-    {
-      key: "water",
-      r: RING_RADII.water,
-      frac: frac(budget.water.consumed, budget.water.goal),
-      color: "var(--teal-500)",
-    },
-  ];
-  const eaten = budget.calories.consumed + burned;
-  const remaining =
-    budget.calories.consumed > budget.calories.goal
-      ? `${fmtNum(budget.calories.consumed - budget.calories.goal)} kcal over goal`
-      : budget.calories.goal - budget.calories.consumed <= 0
-        ? "Goal reached"
-        : `${fmtNum(budget.calories.goal - budget.calories.consumed)} kcal remaining today`;
+function PhoneHomeHeader({
+  firstName,
+  guest,
+  place,
+  openShortcut,
+}: {
+  firstName: string;
+  guest: boolean;
+  place: string | null;
+  openShortcut: (id: HomeBox) => void;
+}) {
+  const round =
+    "flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus";
   return (
-    <div className="panel px-4 pb-4 pt-4 md:px-5">
-      <h2 className={cn(SECTION_TITLE, "truncate")}>Today&apos;s Progress</h2>
-      <div className="mt-4 flex items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] uppercase tracking-[0.08em] type-meta text-text-secondary">
-            Net calories
-          </p>
-          <p className="mt-1 text-[22px] leading-7 type-numeral tabular-nums text-brand-navy">
-            {fmtNum(budget.calories.consumed)} / {fmtNum(budget.calories.goal)}{" "}
-            <span style={{ color: "var(--accent-orange)" }}>kcal</span>
-          </p>
-          <p className="mt-0.5 text-[13px] type-meta text-text-secondary">{remaining}</p>
-          <ul className="mt-3 flex flex-col gap-1.5">
-            <li className="flex items-center gap-2 text-[13px] type-meta text-text-primary">
-              <span
-                aria-hidden
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: "var(--navy-500)" }}
-              />
-              Protein {fmtNum(budget.protein.consumed)}/{fmtNum(budget.protein.goal)}g
-            </li>
-            <li className="flex items-center gap-2 text-[13px] type-meta text-text-primary">
-              <span
-                aria-hidden
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: "var(--teal-500)" }}
-              />
-              Water {fmtNum(budget.water.consumed)}/{fmtNum(budget.water.goal)} oz
-            </li>
-          </ul>
-          <p className="mt-3 text-[12px] leading-4 type-meta text-text-secondary">
-            {fmtNum(eaten)} eaten · {fmtNum(burned)} burned = {fmtNum(budget.calories.consumed)} net
-            kcal
+    <header className="md:hidden">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <PlaceLine place={place} />
+          <p className="mt-0.5 truncate text-[0.875rem] type-item-title leading-[18px] tracking-[-0.2px] text-text-secondary">
+            Hey {firstName},
           </p>
         </div>
-        <span aria-hidden className="relative block size-[104px] shrink-0">
-          <svg viewBox={`0 0 ${RING_VB} ${RING_VB}`} className="absolute inset-0 size-full">
-            {rings.map((ring) => {
-              const circ = 2 * Math.PI * ring.r;
-              return (
-                <g key={ring.key}>
-                  <circle
-                    cx={RING_C}
-                    cy={RING_C}
-                    r={ring.r}
-                    fill="none"
-                    stroke={ring.color}
-                    strokeOpacity={0.16}
-                    strokeWidth={RING_STROKE}
-                  />
-                  <circle
-                    cx={RING_C}
-                    cy={RING_C}
-                    r={ring.r}
-                    fill="none"
-                    stroke={ring.color}
-                    strokeWidth={RING_STROKE}
-                    strokeLinecap="round"
-                    strokeDasharray={`${circ * ring.frac * (settled ? 1 : 0)} ${circ}`}
-                    transform={`rotate(-90 ${RING_C} ${RING_C})`}
-                    strokeOpacity={ring.frac === 0 ? 0 : 1}
-                    className="transition-[stroke-dasharray] duration-1000 ease-out motion-reduce:transition-none"
-                  />
-                </g>
-              );
-            })}
-          </svg>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-const HERO_TILES = [
-  {
-    key: "log",
-    title: "Log Your Day",
-    subtitle: "Eat, Drink, Move",
-    icon: "/img/home/hero/run.png",
-    from: "#BBDCF7",
-    to: "#5B93D3",
-    ink: "#1C3A5E",
-  },
-  {
-    key: "hacks",
-    title: "Fast Food Hacks",
-    subtitle: "Quick Picks Nearby",
-    icon: "/img/home/hero/burger.png",
-    from: "#F8DE9B",
-    to: "#E8A23C",
-    ink: "#6B4710",
-  },
-  {
-    key: "cook",
-    title: "Cook At Home",
-    subtitle: "Healthy Recipes",
-    icon: "/img/home/hero/pot.png",
-    from: "#F3BE9A",
-    to: "#DD7A42",
-    ink: "#6B3414",
-  },
-];
-
-/** "What do you need right now?" hero: three big gradient action tiles. */
-function HeroTiles({ onLog }: { onLog: () => void }) {
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {HERO_TILES.map((t) => {
-        const content = (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- small static design asset, not responsive content */}
-            <img
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Link to="/you/notifications" aria-label="Notifications center" className={round}>
+            <span
               aria-hidden
-              src={t.icon}
-              alt=""
-              className="pointer-events-none absolute right-5 top-5 size-24 object-contain opacity-80"
-            />
-            <span className="relative z-10" style={{ color: t.ink }}>
-              <span className="block text-[17px] type-section-title">{t.title}</span>
-              <span className="mt-0.5 block text-[13px] type-meta opacity-80">{t.subtitle}</span>
+              className="flex size-8 items-center justify-center rounded-full border border-border-default bg-white text-brand-navy"
+            >
+              <Icon name="bell" size={16} />
             </span>
-          </>
-        );
-        const className =
-          "tap-44 group relative flex min-h-[176px] flex-col justify-end overflow-hidden rounded-2xl p-5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5";
-        const style = { backgroundImage: `linear-gradient(180deg, ${t.from}, ${t.to})` };
-        if (t.key === "log") {
-          return (
-            <button key={t.key} type="button" onClick={onLog} className={className} style={style}>
-              {content}
-            </button>
-          );
-        }
-        return (
-          <Link
-            key={t.key}
-            to={t.key === "hacks" ? "/fast-hacks" : "/recipes"}
-            className={className}
-            style={style}
-          >
-            {content}
           </Link>
-        );
-      })}
-    </div>
+          <Link to="/you" aria-label="My profile" data-tour="profile" className={round}>
+            <MemberAvatar seed={guest ? "" : firstName} sizeClass="size-8" />
+          </Link>
+        </div>
+      </div>
+      <h1 className={cn(PAGE_TITLE, "mt-3 break-words")}>What do you need right now?</h1>
+      <HomeBoxes className="mt-3.5" onPress={openShortcut} />
+    </header>
   );
 }
 
-function ProgressColumn({
+/** Home's progress block. The saved count under it appears from lg. */
+function TodayPanel({
   withShortcuts,
   budget,
-  burned,
+  guest,
+  metrics,
 }: {
   withShortcuts: boolean;
   budget: Budget;
-  burned: number;
+  guest: boolean;
+  metrics: HomeMetric[];
 }) {
   const saved = useSaved();
-  const progress = <TodayProgress budget={budget} burned={burned} />;
-  if (!withShortcuts) return progress;
+  if (!withShortcuts) {
+    return (
+      <HomeMetricRail
+        progress={<TodayProgressCard phone guest={guest} budget={budget} />}
+        metrics={metrics}
+        locked={guest}
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
-      {progress}
+      <TodayProgressCard budget={budget} />
       <Link
         to="/you/saved"
-        className="tap-24 tap-44 relative gap-2 self-start text-[13px] type-button-secondary text-text-secondary"
+        className="tap-24 tap-44 relative gap-2 self-start text-[0.8125rem] type-button-secondary text-text-secondary"
       >
         <Icon name="bookmark" size={15} color="var(--color-primary)" />
         {saved.count === 0 ? "Nothing saved yet" : `${saved.count} saved`}
@@ -396,14 +234,74 @@ function ProgressColumn({
   );
 }
 
+/** The phone rail's metric cards, from what the account records today. */
+function useHomeMetrics(): HomeMetric[] {
+  const { days } = useTrackDays(1);
+  const activity = useActivity();
+  const { meds } = useMedications();
+  const { todayReading, previous } = useWeight();
+  const day = days[days.length - 1];
+  const carbs = day ? Math.round(day.meals.reduce((s, m) => s + m.carbs, 0)) : 0;
+  const taken = meds.filter((m) => m.taken).length;
+  const weight = todayReading?.pounds ?? previous?.pounds ?? 0;
+  const metrics: HomeMetric[] = [
+    {
+      id: "carbs",
+      icon: "forkSpoon",
+      label: "Carbs",
+      value: String(carbs),
+      unit: "g",
+      sub: "eaten today",
+      fraction: null,
+      color: "var(--color-graphic)",
+    },
+    {
+      id: "active",
+      icon: "fire",
+      label: "Active",
+      value: String(activity.todayMinutes),
+      unit: "min",
+      sub: `of ${ACTIVE_MINUTES_GOAL} min goal`,
+      fraction: activity.todayMinutes / ACTIVE_MINUTES_GOAL,
+      color: "var(--color-accent-graphic)",
+    },
+  ];
+  if (meds.length > 0) {
+    metrics.push({
+      id: "meds",
+      icon: "medication",
+      label: "Medication",
+      value: `${taken}/${meds.length}`,
+      unit: "",
+      sub: taken === meds.length ? "all taken today" : "doses today",
+      fraction: taken / meds.length,
+      color: "var(--color-accent-graphic)",
+    });
+  }
+  metrics.push({
+    id: "weight",
+    icon: "weightScale",
+    label: "Weight",
+    value: weight > 0 ? weight.toFixed(1) : "–",
+    unit: weight > 0 ? "lb" : "",
+    sub: "latest check-in",
+    fraction: null,
+    color: "var(--color-text-secondary)",
+  });
+  return metrics;
+}
+
 export function HomeScreen() {
   useScrollToTopOnMount();
   const { profile } = useProfile();
+  const session = useAppSession();
+  const guest = !session.isSignedIn;
   const logs = useLogSheet();
   const { budget } = useDayBudget();
-  const { todayCalories: burned } = useActivity();
-  const saved = useSaved();
-  const lg = useIsLg();
+  const desktop = useIsDesktop();
+  // The Today panel takes the right column only when the content (not the viewport) has room for
+  // four full-size cards beside it.
+  const [roomy, setRoomy] = useState(false);
   const home = useHome();
   const { coords } = useUserLocation();
   useAskForLocation();
@@ -413,15 +311,32 @@ export function HomeScreen() {
   const [params, setParams] = useSearchParams();
   const [eatChips, setEatChips] = useState<string[]>([]);
   const [cookChips, setCookChips] = useState<string[]>([]);
-  const guidanceTour = home.signedIn.data?.guidance?.showQuickTour ?? false;
+  const [homePicker, setHomePicker] = useState<"eat" | "cook" | null>(null);
+  const metrics = useHomeMetrics();
+  const { ref: eatShelfRef, columns: eatColumns } = useCardColumns(4);
+  const { ref: cookShelfRef, columns: cookColumns } = useCardColumns(4);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setRoomy(entry.contentRect.width >= 1380));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const [dismissed, setDismissed] = useState(false);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false,
   );
+  // As in forkthis-web, the tour starts by itself on a phone for anyone who has not finished or
+  // skipped it; `?tour=1` starts it at any width.
   const showTour =
-    mounted && !dismissed && !tourDone() && (params.get("tour") === "1" || guidanceTour);
+    mounted &&
+    !dismissed &&
+    !tourDone() &&
+    (params.get("tour") === "1" || (!desktop && !params.has("log")));
 
   const hacks = useMemo(
     () => (hacksRes.data?.items ?? []).map((h) => toHackVM(h)),
@@ -455,7 +370,14 @@ export function HomeScreen() {
     }
   };
 
-  const name = firstNameOf(profile) ?? "there";
+  const openShortcut = (id: HomeBox) => {
+    if (id === "today") logs.open("home");
+    else setHomePicker(id);
+  };
+
+  const firstName = guest ? "there" : (firstNameOf(profile) ?? "there");
+  const goalKey = profile?.goal ?? null;
+  const goalPhrase = GOAL_PHRASE[goalKey ?? "maintain"];
   const eatOut = hacks.filter((h) => eatChips.every((c) => hackMatches(h, c)));
   const cook = recipes.filter((r) => cookChips.every((c) => recipeMatches(r, c)));
   const toggle = (set: typeof setEatChips) => (c: string) =>
@@ -464,147 +386,187 @@ export function HomeScreen() {
   const loadingRecipes =
     recipes.length === 0 &&
     (recipesRes.isLoading || home.signedIn.isLoading || home.guest.isLoading);
+  const personalised = budget.personalised;
 
   return (
-    <PageContainer className="max-w-7xl">
-      {showTour && <FirstRunTour onClose={closeTour} />}
-      <ListingHeader
-        eyebrow={`HI, ${name.toUpperCase()}`}
-        title="What do you need right now?"
-        titleFontSize={26}
-        subtitle="Food choices shaped around your goal and day."
-        searchHint="Ask for a high-protein option nearby"
-        searchTo="/search"
-        topActionTo="/you/notifications"
-        topActionIcon="bell"
-        topActionLabel="Notifications"
-      />
-      <div className="mt-5">
-        <HeroTiles onLog={() => logs.open("home")} />
-      </div>
-      <BentoGrid className="mt-6">
-        <BentoCell className="xl:col-span-8">
-          <FilterChips
-            label="Filter eat-out suggestions"
-            options={EAT_OUT_CHIPS}
-            selected={eatChips}
-            onToggle={toggle(setEatChips)}
-            onClear={() => setEatChips([])}
+    <PageContainer className="max-w-[1728px] max-md:pt-2">
+      {showTour && <HomeTour onClose={closeTour} onTry={() => logs.open("home")} />}
+      {!desktop ? (
+        <PhoneHomeHeader
+          firstName={firstName}
+          guest={guest}
+          place={coords ? place : null}
+          openShortcut={openShortcut}
+        />
+      ) : (
+        <>
+          <ListingHeader
+            eyebrow={`Hi ${firstName},`}
+            title="What do you need right now?"
+            titleFontSize={26}
+            subtitle="Food choices shaped around your goal and day."
+            searchHint="Ask for a high-protein option nearby"
+            searchTo="/search"
+            topActionTo="/you/notifications"
+            topActionIcon="bell"
+            topActionLabel="Notifications"
           />
-          <div className="mt-6">
-            {coords && (
-              <span className="flex min-h-11 max-w-full items-center gap-1 text-xs text-primary">
-                <Icon name="location" size={14} />
-                <span className="truncate">{place ?? UI.location.eyebrow}</span>
-              </span>
-            )}
-            <SectionHeader
-              title="Eat Out near you"
-              subtitle={`Picked for your ${(profile?.goal ? GOAL_LABEL[profile.goal] : "your").toLowerCase()} goal`}
-              action={{ label: "See all", to: "/fast-hacks" }}
-            />
-          </div>
-          <div className="mt-3">
-            {loadingHacks ? (
-              <Skeleton className="h-56 w-full" />
-            ) : eatOut.length === 0 ? (
-              <EmptyState
-                icon="filterSliders"
-                title="Nothing fits that combination"
-                body="Try dropping one of the selected filters."
-                action={{ label: "Clear filters", onPress: () => setEatChips([]) }}
+          <HomeBoxes className="mt-6" onPress={openShortcut} />
+        </>
+      )}
+
+      <div ref={gridRef}>
+        <BentoGrid className="mt-7 md:mt-6">
+          <BentoCell className={cn(roomy && "lg:col-span-9")}>
+            <div className="hidden md:block">
+              <FilterChips
+                label="Filter eat-out suggestions"
+                options={EAT_OUT_CHIPS}
+                selected={eatChips}
+                onToggle={toggle(setEatChips)}
+                onClear={() => setEatChips([])}
               />
-            ) : (
-              <Rail>
-                {eatOut.slice(0, 6).map((h) => (
-                  <FoodCard
-                    key={h.id}
-                    image={h.image}
-                    title={h.title}
-                    subtitle={h.restaurant}
-                    brandName={h.restaurant}
-                    leadingBadge={h.distanceMi !== null ? `${h.distanceMi} mi` : undefined}
-                    badge={h.restaurant}
-                    meta={`${h.calories} kcal · ${h.protein}g protein`}
-                    fit={fitFor(h, budget)}
-                    saved={saved.isSaved("fast_hack", h.id)}
-                    onSave={() =>
-                      void saved.toggle({
-                        itemType: "fast_hack",
-                        itemId: h.id,
-                        title: h.title,
-                        subtitle: h.restaurant,
-                      })
-                    }
-                    to={`/hack/${h.id}`}
-                  />
-                ))}
-              </Rail>
-            )}
-          </div>
-        </BentoCell>
-        <BentoCell className="xl:sticky xl:top-24 xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1 xl:self-start">
-          <ProgressColumn withShortcuts={lg} budget={budget} burned={burned} />
-        </BentoCell>
-        <BentoCell className="xl:col-span-8">
-          <SectionHeader title="Cook at home" action={{ label: "See all Cook", to: "/recipes" }} />
-          <div className="mt-3.5">
-            <FilterChips
-              label="Filter recipes"
-              options={COOK_CHIPS}
-              selected={cookChips}
-              onToggle={toggle(setCookChips)}
-              onClear={() => setCookChips([])}
-            />
-          </div>
-          <div className="mt-3">
-            {loadingRecipes ? (
-              <Skeleton className="h-56 w-full" />
-            ) : cook.length === 0 ? (
-              <EmptyState
-                icon="filterSliders"
-                title="Nothing fits that combination"
-                body="Try dropping one of the selected filters."
-                action={{ label: "Clear filters", onPress: () => setCookChips([]) }}
+            </div>
+            <div id="home-eat" className="scroll-mt-24 md:mt-6">
+              {coords && (
+                <span className="mt-[3px] hidden min-h-11 max-w-full items-center gap-2 text-xs type-meta text-text-secondary md:flex">
+                  <Icon name="location" size={14} />
+                  <span className="truncate">{place ?? UI.location.eyebrow}</span>
+                </span>
+              )}
+              <SectionHeader
+                title="Eat out near you"
+                subtitle={`Picked for your ${goalPhrase} goal`}
+                action={{ label: "See all", to: "/fast-hacks" }}
               />
-            ) : (
-              <Rail>
-                {cook.slice(0, 6).map((r) => (
-                  <FoodCard
-                    key={r.id}
-                    image={r.image}
-                    title={r.title}
-                    leadingBadge={r.time || undefined}
-                    badge={r.badge || undefined}
-                    meta={
-                      <>
-                        {r.ratingCount > 0 && (
-                          <>
-                            <RatingBadge average={r.averageRating} count={r.ratingCount} />
-                            {" · "}
-                          </>
-                        )}
-                        {`${r.calories} kcal · ${r.protein}g protein`}
-                      </>
-                    }
-                    fit={fitFor(r, budget)}
-                    saved={saved.isSaved("recipe", r.id)}
-                    onSave={() =>
-                      void saved.toggle({
-                        itemType: "recipe",
-                        itemId: r.id,
-                        title: r.title,
-                        subtitle: r.time,
-                      })
-                    }
-                    to={`/recipes/${r.id}`}
-                  />
-                ))}
-              </Rail>
+            </div>
+            <div ref={eatShelfRef} className="mt-3">
+              {loadingHacks ? (
+                <Skeleton className="h-56 w-full" />
+              ) : eatOut.length === 0 ? (
+                <EmptyState
+                  icon="filterSliders"
+                  title="Nothing fits that combination"
+                  body="Try dropping one of the selected filters."
+                  action={{ label: "Clear filters", onPress: () => setEatChips([]) }}
+                />
+              ) : (
+                <Rail home>
+                  {eatOut.slice(0, desktop ? eatColumns * 2 : undefined).map((h) => (
+                    <div key={h.id} className={HOME_CARD}>
+                      <DishCard
+                        layout={desktop ? "stack" : "compact"}
+                        personalised={personalised}
+                        item={{
+                          id: h.id,
+                          image: h.image,
+                          title: h.title,
+                          brandName: h.restaurant,
+                          leadingBadge: h.distanceMi !== null ? `${h.distanceMi} mi` : undefined,
+                          description: h.description || h.orderScript.join(" · ") || undefined,
+                          calories: h.calories,
+                          protein: h.protein,
+                          fit: fitFor(h, budget),
+                          to: `/hack/${h.id}`,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </Rail>
+              )}
+            </div>
+          </BentoCell>
+
+          <BentoCell
+            className={cn(
+              roomy &&
+                "lg:sticky lg:top-24 lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:self-start",
             )}
-          </div>
-        </BentoCell>
-      </BentoGrid>
+          >
+            <div id="home-today" className="scroll-mt-24">
+              <TodayPanel
+                withShortcuts={desktop}
+                budget={budget}
+                guest={guest}
+                metrics={metrics}
+              />
+            </div>
+          </BentoCell>
+
+          <BentoCell className={cn(roomy && "lg:col-span-9")}>
+            <div id="home-cook" className="scroll-mt-24">
+              <SectionHeader title="Cook at home" action={{ label: "See all", to: "/recipes" }} />
+            </div>
+            <div className="mt-3.5 max-md:mt-2.5">
+              {desktop ? (
+                <FilterChips
+                  label="Filter recipes"
+                  options={COOK_CHIPS}
+                  selected={cookChips}
+                  onToggle={toggle(setCookChips)}
+                  onClear={() => setCookChips([])}
+                />
+              ) : (
+                <PhoneCookChips
+                  options={COOK_CHIPS}
+                  selected={cookChips[0] ?? null}
+                  onSelect={(tag) => setCookChips(tag ? [tag] : [])}
+                />
+              )}
+            </div>
+            <div ref={cookShelfRef} className="mt-3">
+              {loadingRecipes ? (
+                <Skeleton className="h-56 w-full" />
+              ) : cook.length === 0 ? (
+                <EmptyState
+                  icon="filterSliders"
+                  title="Nothing fits that combination"
+                  body="Try dropping one of the selected filters."
+                  action={{ label: "Clear filters", onPress: () => setCookChips([]) }}
+                />
+              ) : (
+                <Rail home>
+                  {cook.slice(0, desktop ? cookColumns * 2 : undefined).map((r) => (
+                    <div key={r.id} className={HOME_CARD}>
+                      <DishCard
+                        layout={desktop ? "stack" : "compact"}
+                        personalised={personalised}
+                        item={{
+                          id: r.id,
+                          image: r.image,
+                          title: r.title,
+                          description: r.description || undefined,
+                          calories: r.calories,
+                          protein: r.protein,
+                          fit: fitFor(r, budget),
+                          to: `/recipes/${r.id}`,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </Rail>
+              )}
+            </div>
+          </BentoCell>
+        </BentoGrid>
+      </div>
+      {homePicker === "eat" && (
+        <QuickMealSheet
+          hacks={hacks}
+          budget={budget}
+          goal={goalKey}
+          onClose={() => setHomePicker(null)}
+        />
+      )}
+      {homePicker === "cook" && (
+        <CookSheet
+          recipes={recipes}
+          budget={budget}
+          goal={goalKey}
+          goalPhrase={goalPhrase}
+          onClose={() => setHomePicker(null)}
+        />
+      )}
     </PageContainer>
   );
 }

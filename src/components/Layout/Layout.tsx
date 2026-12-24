@@ -11,6 +11,7 @@ import { GOAL_LABEL } from "@/lib/nutrition";
 import {
   ICON_WELL,
   LINK_ACTION,
+  META_TEXT,
   NO_MOTION,
   PAGE_TITLE,
   SECTION_TITLE,
@@ -244,7 +245,7 @@ export function PageContainer({
       <div
         className={cn(
           "page-settle mx-auto w-full px-5 py-6 md:px-8 md:py-8 lg:px-10 lg:py-10 2xl:px-12",
-          variant === "focused" ? "max-w-6xl" : "max-w-[1680px]",
+          variant === "focused" ? "max-w-6xl" : "max-w-[1440px]",
           className,
         )}
       >
@@ -477,10 +478,28 @@ export function SectionTitle({
   );
 }
 
-/** Horizontal snap rail on mobile, 2-3 col grid from md. */
-export function Rail({ children }: { children: ReactNode }) {
+/** The desktop card tracks (forkthis-web `responsiveCards`): a 232px card with 20px of breathing
+ * room; auto-fill keeps a filtered or short final row aligned to the other cards. */
+export const DESKTOP_CARD_GRID =
+  "md:grid-cols-[repeat(auto-fill,minmax(min(100%,14.5rem),1fr))] md:gap-5";
+export const HOME_CARD_GRID =
+  "md:grid-cols-[repeat(auto-fill,minmax(min(100%,max(14.5rem,calc((100%-3.75rem)/4))),1fr))] md:gap-5";
+
+/** How many 232px card columns fit in `width` (for shelves that show two rows). */
+export function cardColumnCount(width: number, rem = 16, max = Infinity): number {
+  return Math.max(1, Math.min(max, Math.floor((width + 1.25 * rem) / (15.75 * rem))));
+}
+
+/** Horizontal rail below `md`; a responsive grid above it (forkthis-web `CardRail`). */
+export function Rail({ children, home = false }: { children: ReactNode; home?: boolean }) {
   return (
-    <div className="rail-scroll -mx-5 -mb-4 flex snap-x gap-3 overflow-x-auto px-5 pb-5 md:mx-0 md:mb-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-1 lg:grid-cols-3">
+    <div
+      data-slot="discovery-card-rail"
+      className={cn(
+        "rail-scroll -mx-5 -mb-4 flex snap-x gap-3 overflow-x-auto px-5 pb-5 md:mx-0 md:mb-0 md:grid md:overflow-visible md:px-0 md:pb-1",
+        home ? HOME_CARD_GRID : DESKTOP_CARD_GRID,
+      )}
+    >
       {children}
     </div>
   );
@@ -566,20 +585,19 @@ export function ListingHeader({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {eyebrow && (
-            <p className="text-[12px] type-meta tracking-[-0.495px] text-primary">{eyebrow}</p>
+            <p className="text-[0.75rem] type-meta tracking-[-0.495px] text-primary">{eyebrow}</p>
           )}
           <h1
             className={cn(
               PAGE_TITLE,
-              "mt-1 truncate text-[length:var(--page-title-size)] md:text-[28px]",
+              eyebrow && "mt-1",
+              "break-words text-[length:var(--page-title-size)] md:text-[1.75rem]",
             )}
             style={{ "--page-title-size": `${titleFontSize}px` } as React.CSSProperties}
           >
             {title}
           </h1>
-          <p className="mt-0.5 truncate text-[13px] type-meta tracking-[-0.585px] text-text-secondary md:hidden">
-            {subtitle}
-          </p>
+          <p className={cn(META_TEXT, "mt-1 md:hidden")}>{subtitle}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {action && <div className="hidden md:block">{action}</div>}
@@ -598,9 +616,7 @@ export function ListingHeader({
           )}
         </div>
       </div>
-      <p className="mt-1 hidden truncate text-[13px] type-meta text-text-secondary md:block">
-        {subtitle}
-      </p>
+      <p className={cn(META_TEXT, "mt-1 hidden md:block")}>{subtitle}</p>
       <div className="mt-3 flex gap-2 md:hidden">
         <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-border-default bg-white px-4 focus-within:border-focus">
           <Link to={searchTo} className="flex min-w-0 flex-1 items-center gap-3 self-stretch">

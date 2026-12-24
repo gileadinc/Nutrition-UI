@@ -4,106 +4,183 @@
 @custom-variant lg-short (@media (width >= 64rem) and (height <= 60rem));
 
 @theme {
-  --color-auth-canvas: #fafafa;
-  --color-badge-apricot-text: #953d09;
-  --color-black: #000;
-  --color-white: #fff;
-  --color-design-orange: #ff5e00;
-  --color-error-ink: #b42318;
-  --color-navy-800: #13274a;
-  --color-navy-900: #10213f;
-  --color-onboarding-choice: #e5eefd;
+  /* Synced with forkthis-web src/styles/tokens.css (2026-12-24). */
+  /* 2026-09-24, client: navy is the primary colour, teal a sparing secondary,
+     orange the accent (Ask ForkThis!, calorie data), and about 70% of
+     every screen white or off-white. The warm cream grounds are retired.
+     Values come from design-tokens/colors.json — edit there and run sync.
+     Plan and contrast table: ../docs/2026-09-24-navy-theme-plan.md. */
+
+  /* Grounds: crisp white canvas (Flutter f9bd7cd). */
+  --color-brand-cream: #ffffff;
+  --color-surface-white: #ffffff;
+  --color-surface-card: #ffffff;
+  --color-auth-canvas: #ffffff;
+  /* Selected onboarding component reference, 2026-11-17. */
   --color-onboarding-progress-track: #d9d9d9;
-  --color-orange-100: #fef1ea;
-  --color-orange-200: #fcddcb;
-  --color-orange-600: #e65e0e;
-  --color-orange-700: #be4d0c;
-  --color-orange-900: #722e07;
-  --color-plan-calories: #e7edff;
-  --color-plan-fat: #ffede2;
-  --color-plan-fiber: #f9eeff;
-  --color-plan-protein: #defffe;
-  --color-plan-sodium: #d7ffe0;
-  --color-plan-water: #fff0d3;
-  --color-teal-50: #f3fcfb;
-  --color-teal-600: #089e9a;
-  --color-teal-900: #044e4c;
-  --color-orange-300: #f9c1a1;
-  --color-orange-400: #f69f6d;
-  --color-orange-800: #953d09;
-  --color-teal-100: #e7f8f8;
-  --color-teal-200: #c2eeed;
-  --color-teal-300: #91e0de;
-  --color-teal-400: #54cfcb;
-  --color-teal-500: #0abab5;
-  --color-teal-700: #07827f;
-  --color-teal-800: #056664;
-  --radius: 1rem;
-  --color-brand-cream: #fbfbfb;
-  /* Page ground and its neutral hover/track step. The admin console overrides both (see .admin-console). */
-  --color-background-base: #fbfbfb;
-  --color-background-warm: #f4f5f8;
-  --color-surface-white: #fbfbfb;
-  --color-surface-card: #fff;
-  --color-brand-warm-gray: #f3f4f6;
+  --color-onboarding-choice: #e9edf5;
+  --color-design-orange: #f47b1a;
+  --color-brand-warm-gray: #f4f6f9;
+  --color-food-photo-bg: #e8eaed;
+  --color-plan-calories: #e9edf5;
+  --color-plan-protein: #ffe6d1;
+  --color-plan-fat: #fbe4d4;
+  --color-plan-fiber: #f0f3f8;
+  --color-plan-sodium: #f6ebdd;
+  --color-plan-water: #e9f4ff;
+
+  /* Primary: navy. Buttons, send, active nav, selected states, links, user
+     chat bubbles, focus. White on primary is 11.27:1. */
   --color-primary: #1b3a6b;
-  --color-primary-hover: #18335f;
-  --color-primary-soft: #e8ebf0;
-  --color-on-primary: #fff;
+  --color-primary-hover: #173259;
+  --color-primary-pressed: #132b4c;
+  --color-primary-soft: #e9edf5;
+  --color-on-primary: #ffffff;
   --color-focus: #1b3a6b;
   --color-brand-navy: #1b3a6b;
-  --color-navy-soft: #f4f5f8;
-  /* Selection, progress and highlight colours: orange in the 2026-12 designs. The `teal` in two
-     token names is historical; the literal teal-* scale above is only for the landing page. */
-  --color-teal-action: #f2762e;
-  --color-graphic: #1b3a6b;
-  --color-brand-teal-soft: #fef1ea;
-  --color-selected: #f2762e;
-  --color-on-selected: #fff;
-  --color-control-on: #e65e0e;
-  --color-indicator: #e65e0e;
-  --color-eyebrow: #953d09;
-  --color-icon-well: #fef1ea;
-  --color-icon-well-ink: #be4d0c;
-  --color-positive: #fef1ea;
-  --color-positive-ink: #953d09;
-  --color-progress: #e65e0e;
-  --color-macro-protein: #a87000;
+  --color-navy-soft: #f0f3f8;
+  /* Quiz brand panel and desktop intro cards (Figma "Onboarding & your first plan"). */
+  --color-brand-panel: #161f36;
+  --color-intro-card: #edf4ff;
+  --color-intro-cook: #ff5e00;
+  --color-intro-hack: #114ca8;
+  --color-intro-log: #00b1ac;
+
+  /* Secondary: teal, used sparingly. `teal-action` is a fill that carries a
+     navy label (4.67:1); `graphic` is the data colour for rings, bars and
+     progress (3.30:1 on white, clearing the 3:1 non-text floor). Teal text,
+     where it is ever needed, is teal-800. */
+  --color-teal-action: #f47b1a;
+  /* The welcome-back card (Flutter MindCardColors: hackBottom lifted 35%, hackInk). */
+  --color-welcome: #f5bc9a;
+  --color-welcome-ink: #6e2e07;
+  --color-graphic: #9e632d;
+  --color-brand-teal-soft: #fff0e1;
+
+  /* Teal marks selection and state (2026-09-25): navy acts, teal selects.
+     Spec: ../docs/2026-09-25-teal-and-assistant-redesign-design.md. */
+  /* 2026-12-22: Flutter is the source of truth; its `selected` is orange-700. */
+  --color-selected: #b44a0c;
+  /* White on the solid teal fill: client decision 2026-09-25. 2.41:1 — below
+     AA, accepted knowingly (as white on the orange ForkThis! button). The ✓ keeps
+     selection from resting on colour alone. Light teal tints keep dark text. */
+  --color-on-selected: #ffffff;
+  --color-control-on: #ca540b;
+  --color-indicator: #b44a0c;
+  --color-eyebrow: #a1410c;
+  --color-icon-well: #fff7ef;
+  --color-icon-well-ink: #a1410c;
+  --color-positive: #fff0e1;
+  --color-positive-ink: #a1410c;
+  --color-progress: #ca540b;
+
+  /* Accent: orange. A fill (`accent`) carries a white `on-accent` label —
+     2.84:1, below AA, by client decision (2026-09-24). `accent-graphic` is
+     calorie and meal data; `accent-ink` is orange icons and text, alerts
+     included. design-qa #9 keeps the accent to the files that are allowed it. */
+  --color-accent: #f47b1a;
+  --color-accent-soft: #fff7ef;
+  --color-accent-graphic: #ca540b;
+  --color-accent-ink: #b44a0c;
+  --color-on-accent: #ffffff;
+
+  /* The ramps. Tints mix toward white; navy's shades mix toward #0A1428, and
+     orange's and teal's keep their hue and drop lightness, because mixing
+     orange toward black is the reddish brown rejected on 2026-09-05. */
+  --color-navy-50: #f0f3f8;
+  --color-navy-100: #e9edf5;
+  --color-navy-200: #cbd3e1;
+  --color-navy-300: #93a3bc;
+  --color-navy-400: #526784;
+  --color-navy-500: #1b3a6b;
+  --color-navy-600: #173259;
+  --color-navy-700: #132b4c;
+  --color-navy-800: #102440;
+  --color-navy-900: #0d1c33;
+  --color-orange-50: #fff7ef;
+  --color-orange-100: #fff0e1;
+  --color-orange-200: #ffe2c9;
+  --color-orange-300: #fbc6a0;
+  --color-orange-400: #f7a569;
+  --color-orange-500: #f47b1a;
+  --color-orange-600: #ca540b;
+  --color-orange-700: #b44a0c;
+  --color-orange-800: #a1410c;
+  --color-orange-900: #72320c;
+
+  /* Registered metric accents: teal, and a blue graphic/AA ink for water. */
+  --color-metric-teal: #007a7a;
+  --color-metric-teal-soft: #e5f4f4;
+  --color-water-ink: #1767b0;
   --color-water: #1e88e5;
-  --color-accent: #f2762e;
-  --color-accent-soft: #fef8f5;
-  --color-accent-graphic: #e65e0e;
-  --color-accent-ink: #be4d0c;
-  --color-on-accent: #fff;
-  --color-navy-50: #f4f5f8;
-  --color-navy-100: #e8ebf0;
-  --color-navy-200: #c6ceda;
-  --color-navy-300: #98a6bc;
-  --color-navy-400: #5f7597;
+  --color-water-soft: #e9f4ff;
+  --color-heart-saved: #ff7c7c;
+  /* The phone nutrition bento's muted slate, sand and clay tiles (01f5c7f). */
+  --color-bento-protein: #eef1f6;
+  --color-bento-carbs: #fcf0e0;
+  --color-bento-fat: #fbe9dd;
+
   --color-error-red: #ef4444;
-  --color-error-soft: #fee;
-  --color-badge-gold: #f2bf5e;
-  --color-badge-apricot: #fef1ea;
+  --color-error-soft: #ffeeee;
+  /* Text and icon ink for "over the limit" (6.5:1 on white, 5.8:1 on error-soft);
+     error-red itself is 3.8:1 and stays a fill. */
+  --color-error-ink: #b91c1c;
+  --color-badge-gold: #dbad73;
+  --color-badge-apricot: #fff0e1;
+  --color-badge-apricot-text: #a1410c;
   --color-missed-dose-surface: #fff1d7;
-  --color-text-primary: #141b34;
-  --color-text-secondary: #5a6180;
+
+  --color-text-primary: #1b3a6b;
+  --color-text-secondary: #4e5c72;
   --color-text-neutral-400: #9ca3af;
-  --color-text-neutral-500: #6b7280;
+  --color-text-neutral-500: #596378;
   --color-text-neutral-600: #4b5563;
-  --color-text-on-dark: #fff;
-  --color-border-default: #dbdee6;
-  --color-border-divider: #ececec;
+  --color-text-on-dark: #ffffff;
+
+  --color-border-default: #d5dde8;
+  --color-border-divider: #e6edf5;
   --color-border-google: #dadce0;
-  --color-google-label: #3c4043;
-  --color-splash-canvas: #fbfbfb;
-  --color-track-water-fill: #e3f2fd;
-  --color-track-water-accent: #1b3a6b;
-  --color-track-medication-fill: #e8ebf0;
+  --color-google-label: #3c4043; /* Google's own button label ink */
+
+  /* Cream ground behind the splash backdrop, so the edges match on aspect
+     ratios the artwork does not cover exactly. The splash artwork is still
+     citrus-on-cream: an open question in the navy plan, not a token. */
+  --color-splash-canvas: #ffffff;
+
+  --color-track-meal-fill: #fff0e1;
+  --color-track-meal-accent: #b44a0c;
+  --color-track-water-fill: #e9f4ff;
+  --color-track-water-accent: var(--color-water);
+  --color-track-activity-fill: #f0f3f8;
+  --color-track-activity-accent: #1b3a6b;
+  --color-track-medication-fill: #fff0e1;
   --color-track-medication-accent: #1b3a6b;
+  --color-track-weight-fill: #e9edf5;
+  --color-track-weight-accent: #1b3a6b;
+
   --color-status-low: #ef4444;
   --color-status-ok: #1b3a6b;
   --color-status-good: #22a45d;
   --color-status-over: #e08a1e;
+
+  --font-sans: var(--font-inter), 'Inter Variable', Inter, system-ui, sans-serif;
+  /* Tightened 2026-09-15 with the rest of the letter spacing (was 0.025em). */
+  --tracking-wide: 0.01em;
+  --radius: 1rem;
+
+  /* Flutter's `AppText` line heights (2026-12-22): 14/19, 16/21, 18/24, 20/26. */
+  --text-sm--line-height: calc(19 / 14);
+  --text-base--line-height: calc(21 / 16);
+  --text-lg--line-height: calc(24 / 18);
+  --text-xl--line-height: calc(26 / 20);
+
+  /* Onboarding type (2026-09-26, T04): every onboarding screen draws from at
+     most three of these — one display size, body and meta — so the
+     2026-08-26 "three sizes a screen" rule is checkable rather than a habit.
+     Display is the quiet-canvas question size (32/40); chapter is the
+     photo-led size for chapter moments (encouragement, review, reveal).
+     2026-09-27 (Johnny): the first pass (56/72, 36/44) read as shouting on
+     a phone — question and answer now sit in proportion with the body. */
   --text-onb-display: 2rem;
   --text-onb-display--line-height: 1.15;
   --text-onb-display--letter-spacing: -0.05rem;
@@ -116,12 +193,17 @@
   --text-onb-chapter-lg: 2rem;
   --text-onb-chapter-lg--line-height: 1.15;
   --text-onb-chapter-lg--letter-spacing: -0.05rem;
+  /* The plan reveal's calorie figure (T06): the reveal's one display size,
+     paired with chapter and body, so it still stays at three. */
   --text-onb-hero: 3.5rem;
   --text-onb-hero--line-height: 1;
   --text-onb-hero--letter-spacing: -0.125rem;
   --text-onb-hero-lg: 4rem;
   --text-onb-hero-lg--line-height: 1;
   --text-onb-hero-lg--letter-spacing: -0.14rem;
+  /* Headlines set straight on a photograph — Welcome and the phone tour
+     (2026-09-27, Johnny: tone them down with the quiz). 24 on a phone, 28
+     from sm; the desktop layouts keep chapter/display beside the photo. */
   --text-onb-photo: 1.5rem;
   --text-onb-photo--line-height: 1.2;
   --text-onb-photo--letter-spacing: -0.03rem;
@@ -129,15 +211,40 @@
   --text-onb-photo-sm--line-height: 1.18;
   --text-onb-photo-sm--letter-spacing: -0.035rem;
   --text-onb-body: 1rem;
-  --text-onb-body--line-height: 1.5rem;
+  --text-onb-body--line-height: 1.3125rem;
   --text-onb-meta: 0.8125rem;
   --text-onb-meta--line-height: 1.25rem;
-  --shadow-card: 0 4px 14px 0 #141b340f;
+
+  --shadow-card: 0 5px 18px 0 #141b3408;
   --shadow-raised: 0 8px 24px 0 #141b341a;
-  --shadow-food-card: 0 10px 22px 0 #1e2a3a14;
-  --shadow-card-hover: 0 16px 32px -6px #1e2a3a1f;
+  /* AppFoodCard's own elevation, inline in the Dart: navy at 8%, y10, blur 22. */
+  --shadow-food-card: 0 8px 24px 0 #1e2a3a0a;
+  /* 2026-09-27, client ("soft depth allowed", wave 1): two web-only
+     elevations. The card's hover state lifts one step off the food-card
+     elevation; the ForkThis! button gets a tight contact shadow plus a soft
+     ambient one, so it reads as floating over content without a halo. */
+  --shadow-card-hover: 0 16px 32px -6px #1e2a3a12;
   --shadow-fab: 0 2px 6px 0 #141b341a, 0 12px 28px -4px #141b3429;
-  --font-sans: var(--font-inter), "Inter Variable", Inter, system-ui, sans-serif;
+
+  /* --- Nutrition-UI additions, not in forkthis-web --------------------------
+     The literal teal ramp is the landing page's (forkthis-web maps teal-* to
+     orange; the landing page predates that and keeps real teal). */
+  --color-teal-50: #f3fcfb;
+  --color-teal-100: #e7f8f8;
+  --color-teal-200: #c2eeed;
+  --color-teal-300: #91e0de;
+  --color-teal-400: #54cfcb;
+  --color-teal-500: #0abab5;
+  --color-teal-600: #089e9a;
+  --color-teal-700: #07827f;
+  --color-teal-800: #056664;
+  --color-teal-900: #044e4c;
+  --color-black: #000;
+  --color-white: #fff;
+  /* Page ground and its neutral hover/track step. The admin console overrides both (see .admin-console). */
+  --color-background-base: #ffffff;
+  --color-background-warm: #f4f6f9;
+  --color-macro-protein: #a87000;
   --container-xs: 20rem;
   --container-5xl: 64rem;
 }
@@ -195,260 +302,8 @@
   --admin-shadow-raised: 0 4px 18px 0 #131f380d;
 }
 
-@keyframes toast-in {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes fade-in {
-  0% {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes assistant-swirl {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes melo-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes melo-dot {
-  0%,
-  80%,
-  to {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-@keyframes melo-level {
-  0%,
-  to {
-    transform: scaleY(0.45);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-@keyframes page-settle {
-  0% {
-    transform: translateY(1.2dvh);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes drawer-in {
-  0% {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes modal-page-in {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.drawer-panel {
-  animation: 0.26s cubic-bezier(0.215, 0.61, 0.355, 1) backwards drawer-in;
-}
-@media (width>=768px) {
-  .drawer-panel {
-    animation-name: modal-page-in;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .drawer-panel {
-    animation: none;
-  }
-}
-@keyframes sheet-in-right {
-  0% {
-    transform: translate(100%);
-  }
-  to {
-    transform: translate(0);
-  }
-}
-.filter-sheet-panel {
-  animation: 0.26s cubic-bezier(0.215, 0.61, 0.355, 1) backwards drawer-in;
-}
-@media (width>=768px) {
-  .filter-sheet-panel {
-    animation-name: sheet-in-right;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .filter-sheet-panel {
-    animation: none;
-  }
-}
-.page-settle {
-  animation: 0.26s cubic-bezier(0.215, 0.61, 0.355, 1) backwards page-settle;
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-settle {
-    animation: none;
-  }
-}
-@keyframes onb-step-in {
-  0% {
-    opacity: 0;
-    transform: translateX(var(--onb-shift, 16px));
-  }
-  to {
-    opacity: 1;
-    transform: translate(0);
-  }
-}
-@keyframes onb-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.onb-step-in {
-  animation: 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards onb-step-in;
-}
-.onb-step-back {
-  --onb-shift: -16px;
-}
-.onb-pop {
-  animation: 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards onb-pop;
-}
-.onb-progress-fill {
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .onb-step-in,
-  .onb-pop {
-    animation: none;
-  }
-  .onb-progress-fill {
-    transition: none;
-  }
-}
-
-@layer base {
-  html,
-  body {
-    background-color: var(--color-brand-cream);
-  }
-  body {
-    color: var(--color-text-primary);
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    letter-spacing: -0.011em;
-    font-weight: 300;
-  }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  button,
-  label,
-  legend,
-  th,
-  dt,
-  strong,
-  b,
-  select,
-  summary {
-    font-weight: 400;
-  }
-  :focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-  :where(.bg-primary, .bg-brand-navy, .bg-text-primary, [data-surface="dark"]) :focus-visible {
-    outline-color: var(--color-on-primary);
-  }
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
-    cursor: pointer;
-  }
-}
-
-@utility type-body {
-  font-weight: 300;
-}
-@utility type-button {
-  font-weight: 600;
-}
-@utility type-button-secondary {
-  font-weight: 500;
-}
-@utility type-display {
-  font-weight: 700;
-}
-@utility type-extra-light {
-  font-weight: 200;
-}
-@utility type-eyebrow {
-  font-weight: 600;
-}
-@utility type-item-title {
-  font-weight: 500;
-}
-@utility type-meta {
-  font-weight: 400;
-}
-@utility type-numeral {
-  font-weight: 800;
-}
-@utility type-row-figure {
-  font-weight: 600;
-}
-@utility type-section-title {
-  font-weight: 600;
-}
-@utility type-supporting {
-  font-weight: 300;
-}
-@utility type-unit {
-  font-weight: 300;
-}
-
-@utility eyebrow {
-  color: var(--color-eyebrow);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 11px;
-  font-weight: 600;
-}
-
+/* Phone rails scroll by drag, as they do in the app: the native track under a
+   chip row reads as a stray rule, and there is no counterpart in the Dart. */
 @utility rail-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -457,72 +312,90 @@
   }
 }
 
-@utility range-track {
-  appearance: none;
-  background: transparent;
-  &::-webkit-slider-runnable-track {
-    background: linear-gradient(
-      to right,
-      var(--color-progress) var(--fill, 0%),
-      var(--color-border-default) var(--fill, 0%)
-    );
-    border-radius: 9999px;
-    height: 4px;
-  }
-  &::-moz-range-track {
-    background: linear-gradient(
-      to right,
-      var(--color-progress) var(--fill, 0%),
-      var(--color-border-default) var(--fill, 0%)
-    );
-    border-radius: 9999px;
-    height: 4px;
-  }
-  &::-webkit-slider-thumb {
-    appearance: none;
-    background: var(--color-progress);
-    box-sizing: border-box;
-    border: 3px solid #fff;
-    border-radius: 9999px;
-    width: 20px;
-    height: 20px;
-    margin-top: -8px;
-  }
-  &::-moz-range-thumb {
-    background: var(--color-progress);
-    box-sizing: border-box;
-    border: 3px solid #fff;
-    border-radius: 9999px;
-    width: 20px;
-    height: 20px;
-  }
+/* A standalone action link — "See all", "View progress", "Mark all read" — is
+   a control, not prose, so WCAG 2.5.8's inline-text exception does not cover
+   it. Its 12–13px type left a 16–20px tall target; this holds the type where
+   the Dart put it and grows only the hit area to the 24px floor. */
+@utility tap-24 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
 }
 
+/* The project's 44×44 target (T22) without growing the control: a clear
+   ::after centred on it, at least 44px each way, takes the taps. For compact
+   controls whose look is settled — a 36px chip, a 24px "See all", a 36px
+   heart. It sets no `position` (a heart pinned `absolute` in a card corner
+   must stay absolute), so pair it with `relative` on anything static. A
+   scroll container clips the overhang — `overflow-x: auto` clips y too — so
+   a scrolling rail needs vertical padding of at least half the shortfall.
+   Measured with elementFromPoint, not trusted: see T22 in PARITY-V2. */
 @utility tap-44 {
   &::after {
-    content: "";
-    width: max(100%, 44px);
-    height: max(100%, 44px);
+    content: '';
     position: absolute;
     top: 50%;
     left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
     translate: -50% -50%;
   }
 }
 
-@utility tap-24 {
-  align-items: center;
-  min-height: 1.5rem;
-  display: inline-flex;
+/* Type that sits directly on a photograph.
+   The onboarding screens used to darken the picture — a 25% wash plus a
+   gradient reaching full navy — purely so white text could sit on it. The
+   shadow does that job on the glyphs themselves: the photograph stays as
+   taken, and the copy carries its own legibility wherever it lands. Layered
+   rather than one blur, so it reads as depth on a light photo and as a halo
+   on a busy one, without ever looking like a box. */
+@utility on-photo {
+  /* Four stops: a tight contact shadow that separates the glyph from whatever
+     is directly behind it, then two halos that darken a small area around the
+     word. A single soft blur was not enough on a pale photograph, where small
+     white type all but vanished. */
+  text-shadow:
+    0 0 1px rgb(20 27 52 / 0.75),
+    0 1px 3px rgb(20 27 52 / 0.7),
+    0 3px 14px rgb(20 27 52 / 0.6),
+    0 10px 34px rgb(20 27 52 / 0.45);
 }
 
-@utility panel {
-  border: 1px solid var(--color-border-default);
-  background-color: var(--color-surface-card);
-  border-radius: 1rem;
+/* The same idea inverted, for a pale photograph.
+   White type cannot be rescued on a near-white picture — the welcome shot is
+   cream marble almost edge to edge — so that screen keeps the app's ink and
+   takes a light halo instead of a dark one. */
+@utility on-photo-ink {
+  text-shadow:
+    0 0 1px rgb(255 255 255 / 0.9),
+    0 1px 3px rgb(255 255 255 / 0.85),
+    0 3px 14px rgb(255 255 255 / 0.8),
+    0 10px 34px rgb(255 255 255 / 0.65);
+}
+
+/* The white blurred fade over the bottom of an onboarding photograph
+   (client, 2026-09-27): "a white background overlay over the background image
+   that starts from the bottom to the half screen with a white blurred
+   gradient". `PhotoFade` stacks the two layers below.
+
+   `--photo-fade-solid` is where, measured up from the fade's bottom edge, the
+   wash reaches 90% of the page ground. Default 50%: the fade covers the
+   photo's bottom half, so that is 90% at a quarter of the photo, 0 at half.
+   `photo-fade-copy` moves it to 8rem below the fade's top edge, for a fade
+   that sits behind copy — the copy then always stands on ≥90% white, however
+   tall it runs, and the 8rem above it is a long enough ramp to read as a fade
+   rather than an edge. */
+@utility photo-fade-blur {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  /* Blur strongest at the bottom, gone by the top edge: no hard blur line. */
+  -webkit-mask-image: linear-gradient(to top, black calc(var(--photo-fade-solid, 50%) * 0.6), transparent 100%);
+  mask-image: linear-gradient(to top, black calc(var(--photo-fade-solid, 50%) * 0.6), transparent 100%);
 }
 
 @utility photo-fade-wash {
+  /* Five stops, eased: a slow 100→90% under the copy, then a long S-curve to
+     nothing, so the ramp has no visible start or end. */
   background-image: linear-gradient(
     to top,
     var(--color-surface-white) 0%,
@@ -535,46 +408,658 @@
   );
 }
 
-@utility photo-fade-blur {
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(
-    to top,
-    black calc(var(--photo-fade-solid, 50%) * 0.6),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to top,
-    black calc(var(--photo-fade-solid, 50%) * 0.6),
-    transparent 100%
-  );
-}
-
 @utility photo-fade-copy {
   --photo-fade-solid: calc(100% - 8rem);
 }
 
-@utility on-photo {
-  text-shadow:
-    0 0 1px #141b34bf,
-    0 1px 3px #141b34b3,
-    0 3px 14px #141b3499,
-    0 10px 34px #141b3473;
+/* The app's one panel shape.
+   It was rebuilt by hand 71 times across 21 files in 12 padding variants — the
+   most-copied markup in the codebase, and the thing most likely to drift a
+   hairline or a radius apart. Padding stays at the call site, because a
+   settings row and a chart card genuinely want different insets; the shape
+   does not. `design-qa` #8 fails the build on a new hand-rolled copy. */
+@utility panel {
+  border-radius: 1rem;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-card);
 }
 
-@utility on-photo-ink {
-  text-shadow:
-    0 0 1px #ffffffe6,
-    0 1px 3px #ffffffd9,
-    0 3px 14px #ffffffcc,
-    0 10px 34px #ffffffa6;
+/* Section eyebrows and overlines: dark teal (6.57:1), 2026-09-25. */
+@utility eyebrow {
+  color: var(--color-eyebrow);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
+/* Flutter `DetailType` (quizMeta / quizBody): the detail pages' two sizes. */
+@utility detail-meta {
+  font-size: 0.8125rem;
+  line-height: calc(17 / 13);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@utility detail-body {
+  font-size: 1rem;
+  line-height: calc(21 / 16);
+  font-weight: 300;
+  letter-spacing: -0.2px;
+}
+
+/* The eyebrow at the onboarding meta size (13px), so an onboarding screen
+   does not gain a fourth type size for its overline. */
 @utility onb-eyebrow {
   color: var(--color-eyebrow);
   font-size: var(--text-onb-meta);
   line-height: var(--text-onb-meta--line-height);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+
+/* Type weight roles (2026-09-28, T41; spec: phases/INDEX.md "Feature round
+   5"). One weight per job so weight carries hierarchy: a screen's title is
+   Bold, its hero figure ExtraBold, section heads SemiBold, the names in a
+   list Medium, reading copy Light and the small print Regular. Roles set
+   the weight only — size, colour and tracking stay at the call site — and
+   replace the raw `font-*` weight classes (design-qa #12). Never combine a
+   role with a `font-*` weight on one element: the stylesheet order, not the
+   class order, would pick the winner. Mirrored in src/theme/type.ts. */
+@utility type-extra-light { font-weight: 200; }
+
+@utility type-display {
+  font-weight: 700;
+}
+@utility type-numeral {
+  font-weight: 800;
+}
+@utility type-section-title {
+  font-weight: 600;
+}
+@utility type-item-title {
+  font-weight: 500;
+}
+@utility type-row-figure {
+  font-weight: 600;
+}
+@utility type-button {
+  font-weight: 600;
+}
+@utility type-button-secondary {
+  font-weight: 500;
+}
+@utility type-eyebrow {
+  font-weight: 600;
+}
+@utility type-body {
+  font-weight: 300;
+}
+@utility type-supporting {
+  font-weight: 300;
+}
+@utility type-unit {
+  font-weight: 300;
+}
+@utility type-meta {
+  font-weight: 400;
+}
+
+/* Side notifications slide in from the edge they live on. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* A limit being passed: the chip lands with one small overshoot and the arrow
+   inside it rises once. No fill-mode, so reduced motion (which drops the
+   animation) and a finished animation look identical. */
+@keyframes over-nudge {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes over-rise {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .over-chip {
+    animation: over-nudge 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .over-chip > svg {
+    animation: over-rise 1400ms ease-in-out 520ms 2;
+  }
+}
+
+/* The stretch of a bar that is past its limit: the same hatch the SVG charts
+   draw, for the bars that are plain boxes. */
+.over-hatch {
+  background-color: color-mix(in srgb, var(--color-accent-graphic) 14%, white);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-accent-graphic) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+/* A day's ring on a metric page fills in once. Ends on its own style (the
+   dash set on the element), so nothing is held after it plays. */
+@keyframes insight-ring-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .insight-ring {
+    animation: insight-ring-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+}
+
+/* A metric row's bar grows from empty once, on arrival. */
+@keyframes insight-bar-in {
+  from {
+    width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .insight-bar {
+    animation: insight-bar-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+}
+
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ForkThis!'s chat (2026-09-17): a new turn rises a few pixels into place, and the
+   typing indicator's three dots pulse in sequence. Both sit behind
+   `motion-safe:` at the call site, so reduced motion gets still dots and
+   turns that simply appear. */
+@keyframes assistant-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes assistant-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* ForkThis! dictation (T43): the composer's listening bars rise and fall in
+   turn. Behind `motion-safe:` at the call site — under reduced motion the
+   bars stand still at their varied heights. */
+@keyframes assistant-level {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Every routed page settles in with a quiet fade and lift. Ported from
+   FadeThroughPageTransitionsBuilder in theme/page_transitions.dart: the app
+   took the platform default before, which meant a full-width slide on push
+   and — because most navigation there uses `go` rather than `push` — no
+   animation at all when replacing a route. Screens simply snapped.
+
+   The lift is 1.2% of the viewport, not a screen width: enough to give the
+   page a direction without making every tap feel like a journey. */
+@keyframes page-settle {
+  from {
+    transform: translateY(1.2dvh);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* The detail drawer's entrance. `_drawerPage` in router.dart: 260ms in on
+   easeOutCubic, from a full sheet-height below. */
+@keyframes drawer-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Fill mode `backwards`, never `both` or `forwards` (T18, 2026-09-27). A fill
+   that holds the final keyframe leaves `transform: translateY(0)` on the panel
+   for good, and any transform — even the identity — makes the panel the
+   containing block for `position: fixed` descendants. The detail page's
+   Save / ForkThis! footer was fixed, so it scrolled away with the content and
+   floated mid-sheet. `backwards` applies the first keyframe up front (no
+   flash before the entrance) and leaves no transform once it has played.
+   The footer is also `sticky` now, so it holds either way. Guarded by
+   src/styles/drawerMotion.test.ts. */
+.drawer-panel {
+  animation: drawer-in 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+}
+
+/* A page arriving through the shell: `FadeThroughPageTransitionsBuilder` in
+   page_transitions.dart. The incoming page fades over the first 70% and
+   glides a few pixels in on easeOutQuart; `backwards` for the reason
+   `.drawer-panel` gives, so no transform stays behind to capture fixed
+   descendants. */
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.route-in {
+  animation: route-in 380ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+}
+
+/* A hack or a recipe opening from its list: it rises into place rather than
+   sliding sideways, so a detail reads as going deeper, not as another tab.
+   The sheet it replaced (see drawerRoutes.ts) did the same from the bottom. */
+@keyframes route-in-detail {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.route-in-detail {
+  animation: route-in-detail 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-in,
+  .route-in-detail {
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .drawer-panel {
+    animation-name: modal-page-in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-panel {
+    animation: none;
+  }
+}
+
+/* The catalogue filter sheet (2026-09-17). Below md it rises from the bottom
+   edge like the detail drawer; from md to lg it is a right-hand drawer, so it
+   enters from the edge it lives on rather than from under the tab bar that
+   tablet does not have. */
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* `backwards` for the reason `.drawer-panel` gives: no transform may outlive
+   the entrance. */
+.filter-sheet-panel {
+  animation: drawer-in 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+}
+
+@media (min-width: 768px) {
+  .filter-sheet-panel {
+    animation-name: sheet-in-right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-sheet-panel {
+    animation: none;
+  }
+}
+
+/* Plain CSS, not `@utility`: Tailwind v4 does not accept an `@utility` block
+   inside `@media`, and the whole rule compiled to nothing.
+
+   `backwards` since T22 (2026-09-28), for the reason `.drawer-panel` gives.
+   Under `both` every page wrapper kept `transform: translateY(0)` for good,
+   so a `fixed` descendant was fixed to the page, not the viewport: the
+   ingredients screen's "Start cooking" bar sat at the end of a short page
+   instead of above the tab bar — only with motion on, since reduced motion
+   never had the transform. Sheets and the tour stay portalled regardless:
+   the transform still exists for the 260ms of the entrance. */
+.page-settle {
+  animation: page-settle 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-settle {
+    animation: none;
+  }
+}
+
+/* Onboarding redesign (2026-09-17). A questionnaire step or carousel slide
+   eases in from the side it came from — 16px, not a page width, so the
+   direction registers without the column feeling like it moved. Going back
+   flips the offset. The completion tick gets one small settle. Reduced
+   motion gets neither: content simply appears. */
+@keyframes onb-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--onb-shift, 16px));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes onb-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* `backwards`, not `both` (T22): each end keyframe is the element's own
+   style, so holding it added nothing but a transform that outlived the
+   entrance (and made the step a containing block for `fixed`). */
+.onb-step-in {
+  animation: onb-step-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.onb-step-back {
+  --onb-shift: -16px;
+}
+
+.onb-pop {
+  animation: onb-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+/* The progress fill grows to the new step (T05). Once, never looping. */
+.onb-progress-fill {
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-step-in,
+  .onb-pop {
+    animation: none;
+  }
+  .onb-progress-fill {
+    transition: none;
+  }
+}
+
+@layer base {
+  /* The app ground is brandCream, not backgroundBase: both AppShell and
+     AppPageScaffold set brandCream in the Dart. Using backgroundBase here
+     left a visible two-tone band below short pages. */
+  html {
+    /* Keeps the page from shifting sideways when a modal locks body scroll and
+       the scrollbar disappears. */
+    scrollbar-gutter: stable;
+    overflow-x: clip;
+    background-color: var(--color-brand-cream);
+  }
+  body {
+    /* App feel: no rubber-band or pull-to-refresh bounce on the page itself,
+       and no grey flash when a control is tapped. */
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--color-brand-cream);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* 2026-09-15 (Johnny): body text is Inter Light and set a little tighter.
+       Inherited, so any text without its own weight class reads as body; a
+       `font-*` or `tracking-*` class still wins. Web-only — see PARITY-V2
+       divergence 11. */
+    font-weight: 300;
+    /* Flutter `AppText`: -0.016em under 22px, and 17/13 to 20/15 lines
+       (2026-12-22, web matches Flutter). A size without its own leading
+       takes this one. */
+    letter-spacing: -0.016em;
+    line-height: 1.32;
+  }
+  /* Copy owns its case. A decorative heading/overline must not pass its
+     display casing down to helpers, field labels, or placeholders. Explicit
+     typography utilities can still style their own heading or badge. */
+  :where(p, label, legend, input, textarea, small) { text-transform: none; }
+  /* Never body text: these keep the Regular they inherited before. */
+  h1, h2, h3, h4, h5, h6, button, label, legend, th, dt, strong, b, select, summary {
+    font-weight: 400;
+  }
+  /* Borders are decorative here (all < 3.0 against their surface), so focus
+     never relies on one. Every focusable control gets a visible ring.
+
+     Navy since 2026-09-24: 10.89:1 on the off-white ground, where the old
+     deep orange was 5.3. A navy ring cannot be seen on a navy surface, so
+     anything inside one — the onboarding panel, the profile banner, a user
+     chat bubble, a navy button group — takes a white ring (11.27:1). */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  :where(.bg-primary, .bg-brand-navy, .bg-text-primary, [data-surface='dark']) :focus-visible {
+    outline-color: var(--color-on-primary);
+  }
+}
+
+
+/* Range sliders: primary fill to the thumb, a light line after it (2026-09-17;
+   navy since 2026-09-24). */
+@utility range-track {
+  appearance: none;
+  background: transparent;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(to right, var(--color-progress) var(--fill, 0%), var(--color-border-default) var(--fill, 0%));
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(to right, var(--color-progress) var(--fill, 0%), var(--color-border-default) var(--fill, 0%));
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    margin-top: -8px;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--color-progress);
+    border: 3px solid #fff;
+    box-sizing: border-box;
+  }
+  &::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--color-progress);
+    border: 3px solid #fff;
+    box-sizing: border-box;
+  }
+}
+
+/* The ForkThis mark orbits quietly at rest and quickens while answering. */
+.assistant-mark-orbit {
+  border: 1.5px solid var(--color-selected);
+  border-top-color: var(--color-accent);
+  border-right-color: transparent;
+  opacity: 0.75;
+}
+.assistant-mark[data-animated="true"] .assistant-mark-orbit { animation: assistant-orbit 12s linear infinite; }
+.assistant-mark[data-animated="true"] .assistant-mark-core { animation: assistant-breathe 5s ease-in-out infinite; }
+.assistant-mark[data-state="thinking"] .assistant-mark-orbit { animation-duration: 1.4s; }
+@keyframes assistant-orbit { to { transform: rotate(360deg); } }
+@keyframes assistant-breathe { 0%, 100% { transform: scale(0.9); opacity: 0.75; } 50% { transform: scale(1.06); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-mark .assistant-mark-orbit, .assistant-mark .assistant-mark-core { animation: none !important; }
+}
+
+/* Modal dialogs: keep scroll gestures from chaining to the page behind. ::backdrop
+   is not a scroll container, so it needs overflow hidden for the rule to apply. */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+
+/* App-like touch behaviour. Controls are not text to select or long-press;
+   content, inputs and everything else stay selectable. manipulation removes
+   the double-tap-zoom delay. */
+button, [role='button'], [role='tab'], nav a, summary, select {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* iOS zooms the page when a focused field is under 16px. On touch devices
+   fields are at least 16px so focusing one never jumps the layout. The big
+   numeral inputs (weight, check-in, quiz height) set their own size, all
+   above 16px, so they are left out or this rule would shrink them. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], .type-numeral), textarea, select {
+    font-size: max(1rem, 16px);
+  }
+}
+/* Installed (standalone) window: the OS owns the edges, so keep the document
+   from scrolling sideways or showing a text cursor on chrome. */
+@media (display-mode: standalone) {
+  html, body { overflow-x: clip; }
+}
+
+/* Home's three cards on a phone (Flutter HomeMindCards): each rises in just
+   after the one before, its picture pops, and one soft sheen crosses it. */
+@keyframes mind-card-in { from { opacity: 0; transform: translateY(22px) scale(0.92); } }
+@keyframes mind-art-in { from { opacity: 0; transform: translateY(14px) rotate(-10deg) scale(0.55); } }
+@keyframes mind-sheen { from { transform: translateX(-160%); } to { transform: translateX(320%); } }
+@keyframes reveal-rise { from { opacity: 0; transform: translateY(16px); } }
+.mind-sheen { transform: translateX(-160%); background: linear-gradient(to right, transparent, color-mix(in srgb, white 20%, transparent), transparent); }
+@media (max-width: 767px) {
+  .mind-art { opacity: var(--fade, 1); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .mind-card { animation: mind-card-in 560ms cubic-bezier(0.34, 1.3, 0.64, 1) calc(var(--i, 0) * 180ms) backwards; }
+  .mind-art { animation: mind-art-in 750ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 180ms + 210ms) backwards; }
+  .mind-sheen { animation: mind-sheen 525ms ease-in-out calc(var(--i, 0) * 180ms + 600ms) backwards; }
+  .plan-plate { animation: mind-card-in 330ms ease-out backwards; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-rise { animation: reveal-rise 600ms ease-out var(--rise-delay, 0ms) backwards; }
+}
+
+/* Nutrition-UI: keyframes our assistant (Melo) components use; forkthis-web names them assistant-*. */
+@keyframes assistant-swirl {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes melo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes melo-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@keyframes melo-level {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
 }

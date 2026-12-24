@@ -1,0 +1,246 @@
+/* The guest gate (2026-11-03, Johnny: "make the call to action more attractive
+   and with more motion").
+
+   Everything here lives inside `no-preference`: under reduced motion the gate
+   is the finished picture and nothing moves. Entrances fill `backwards` and
+   end on the element's own style, the rule tokens.css holds every entrance to
+   (a held last keyframe would leave a transform behind). The looping motion is
+   deliberately slow and small, and always starts after the entrance. */
+
+/* At rest the highlight waits off the button's left edge, invisible. */
+.gate-cta-shine {
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--color-on-primary) 30%, transparent), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gate-scrim {
+    animation: fade-in 240ms ease-out backwards;
+  }
+  .gate-sheet {
+    animation: gate-sheet-in 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .gate-dialog {
+    animation: gate-dialog-in 380ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* Text and benefit rows rise one after another; `--i` is the row. */
+  .gate-rise {
+    animation: gate-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(220ms + var(--i, 0) * 80ms);
+  }
+
+  /* The illustration: pieces arrive, then float. The float starts after the
+     arrival, so the two never fight over `transform`. */
+  .gate-float,
+  .gate-lock,
+  .gate-heart,
+  .gate-sparkle,
+  .gate-piece,
+  .gate-bar {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .gate-float {
+    animation:
+      gate-art-in 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(80ms + var(--i, 0) * 120ms) backwards,
+      gate-float 5.5s ease-in-out calc(720ms + var(--i, 0) * 120ms) infinite;
+  }
+  .gate-float-slow {
+    animation-duration: 640ms, 7.5s;
+  }
+  .gate-ring {
+    animation: gate-ring-draw 1200ms cubic-bezier(0.3, 0.7, 0.2, 1) 500ms backwards;
+  }
+  .gate-bar {
+    transform-origin: 0% 50%;
+    animation: gate-bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(700ms + var(--i, 0) * 120ms) backwards;
+  }
+  .gate-heart {
+    animation: gate-beat 2.6s ease-in-out 1.8s infinite;
+  }
+  .gate-lock {
+    animation:
+      gate-lock-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 420ms backwards,
+      gate-lock-bob 3.8s ease-in-out 1.3s infinite;
+  }
+  .gate-shackle {
+    transform-origin: 257px 50px;
+    animation: gate-shackle 3.8s ease-in-out 1.3s infinite;
+  }
+  .gate-sparkle {
+    animation: gate-twinkle 2.6s ease-in-out calc(var(--i, 0) * 520ms) infinite;
+  }
+  .gate-dot {
+    animation: gate-bob 4s ease-in-out calc(var(--i, 0) * 600ms) infinite;
+  }
+  .gate-piece {
+    animation: gate-drift 8s ease-in-out calc(var(--i, 0) * -700ms) infinite;
+  }
+
+  /* The button: a halo that breathes out of it, a highlight that sweeps across
+     it, and an arrow that leans forward. Three small loops, offset so they
+     never land together. */
+  .gate-cta-halo {
+    animation: gate-halo 2.8s ease-out 1.8s infinite;
+  }
+  .gate-cta-shine {
+    animation: gate-shine 4.2s ease-in-out 1.6s infinite;
+  }
+  .gate-cta-arrow {
+    animation: gate-nudge 1.8s ease-in-out 1.2s infinite;
+  }
+}
+
+@keyframes gate-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes gate-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+@keyframes gate-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes gate-art-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+@keyframes gate-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes gate-ring-draw {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes gate-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes gate-beat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  10% {
+    transform: scale(1.28);
+  }
+  20% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.16);
+  }
+}
+@keyframes gate-lock-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.6) rotate(-14deg);
+  }
+}
+@keyframes gate-lock-bob {
+  0%,
+  30%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  8% {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+  16% {
+    transform: translateY(0) rotate(5deg);
+  }
+  24% {
+    transform: translateY(-1px) rotate(-2deg);
+  }
+}
+@keyframes gate-shackle {
+  0%,
+  35%,
+  100% {
+    transform: rotate(0);
+  }
+  12% {
+    transform: rotate(-18deg);
+  }
+  22% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes gate-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+@keyframes gate-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes gate-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  50% {
+    transform: translate(3px, -7px) rotate(16deg);
+  }
+}
+@keyframes gate-halo {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  65%,
+  100% {
+    opacity: 0;
+    transform: scale(1.05, 1.28);
+  }
+}
+@keyframes gate-shine {
+  0%,
+  60%,
+  100% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  85% {
+    transform: translateX(330%) skewX(-18deg);
+  }
+}
+@keyframes gate-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
