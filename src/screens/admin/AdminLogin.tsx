@@ -96,7 +96,7 @@ export function AdminLoginScreen() {
               setPasswordError(undefined);
             }}
             aside={
-              <Link to={ROUTES.adminForgotPassword} className="text-xs type-button text-brand-navy underline decoration-border-default underline-offset-2">
+              <Link to={ROUTES.adminForgotPassword} className="text-xs type-button text-brand-navy">
                 Forgot password?
               </Link>
             }
