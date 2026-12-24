@@ -635,6 +635,31 @@ export function useImageStudio({
     [onUsePhoto, onClose, selectedTurn?.title],
   );
 
+  /** Reopen a saved conversation. Requests that were still running are marked interrupted. */
+  const restore = useCallback((saved: { turns: StudioTurn[]; selectedId: string | null }) => {
+    run.current += 1;
+    requests.current.clear();
+    chatSession.current = null;
+    setTurns(
+      saved.turns.map((t) => ({
+        ...t,
+        options: t.options.map((o) =>
+          o.state === "pending"
+            ? { ...o, state: "failed" as const, error: "This request was interrupted. Ask again to retry." }
+            : o,
+        ),
+      })),
+    );
+    setSelectedId(saved.selectedId);
+    setEditing(false);
+    setText("");
+    setClarification(null);
+    setBriefing([]);
+    setStarted(true);
+    setError(null);
+    setPendingText("");
+  }, []);
+
   return {
     config,
     modelKey,
@@ -670,6 +695,8 @@ export function useImageStudio({
     retry,
     stopWaiting,
     reset,
+    restore,
+    selectedId,
     saveOption,
     approveOption,
     useTemporary,

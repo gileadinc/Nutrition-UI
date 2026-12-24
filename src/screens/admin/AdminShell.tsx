@@ -57,6 +57,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
         also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
       },
       { label: "Review", icon: "task", to: ROUTES.adminReview },
+      { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
       { label: "Support", icon: "flag", to: ROUTES.adminSupport },
       { label: "Settings", icon: "settingsGear", to: ROUTES.adminSettings },
     ],
@@ -69,9 +70,6 @@ const CREATE_TO = `${ROUTES.adminCatalogue}?create=1`;
 /** The jobs an editor repeats most, after "Create content". ForkStudio views are chosen with `?view=`. */
 const QUICK_ACTIONS: { label: string; icon: IconName; to: string }[] = [
   { label: "Generate images", icon: "sparkles", to: `${ROUTES.adminCatalogue}?view=image-studio` },
-  { label: "Upload an image", icon: "arrowUpSmall", to: `${ROUTES.adminCatalogue}?view=library` },
-  { label: "Bulk import", icon: "folderAdd", to: `${ROUTES.adminCatalogue}?view=bulk` },
-  { label: "Add a restaurant", icon: "restaurant", to: ROUTES.adminCatalogueNew("restaurants") },
 ];
 
 const within = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);

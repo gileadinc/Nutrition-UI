@@ -1,183 +1,363 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RestaurantPreset } from "@/lib/api/endpoints/adminImages";
-import { Button, Input, Select } from "../primitives";
-import { StudioModal } from "./StudioModal";
-import { angleFromPreset, COMPOSITION_VARIANTS, compileStudioPrompt, type FoodAngle, type VisualBrief } from "./studioBrief";
-import { PRESETS } from "./studioData";
+import { compileStudioPrompt, resolveBrief, type VisualBrief } from "./studioBrief";
+import { ANGLE_BY_FOOD, BACKDROP, BACKDROP_NAME, newRestaurantPrompt } from "./promptSystem/buildPrompt";
+import {
+  allRestaurants,
+  approveRestaurant,
+  customRestaurants,
+  removeRestaurant,
+  saveDraft,
+} from "./promptSystem/restaurantStore";
 
-interface Row {
-  key: string;
-  name: string;
-  angle?: FoodAngle;
-  packaging?: string;
-}
+const resolveAngle = (foodType: string) =>
+  ANGLE_BY_FOOD[foodType] === "horizontal" ? ("eye_level_0deg" as const) : ("overhead_90deg" as const);
+/** The recipe example the rules tab compiles. */
+const RECIPE = {
+  name: "Lemon-herb salmon plate",
+  text: "Lemon-herb salmon plate — crispy-skin salmon fillet with dill and lemon zest, tri-color quinoa, blistered cherry tomatoes, charred asparagus",
+};
+const VARIANTS = ["Balanced", "Tighter crop", "More space", "Softer shadow"];
+const VIEWS = { fast_hack: "Restaurants", add: "Add restaurant", recipe: "Recipe rules" } as const;
+const FIELD = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal";
+const PILL = "rounded-full border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40";
 
-/** A read-only look at the prompt the Studio would send for a restaurant or a recipe. It never calls the image service. */
+/**
+ * Restaurant prompts (the admin handoff's prompt system, 2026-12-23): packaging records bundled with
+ * the app plus restaurants added in this browser, a preview of the compiled prompt, an "Add
+ * restaurant" flow that drafts records with a chat model, and the recipe rules.
+ */
 export function RestaurantPrompts({
-  presets,
-  onUse,
   onClose,
+  onUse,
 }: {
-  presets: RestaurantPreset[];
-  /** Load the restaurant into the studio's composer. */
-  onUse?: (restaurantKey: string, dish: string) => void;
+  /** Kept for callers; the packaging records come from the prompt system. */
+  presets?: RestaurantPreset[];
   onClose: () => void;
+  /** Fill the Image Studio with this restaurant and dish. */
+  onUse?: (key: string | undefined, dish: string) => void;
 }) {
-  const rows: Row[] = useMemo(() => {
-    if (presets.length > 0) {
-      return presets.map((p) => ({ key: p.key, name: (p.displayName ?? p.key).replace(/\s+Style$/i, ""), angle: angleFromPreset(p.defaultCameraAngle), packaging: p.packagingType }));
-    }
-    // The studio config hasn't loaded: show the packaging notes bundled with the console instead.
-    return PRESETS.map((p) => ({ key: "", name: p.name, packaging: p.packaging }));
-  }, [presets]);
-
-  const [view, setView] = useState<"fast_hack" | "recipe">("fast_hack");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [view, setView] = useState<keyof typeof VIEWS>("fast_hack");
   const [search, setSearch] = useState("");
-  const [pick, setPick] = useState(rows[0]?.name ?? "");
+  const [key, setKey] = useState("");
   const [dish, setDish] = useState("");
-  const [angle, setAngle] = useState<"" | FoodAngle>("");
+  const [visible, setVisible] = useState("");
   const [variant, setVariant] = useState(0);
-  const [copied, setCopied] = useState("");
+  const [status, setStatus] = useState("");
+  const [name, setName] = useState("");
+  const [foods, setFoods] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [, setRevision] = useState(0);
 
-  const list = rows.filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const selected = rows.find((r) => r.name === pick) ?? list[0];
-  const camera: FoodAngle = angle || (view === "fast_hack" ? (selected?.angle ?? "eye_level_0deg") : "overhead_90deg");
-  const dishName = dish.trim() || (view === "recipe" ? "Lemon-herb salmon with quinoa" : "Signature item");
-  const brief: VisualBrief =
+  const records = allRestaurants()
+    .filter((r) => r.status === "active")
+    .flatMap((r) => r.items.map((item) => ({ key: `${r.id}/${item.id}`, restaurantId: r.id, source: r.name, item })));
+  const list = records.filter((record) =>
+    `${record.source} ${record.item.name}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const selected = list.find((record) => record.key === key) ?? list[0];
+  const defaultDish = selected?.item.name.replace(/\s*\([^)]*\)\s*$/, "") ?? "";
+
+  const resolved = view === "recipe" ? resolveBrief({ kind: "recipe", text: RECIPE.text, presetAngle: "overhead_90deg" }) : undefined;
+  const brief: VisualBrief | undefined =
     view === "recipe"
-      ? { kind: "recipe", dish: dishName, visibleDetails: "", cameraAngle: camera, background: "#FFFFFF", vessel: "plain_dishware" }
-      : { kind: "fast_hack", dish: dishName, restaurant: selected?.name, visibleDetails: "", cameraAngle: camera, background: "#FFFFFF", vessel: "clear_unbranded_packaging" };
-  const prompt = compileStudioPrompt(brief, variant);
+      ? resolved && "brief" in resolved
+        ? resolved.brief
+        : undefined
+      : view === "fast_hack" && selected
+        ? {
+            kind: "fast_hack",
+            dish: dish.trim() || defaultDish,
+            visibleDetails: visible.trim(),
+            restaurant: selected.source,
+            foodType: selected.item.foodType,
+            packaging: selected.item.packaging,
+            cameraAngle: resolveAngle(selected.item.foodType),
+            background: BACKDROP,
+            vessel: "clear_unbranded_packaging",
+          }
+        : undefined;
+  const prompt = brief ? compileStudioPrompt(brief, variant) : "";
+  const drafts = view === "add" ? customRestaurants() : [];
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    const previous = document.activeElement;
+    if (typeof node.showModal === "function") node.showModal();
+    else node.setAttribute("open", "");
+    node.querySelector("button")?.focus();
+    return () => {
+      if (node.open && typeof node.close === "function") node.close();
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, []);
+
+  async function copy(text: string, done: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(done);
+    } catch {
+      setStatus("Couldn’t copy automatically. Select the text and copy it manually.");
+    }
+  }
+  const refresh = (message: string) => {
+    setStatus(message);
+    setRevision((value) => value + 1);
+  };
 
   return (
-    <StudioModal title="Restaurant prompts" icon="restaurantMenu" onClose={onClose} size="lg" initialFocus="#restaurant-prompt-search">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-        <p className="text-sm text-text-secondary">
-          Read-only. This previews the prompt the studio compiles from a restaurant’s preset and a dish name; it doesn’t generate an image. Chain names and logos are never drawn.
+    <dialog
+      ref={dialog}
+      aria-labelledby="restaurant-prompts-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[min(62rem,calc(100%-2rem))] max-w-none overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-brand-navy shadow-xl backdrop:bg-slate-950/40"
+    >
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+        <h2 className="text-lg font-bold" id="restaurant-prompts-title">
+          Restaurant prompts
+        </h2>
+        <button type="button" onClick={onClose} className="rounded-full border border-slate-200 px-3 py-1.5 text-sm font-semibold">
+          Close
+        </button>
+      </header>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-slate-600">
+          Packaging presets bundled with the app, plus restaurants you add in this browser. Previewing a prompt does not
+          generate an image. Check packaging against a real photo before relying on it.
         </p>
-        <div role="group" aria-label="Prompt type" className="flex gap-2">
-          {(["fast_hack", "recipe"] as const).map((k) => (
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((kind) => (
             <button
-              key={k}
+              key={kind}
               type="button"
-              aria-pressed={view === k}
+              aria-pressed={view === kind}
+              className="rounded-full border border-slate-200 px-3 py-2 text-sm font-semibold aria-pressed:bg-brand-navy aria-pressed:text-white"
               onClick={() => {
-                setView(k);
-                setCopied("");
+                setView(kind);
+                setStatus("");
               }}
-              className="rounded-full border border-border-default px-3 py-1.5 text-sm font-semibold text-brand-navy aria-pressed:border-[var(--admin-selected)] aria-pressed:bg-[var(--admin-selected)] aria-pressed:text-white"
             >
-              {k === "fast_hack" ? "Fast Hacks" : "Recipe rules"}
+              {VIEWS[kind]}
             </button>
           ))}
         </div>
 
-        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-2">
-            {view === "fast_hack" ? (
-              <>
-                <label htmlFor="restaurant-prompt-search" className="block text-sm font-semibold text-text-primary">
-                  Find a restaurant
-                </label>
-                <Input id="restaurant-prompt-search" value={search} onChange={(e) => { setSearch(e.target.value); setCopied(""); }} placeholder="Search restaurants" />
-                <ul className="max-h-80 space-y-1 overflow-auto" aria-label="Restaurants">
-                  {list.map((r) => (
-                    <li key={r.name}>
+        {view === "add" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              1. Enter the restaurant and its foods. 2. Copy the drafting prompt into ChatGPT or Gemini, with packaging
+              photos if you have them. 3. Paste the answer back. 4. Check it, then approve.
+            </p>
+            <label className="block text-sm font-semibold">
+              Restaurant name
+              <input className={FIELD} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Foods, one per line
+              <textarea className={FIELD} rows={3} value={foods} onChange={(e) => setFoods(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              className={PILL}
+              disabled={!name.trim() || !foods.trim()}
+              onClick={() =>
+                copy(newRestaurantPrompt(name, foods.split("\n").filter((f) => f.trim())), "Drafting prompt copied.")
+              }
+            >
+              Copy drafting prompt
+            </button>
+            <label className="block text-sm font-semibold">
+              Paste the answer
+              <textarea className={`${FIELD} font-mono`} rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              className={PILL}
+              disabled={!answer.trim()}
+              onClick={() => {
+                try {
+                  const draft = saveDraft(answer);
+                  setAnswer("");
+                  refresh(`Saved ${draft.name} as a draft.`);
+                } catch (error) {
+                  setStatus(error instanceof SyntaxError ? "That isn’t valid JSON. Paste the whole answer." : (error as Error).message);
+                }
+              }}
+            >
+              Save draft
+            </button>
+            <ul className="space-y-2">
+              {drafts.map((r) => (
+                <li key={r.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong>{r.name}</strong>
+                    <span className="text-slate-600">{r.status === "draft" ? "Draft" : "Approved"}</span>
+                    {r.status === "draft" && (
                       <button
                         type="button"
-                        aria-pressed={r.name === selected?.name}
+                        className={`${PILL} ml-auto`}
                         onClick={() => {
-                          setPick(r.name);
-                          setCopied("");
+                          approveRestaurant(r.id);
+                          refresh(`${r.name} approved.`);
                         }}
-                        className="w-full rounded-lg border border-border-default p-2 text-left text-sm aria-pressed:border-[var(--admin-selected)] aria-pressed:bg-[var(--admin-icon-well)]"
                       >
-                        <span className="block font-semibold text-text-primary">{r.name}</span>
-                        {r.packaging && <span className="block truncate text-xs text-text-secondary">{r.packaging}</span>}
+                        Approve {r.name}
                       </button>
-                    </li>
-                  ))}
-                </ul>
-                {list.length === 0 && (
-                  <p role="status" className="text-sm text-text-secondary">
-                    No matching restaurants.
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-text-secondary">Recipe rules: plain white ceramic dishware, no takeout packaging. Sandwiches and burgers are shot at eye level; bowls, soups, salads and plates overhead.</p>
-            )}
+                    )}
+                    <button
+                      type="button"
+                      className={`${PILL} ${r.status === "draft" ? "" : "ml-auto"}`}
+                      onClick={() => {
+                        removeRestaurant(r.id);
+                        refresh(`${r.name} removed.`);
+                      }}
+                    >
+                      Remove {r.name}
+                    </button>
+                  </div>
+                  <ul className="mt-2 space-y-1">
+                    {r.items.map((i) => (
+                      <li key={i.id}>
+                        <span className="font-semibold">{i.name}</span> ({i.foodType}): {i.packaging}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <section aria-label="Compiled prompt" className="min-w-0 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-text-primary">
-                Dish name
-                <Input value={dish} onChange={(e) => { setDish(e.target.value); setCopied(""); }} placeholder={view === "recipe" ? "Lemon-herb salmon with quinoa" : "Signature item"} className="mt-1" />
-              </label>
-              <label className="block text-xs font-semibold text-text-primary">
-                Camera
-                <Select value={angle} onChange={(e) => { setAngle(e.target.value as "" | FoodAngle); setCopied(""); }} className="mt-1">
-                  <option value="">{view === "fast_hack" ? "Preset default" : "Overhead (recipes)"}</option>
-                  <option value="overhead_90deg">90° overhead</option>
-                  <option value="eye_level_0deg">0° eye level</option>
-                </Select>
-              </label>
+        ) : (
+          <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-2">
+              {view === "fast_hack" ? (
+                <>
+                  <label className="block text-sm font-semibold" htmlFor="restaurant-prompt-search">
+                    Find a restaurant meal
+                  </label>
+                  <input
+                    id="restaurant-prompt-search"
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setStatus("");
+                    }}
+                    placeholder="Search restaurant or food"
+                    className={FIELD}
+                  />
+                  <ul className="max-h-80 space-y-1 overflow-auto">
+                    {list.map((record) => (
+                      <li key={record.key}>
+                        <button
+                          type="button"
+                          aria-pressed={record.key === selected?.key}
+                          onClick={() => {
+                            setKey(record.key);
+                            setDish("");
+                            setVisible("");
+                            setStatus("");
+                          }}
+                          className="w-full rounded-lg border border-slate-200 p-2 text-left text-sm aria-pressed:border-brand-navy aria-pressed:bg-slate-100"
+                        >
+                          <span className="block text-xs text-slate-600">{record.source}</span>
+                          {record.item.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {!list.length && (
+                    <p role="status" className="text-sm text-slate-600">
+                      No matching restaurant meals.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-slate-600">
+                  Recipe example: {RECIPE.name}. Burgers, sandwiches and tacos are shot from the side; bowls, soups, salads
+                  and plates are shot overhead.
+                </p>
+              )}
             </div>
-            <p className="text-sm text-text-secondary">
-              Pure white background · {camera === "overhead_90deg" ? "90° overhead" : "0° eye level"} · {view === "recipe" ? "White dishware" : "Clear, unbranded packaging"}
-              {view === "fast_hack" && selected?.packaging ? ` · Preset packaging note: ${selected.packaging}` : ""}
-            </p>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label htmlFor="restaurant-prompt-variant">Option</label>
-              <Select id="restaurant-prompt-variant" value={variant} onChange={(e) => { setVariant(Number(e.target.value)); setCopied(""); }} className="!w-auto">
-                {COMPOSITION_VARIANTS.map((name, i) => (
-                  <option key={name} value={i}>
-                    {i + 1}. {name}
-                  </option>
-                ))}
-              </Select>
-              <div className="ml-auto flex gap-2">
-                {onUse && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      onUse(view === "fast_hack" ? (presetKey(presets, selected)) : "", dish.trim());
-                      onClose();
+            {brief && (
+              <section aria-label="Compiled prompt" className="min-w-0 space-y-3">
+                <h3 className="font-semibold">{brief.dish}</h3>
+                <p className="text-sm text-slate-600">
+                  {BACKDROP_NAME === "white" ? "White" : "Grey"} {BACKDROP} background ·{" "}
+                  {brief.cameraAngle === "overhead_90deg" ? "90° overhead" : "0° eye level"}
+                </p>
+                {view === "fast_hack" && (
+                  <label className="block text-sm font-semibold">
+                    Dish name
+                    <input className={FIELD} value={dish} placeholder={defaultDish} onChange={(e) => setDish(e.target.value)} />
+                  </label>
+                )}
+                {view === "fast_hack" && (
+                  <label className="block text-sm font-semibold">
+                    Visible ingredients
+                    <textarea
+                      className={FIELD}
+                      rows={2}
+                      value={visible}
+                      placeholder="Sesame bun, two beef patties, cheese, pickles"
+                      onChange={(e) => {
+                        setVisible(e.target.value);
+                        setStatus("");
+                      }}
+                    />
+                  </label>
+                )}
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <label htmlFor="restaurant-prompt-variant">Option</label>
+                  <select
+                    id="restaurant-prompt-variant"
+                    className="rounded-lg border border-slate-300 p-2"
+                    value={variant}
+                    onChange={(event) => {
+                      setVariant(Number(event.target.value));
+                      setStatus("");
                     }}
                   >
-                    Use in the studio
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="copy"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(prompt);
-                      setCopied("Prompt copied.");
-                    } catch {
-                      setCopied("Couldn’t copy automatically. Select the prompt and copy it manually.");
-                    }
-                  }}
-                >
-                  Copy prompt
-                </Button>
-              </div>
-            </div>
-            <pre className="whitespace-pre-wrap break-words rounded-lg border border-border-default bg-[var(--color-background-warm)] p-3 text-xs leading-relaxed text-text-primary">{prompt}</pre>
-            <p role="status" className="text-xs text-text-secondary">
-              {copied}
-            </p>
-          </section>
-        </div>
+                    {VARIANTS.map((label, index) => (
+                      <option key={label} value={index}>
+                        {index + 1}. {label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="ml-auto flex flex-wrap gap-2">
+                    {onUse && view === "fast_hack" && selected && (
+                      <button
+                        type="button"
+                        className={PILL}
+                        onClick={() => {
+                          onUse(undefined, [brief.dish, brief.visibleDetails].filter(Boolean).join(" — "));
+                          onClose();
+                        }}
+                      >
+                        Use in studio
+                      </button>
+                    )}
+                    <button type="button" className={PILL} onClick={() => copy(prompt, "Prompt copied.")}>
+                      Copy prompt
+                    </button>
+                  </span>
+                </div>
+                <pre className="whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed">
+                  {prompt}
+                </pre>
+              </section>
+            )}
+          </div>
+        )}
+        <p role="status" className="text-xs text-slate-600">
+          {status}
+        </p>
       </div>
-    </StudioModal>
+    </dialog>
   );
 }
-
-const presetKey = (presets: RestaurantPreset[], row: Row | undefined) => presets.find((p) => (p.displayName ?? p.key).replace(/\s+Style$/i, "") === row?.name)?.key ?? "";

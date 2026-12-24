@@ -34,6 +34,8 @@ export function crumbsFor(pathname: string, search = ""): Crumb[] {
       return [{ label: "Analyse" }, { label: "Debugging" }];
     case "review":
       return second ? [{ label: "Review", to: ROUTES.adminReview }, { label: "Item" }] : [{ label: "Review" }];
+    case "feedback":
+      return [{ label: "Manage" }, { label: "Feedback" }];
     case "support":
       return [{ label: "Support" }];
     case "settings":

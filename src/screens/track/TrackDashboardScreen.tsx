@@ -11,6 +11,7 @@ import { profileApi } from "@/lib/api";
 import { TodayLog } from "@/components/Track/Dashboard";
 import { EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
 import { useLogSheet } from "@/components/Track/LogSheet";
+import { WelcomeBack } from "@/components/Home/WelcomeBack";
 import { useIsDesktop, useNow } from "@/lib/hooks";
 import { GOAL_LABEL, isoDate } from "@/lib/nutrition";
 import {
@@ -133,6 +134,7 @@ export function TrackDashboardScreen() {
             guest={guest}
             avatarSeed={guest ? "" : (firstNameOf(profile) ?? "")}
           />
+          <WelcomeBack className="mb-6 mt-3" />
           {!recorded && <EmptyOverview recorded={false} open={(flow) => logs.open(flow)} />}
         </div>
         {recorded && (

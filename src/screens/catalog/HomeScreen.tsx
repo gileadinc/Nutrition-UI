@@ -19,6 +19,7 @@ import {
 import { PAGE_TITLE } from "@/components/styles";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
 import { HomeTour } from "@/components/Home/HomeTour";
+import { WelcomeBack } from "@/components/Home/WelcomeBack";
 import {
   CookSheet,
   HomeBoxes,
@@ -112,7 +113,8 @@ const recipeMatches = (r: RecipeVM, chip: string) => {
   }
 };
 
-const TOUR_KEY = "forkthis.homeTourDone";
+// v2: the earlier four-step tour used "forkthis.homeTourDone"; closing it must not hide this one.
+const TOUR_KEY = "forkthis.homeTourDone.v2";
 const tourDone = () => {
   try {
     return window.localStorage.getItem(TOUR_KEY) === "1";
@@ -330,13 +332,14 @@ export function HomeScreen() {
     () => true,
     () => false,
   );
-  // As in forkthis-web, the tour starts by itself on a phone for anyone who has not finished or
-  // skipped it; `?tour=1` starts it at any width.
+  // The tour starts by itself on a first visit: for a guest, or for an account that has not
+  // finished it (the backend's guidance flag). `?tour=1` (after the quiz or sign-in) replays it.
+  const guidanceTour = home.signedIn.data?.guidance?.showQuickTour ?? false;
+  const firstVisit = session.ready && (session.isSignedIn ? guidanceTour : true);
   const showTour =
     mounted &&
     !dismissed &&
-    !tourDone() &&
-    (params.get("tour") === "1" || (!desktop && !params.has("log")));
+    (params.get("tour") === "1" || (firstVisit && !tourDone() && !params.has("log")));
 
   const hacks = useMemo(
     () => (hacksRes.data?.items ?? []).map((h) => toHackVM(h)),
@@ -415,6 +418,7 @@ export function HomeScreen() {
         </>
       )}
 
+      <WelcomeBack className="max-md:mb-6 md:mt-6" />
       <div ref={gridRef}>
         <BentoGrid className="mt-7 md:mt-6">
           <BentoCell className={cn(roomy && "lg:col-span-9")}>

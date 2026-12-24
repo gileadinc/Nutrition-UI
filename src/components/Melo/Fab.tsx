@@ -188,6 +188,7 @@ export function MeloLayer() {
         )}
         <button
           ref={trigger}
+          data-tour="ask"
           type="button"
           hidden={hidden}
           onClick={() => (open ? meloActions.close() : setMenuAt(menuOpen ? null : pathname))}

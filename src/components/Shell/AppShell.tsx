@@ -14,6 +14,14 @@ import { PILL } from "@/components/styles";
 import { MeloLayer } from "@/components/Melo";
 import { LogSheetHost, useLogSheet, type LogTab } from "@/components/Track/LogSheet";
 
+/** Which first-run tour stop each tab is. */
+const TOUR_STOP: Record<string, string> = {
+  "/fast-hacks": "hack",
+  "/recipes": "cook",
+  "/track": "track",
+  "/you": "profile",
+};
+
 export const MAIN_TABS: { label: string; icon: IconName; path: string }[] = [
   { label: "Home", icon: "tabHome", path: "/home" },
   { label: "HackThis!", icon: "hamburger", path: "/fast-hacks" },
@@ -226,6 +234,7 @@ function RailTab({ tab, collapsed }: { tab: (typeof MAIN_TABS)[number]; collapse
   return (
     <NavLink
       to={tab.path}
+      data-tour={TOUR_STOP[tab.path]}
       aria-label={collapsed ? tab.label : undefined}
       title={collapsed ? tab.label : undefined}
       className={({ isActive }) =>
@@ -355,6 +364,7 @@ function TabButton({ tab }: { tab: (typeof MAIN_TABS)[number] }) {
   return (
     <NavLink
       to={tab.path}
+      data-tour={TOUR_STOP[tab.path]}
       title={tab.label}
       className="relative flex size-full flex-col items-center justify-center rounded-xl"
     >

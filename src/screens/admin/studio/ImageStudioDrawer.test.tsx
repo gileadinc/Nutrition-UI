@@ -108,7 +108,7 @@ describe("ImageStudioDrawer", () => {
     expect(images.preview).toHaveBeenCalledTimes(4);
     const first = images.preview.mock.calls[0][0];
     expect(first).toMatchObject({ cameraAngle: "eye_level_0deg", entityType: "fast_hack", assetType: "fast_hack", title: "Crispy chicken sandwich" });
-    expect(first.customPrompt).toMatch(/unbranded/);
+    expect(first.customPrompt).toMatch(/completely blank: no logo/);
     expect(new Set(images.preview.mock.calls.map((c) => c[0].customPrompt)).size).toBe(4);
 
     images.preview.mockResolvedValueOnce(preview(2));

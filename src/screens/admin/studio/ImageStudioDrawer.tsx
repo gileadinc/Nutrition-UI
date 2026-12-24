@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lockBodyScroll } from "@/lib/hooks/scrollLock";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
@@ -8,30 +9,45 @@ import { Button, Notice } from "../primitives";
 import { RestaurantPrompts } from "./RestaurantPrompts";
 import { StudioComposer } from "./StudioComposer";
 import { StudioInspector } from "./StudioInspector";
-import { StudioModal } from "./StudioModal";
+import { StudioHistorySidebar, newConversationId, useStudioHistory } from "./StudioHistory";
 import { StudioStream } from "./StudioStream";
 import { matchPreset } from "./studioSession";
+import { BACKDROP, BACKDROP_NAME } from "./promptSystem/buildPrompt";
 import { useImageStudio, type StudioSeed } from "./useImageStudio";
 
 /** Ready-made starting points, from the handoff's quick presets. They only fill the composer. */
-const QUICK_STARTS: { label: string; sub: string; kind: "fast_hack" | "recipe"; chain?: string; text: string }[] = [
+const QUICK_STARTS: {
+  label: string;
+  sub: string;
+  tag: string;
+  img: string;
+  kind: "fast_hack" | "recipe";
+  chain?: string;
+  text: string;
+}[] = [
   {
-    label: "Chipotle carnitas bowl",
-    sub: "90° overhead · bowl",
+    label: "Chipotle Carnitas Bowl",
+    sub: "Fibre Bowl · No Logos",
+    tag: "90° Overhead",
+    img: "/img/dishes-white/chipotle-chicken-bowl",
     kind: "fast_hack",
     chain: "Chipotle",
     text: "High-protein double carnitas burrito bowl — cilantro-lime rice, black beans, braised pork carnitas, roasted chili-corn salsa, diced tomato salsa, guacamole",
   },
   {
-    label: "Chick-fil-A deluxe sandwich",
-    sub: "0° eye level · sandwich",
+    label: "Chick-fil-A Deluxe",
+    sub: "Wax Pouch · Brioche",
+    tag: "0° Side View",
+    img: "/img/dishes-2026-11/spicy-chicken-sandwich",
     kind: "fast_hack",
     chain: "Chick-fil-A",
     text: "Crispy chicken deluxe sandwich — pressure-cooked chicken breast on a toasted brioche bun, Colby-Jack cheese, two dill pickle slices, lettuce, tomato",
   },
   {
-    label: "Lemon-herb salmon plate",
-    sub: "90° overhead · plate",
+    label: "Lemon-Herb Salmon Plate",
+    sub: "Ceramic Plate · Quinoa",
+    tag: "90° Overhead",
+    img: "/img/dishes-white/lemon-herb-salmon",
     kind: "recipe",
     text: "Pan-seared lemon-herb salmon with quinoa — crispy-skin salmon fillet with dill and lemon zest, tri-color quinoa, blistered cherry tomatoes, charred asparagus",
   },
@@ -55,6 +71,9 @@ export function ImageStudioDrawer({
 }) {
   const studio = useImageStudio({ open, seed, onUsePhoto, onClose });
   const [prompts, setPrompts] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversationId, setConversationId] = useState(newConversationId);
+  const history = useStudioHistory(conversationId, studio.turns, studio.selectedId);
   const scroller = useRef<HTMLDivElement>(null);
   const { turns, generating, started, selected } = studio;
 
@@ -71,36 +90,51 @@ export function ImageStudioDrawer({
 
   return (
     <>
-      <StudioModal
-        title="Image Studio"
-        icon="camera"
+      <StudioScreen
         onClose={onClose}
-        closeLabel={onUsePhoto ? "Back to the dish" : "Close"}
-        initialFocus="textarea"
+        closeLabel={onUsePhoto ? "Back to the dish" : "Back to Content"}
+        history={
+          <StudioHistorySidebar
+            open={showHistory}
+            onClose={() => setShowHistory(false)}
+            conversations={history.conversations}
+            storageError={history.storageError}
+            activeId={conversationId}
+            busy={generating}
+            onNew={() => {
+              studio.reset();
+              setConversationId(newConversationId());
+              setShowHistory(false);
+            }}
+            onOpen={(saved) => {
+              studio.restore({ turns: saved.turns, selectedId: saved.selectedId });
+              setConversationId(saved.id);
+              setShowHistory(false);
+            }}
+          />
+        }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="restaurantMenu" onClick={() => setPrompts(true)}>
+            <button
+              type="button"
+              onClick={() => setPrompts(true)}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50"
+            >
               Restaurant prompts
-            </Button>
-            {started && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="refresh"
-                disabled={generating}
-                onClick={() => {
-                  if (turns.length && !window.confirm("Start a new brief? The current options stay only if you saved them to the library or approved them.")) return;
-                  studio.reset();
-                }}
-              >
-                New brief
-              </Button>
-            )}
+            </button>
+            <button
+              type="button"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory(true)}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 md:hidden"
+            >
+              Chat history
+            </button>
           </>
         }
       >
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-background-warm)]/40">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-6 sm:px-8">
               <div className="mx-auto max-w-[56rem] space-y-7">
                 {studio.configError && (
@@ -121,11 +155,7 @@ export function ImageStudioDrawer({
                   </div>
                 )}
 
-                {!started ? (
-                  <Welcome studio={studio} seed={seed} />
-                ) : (
-                  <StudioStream studio={studio} />
-                )}
+                {!started ? <Welcome studio={studio} seed={seed} /> : <StudioStream studio={studio} />}
 
                 {generating && (
                   <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
@@ -148,7 +178,7 @@ export function ImageStudioDrawer({
           </div>
           {inspecting && <StudioInspector studio={studio} />}
         </div>
-      </StudioModal>
+      </StudioScreen>
       {prompts && (
         <RestaurantPrompts
           presets={studio.presets}
@@ -165,6 +195,69 @@ export function ImageStudioDrawer({
   );
 }
 
+/**
+ * The full-screen Image Studio frame (the admin handoff, 2026-12-22): history on the left, the
+ * studio on the right. A dialog for assistive tech, with Escape and a scroll lock.
+ */
+function StudioScreen({
+  onClose,
+  closeLabel,
+  history,
+  actions,
+  children,
+}: {
+  onClose: () => void;
+  closeLabel: string;
+  history: ReactNode;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const unlock = lockBodyScroll();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // A dialog opened over the studio handles its own Escape.
+      if (document.querySelector("dialog[open]")) return;
+      close.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      unlock();
+      opener?.focus();
+    };
+  }, []);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Image Studio" className="fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white">
+      {history}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-default bg-white px-5 py-3">
+          <div className="flex items-center gap-2">
+            <Icon name="camera" size={18} className="text-accent-ink" />
+            <h2 className="text-sm font-bold text-brand-navy">Image Studio</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {actions}
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50"
+            >
+              <Icon name="close" size={14} /> {closeLabel}
+            </button>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; seed?: StudioSeed }) {
   const { presets, settings, set } = studio;
   const chips = presets.slice(0, 4);
@@ -173,11 +266,11 @@ function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; 
       <div className="space-y-2.5 text-center">
         <p className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-white px-3 py-1 text-[11px] font-semibold text-brand-navy shadow-sm">
           <Icon name="sparkles" size={13} className="text-accent-ink" />
-          Pure #FFFFFF studio photography
+          {BACKDROP_NAME === "white" ? "Pure" : "Grey"} {BACKDROP} studio photography
         </p>
         <h3 className="text-2xl font-bold tracking-tight text-brand-navy sm:text-[26px]">{seed?.title ? `Shooting ${seed.title}` : "What are we shooting today?"}</h3>
         <p className="mx-auto max-w-md text-sm leading-relaxed text-text-secondary">
-          Start from a dish below, or describe your own in the bar. The studio asks only what it needs, then makes four options.
+          Click any dish below to load its studio setup, or describe your own in the bar below.
         </p>
       </div>
 
@@ -207,19 +300,23 @@ function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; 
                 studio.setText(q.text);
               }}
               className={cn(
-                "group flex h-full w-full flex-col gap-2 rounded-2xl border border-border-default bg-white p-4 text-left transition-all",
+                "group relative flex h-full w-full flex-col rounded-2xl border border-border-default bg-white p-3 text-left transition-all",
                 "hover:-translate-y-0.5 hover:border-brand-navy hover:shadow-[var(--admin-shadow-raised)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
               )}
             >
-              <span className="grid size-9 place-items-center rounded-xl bg-[var(--admin-icon-well)] text-brand-navy">
-                <Icon name={q.kind === "recipe" ? "kitchenUtensils" : "restaurant"} size={17} />
+              <span className="relative mb-3 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-[#f4f6f7]">
+                <span aria-hidden className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400">
+                  <Icon name="camera" size={25} />
+                  <span className="text-xs">Preview unavailable</span>
+                </span>
+                <AppImage src={q.img} alt="" sizes="280px" className="relative size-full object-contain transition-transform duration-300 group-hover:scale-105" />
+                <span className="absolute left-2 top-2 rounded-md border border-border-default bg-[#F8FAFC]/95 px-2 py-0.5 font-mono text-[10px] font-medium text-brand-navy">
+                  {q.tag}
+                </span>
               </span>
               <span className="text-sm font-bold text-text-primary">{q.label}</span>
               <span className="text-[11px] text-text-secondary">{q.sub}</span>
-              <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-accent-ink">
-                Use this setup <Icon name="arrowUpSmall" size={11} />
-              </span>
             </button>
           </li>
         ))}
@@ -239,7 +336,7 @@ function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; 
               }}
               className="rounded-full border border-border-default bg-white px-3 py-1 text-xs font-medium text-text-primary hover:bg-navy-soft aria-pressed:border-[var(--admin-selected)] aria-pressed:bg-[var(--admin-selected)] aria-pressed:text-white"
             >
-              {(p.displayName ?? p.key).replace(/\s+Style$/i, "")} packaging
+              {(p.displayName ?? p.key).replace(/\s+Style$/i, "")}
             </button>
           ))}
         </div>
