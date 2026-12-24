@@ -3,7 +3,6 @@
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CheckMark } from "@/components/Layout";
-import { EmptyState } from "@/components/Feedback";
 import { FoodCard } from "@/components/Cards";
 import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
 import { Icon } from "@/components/Icon";
@@ -21,7 +20,8 @@ const TABS = [
 type Tab = (typeof TABS)[number]["value"];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const LINK = "type-button text-primary underline underline-offset-2";
-const SOFT_LINK = "type-button text-primary underline-offset-2 hover:underline";
+const SAVED_LINK =
+  "flex min-h-12 items-center rounded-full px-3 text-sm type-item-title tracking-[0.1px] text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus";
 
 export function SavedScreen() {
   const session = useAppSession();
@@ -189,22 +189,24 @@ export function SavedScreen() {
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
       ) : empty || !session.isSignedIn ? (
         <>
-          <EmptyState
-            icon="bookmark"
-            title="Nothing saved yet"
-            body="Tap the heart on any hack or recipe to keep it here for your next order or shop."
-            action={{ label: "Browse Fast Hacks", to: "/fast-hacks" }}
-          />
-          <p className="mt-3 text-center type-meta text-[13px] text-text-secondary">
-            Or{" "}
-            <Link to="/recipes" className={SOFT_LINK}>
-              browse recipes
-            </Link>{" "}
-            or{" "}
-            <Link to="/recipes/new" className={SOFT_LINK}>
-              make your own
+          <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">
+            <Icon name="info" size={28} color="var(--color-primary)" className="mx-auto" />
+            <h2 className="mt-2.5 text-lg leading-6 type-section-title text-brand-navy">
+              Nothing saved yet
+            </h2>
+            <p className="mt-1 text-[0.9375rem] leading-5 type-body text-text-secondary">
+              Tap the heart on any hack or recipe to keep it here for your next order or shop.
+            </p>
+            <Link to="/fast-hacks" className={cn(SAVED_LINK, "mx-auto mt-3 flex w-fit")}>
+              Browse fast hacks
             </Link>
-          </p>
+          </div>
+          <Link to="/recipes" className={cn(SAVED_LINK, "mx-auto flex w-fit")}>
+            Or browse recipes
+          </Link>
+          <Link to="/recipes/new" className={cn(SAVED_LINK, "mx-auto flex w-fit")}>
+            Make your own
+          </Link>
         </>
       ) : (
         <>

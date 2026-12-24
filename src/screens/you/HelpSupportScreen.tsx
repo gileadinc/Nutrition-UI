@@ -124,6 +124,16 @@ export function HelpSupportScreen() {
   const session = useAppSession();
   return (
     <ProfileLayout title="Help & support" subtitle="Answers, contact and your data.">
+      <FormSection title="Feedback">
+        <RowGroup>
+          <Row
+            icon="shareMessage"
+            label="Give feedback"
+            description="Share an idea or report a problem"
+            to="/you/feedback"
+          />
+        </RowGroup>
+      </FormSection>
       <FormSection title="Common questions">
         <ul className="panel divide-y divide-border-divider overflow-hidden">
           {FAQ.map((f) => (

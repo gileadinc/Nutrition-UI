@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { NotificationList, toNotificationVM } from "@/components/Notifications";
+import { Icon } from "@/components/Icon";
+import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
 import {
@@ -80,11 +82,11 @@ function Preferences() {
   };
   return (
     <section className="panel p-4">
-      <h2 className="text-[15px] type-section-title tracking-[-0.5px] text-brand-navy">
-        Reminders
+      <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
+        In-app reminders
       </h2>
       <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
-        Choose which reminders should reach you.
+        Choose which reminders and tracking updates appear in ForkThis.
       </p>
       <div className="mt-2">
         {PREFS.map((p) => (
@@ -170,66 +172,109 @@ function PrivacySettings() {
   );
 }
 
+type Filter = "all" | "action" | "updates";
+
 export function NotificationsScreen() {
   const session = useAppSession();
   const n = useNotifications();
   void invalidate;
-  const items = useMemo(() => n.items.map(toNotificationVM), [n.items]);
+  const [filter, setFilter] = useState<Filter>("all");
+  const items = useMemo(
+    () => (session.isSignedIn ? n.items.map(toNotificationVM) : []),
+    [n.items, session.isSignedIn],
+  );
+  const counts = {
+    all: items.length,
+    action: items.filter((i) => !i.read).length,
+    updates: items.filter((i) => i.read).length,
+  };
+  const shown =
+    filter === "action"
+      ? items.filter((i) => !i.read)
+      : filter === "updates"
+        ? items.filter((i) => i.read)
+        : items;
+  const chips: [Filter, string][] = [
+    ["all", "All"],
+    ["action", "Action needed"],
+    ["updates", "Updates"],
+  ];
   return (
     <ProfileLayout
       title="Notifications"
       subtitle="Reminders and updates that help you stay on track."
       aside={
-        session.isSignedIn ? (
-          <div className="flex flex-col gap-4">
-            <Preferences />
-            <PrivacySettings />
-          </div>
-        ) : undefined
+        <div className="flex flex-col gap-4">
+          <Preferences />
+          {session.isSignedIn && <PrivacySettings />}
+        </div>
       }
       asideLabel="Notification preferences"
     >
-      <section aria-label="Recent activity" className="panel overflow-hidden">
-        <div className="flex items-center border-b border-border-divider px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] type-section-title tracking-[-0.5px] text-brand-navy">
-              Recent activity
-            </h2>
-            <p className="mt-0.5 type-meta text-xs text-text-secondary">
-              {n.unreadCount === 0 ? "You're all caught up" : `${n.unreadCount} unread`}
-            </p>
+      <section aria-label="Recent activity" className="panel min-w-0 overflow-hidden">
+        <div className="space-y-3 border-b border-border-divider px-4 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base type-section-title leading-5 text-brand-navy">Your inbox</h2>
+              <p className="mt-1 type-meta text-xs text-text-secondary" aria-live="polite">
+                {n.unreadCount === 0 ? "No unread notifications" : `${n.unreadCount} unread`}
+              </p>
+            </div>
+            {n.unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void n.markAllRead()}
+                className="min-h-11 rounded-full px-2 text-xs type-button text-brand-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                Mark all read
+              </button>
+            )}
           </div>
-          {n.unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={() => void n.markAllRead()}
-              className="tap-24 text-xs type-button text-primary"
-            >
-              Mark all read
-            </button>
-          )}
+          <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
+            {chips.map(([key, label]) => {
+              const on = filter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFilter(key)}
+                  className={cn(
+                    "flex h-9 items-center rounded-full border px-3.5 text-xs type-button transition-colors",
+                    on
+                      ? "border-brand-navy bg-brand-navy text-white"
+                      : "border-border-default bg-white text-brand-navy hover:border-text-neutral-400",
+                  )}
+                >
+                  {label} ({counts[key]})
+                </button>
+              );
+            })}
+          </div>
         </div>
-        {!session.isSignedIn ? (
-          <p className="px-5 py-8 text-center text-[13px] type-meta text-text-secondary">
-            Notifications are available with an account.
-          </p>
-        ) : n.isLoading ? (
+        {session.isSignedIn && n.isLoading ? (
           <p className="px-5 py-8 text-center text-[13px] type-meta text-text-secondary">
             Loading…
           </p>
-        ) : n.error ? (
+        ) : session.isSignedIn && n.error ? (
           <p className="px-5 py-8 text-center text-[13px] type-meta text-text-secondary">
             {n.error}
           </p>
         ) : (
           <NotificationList
-            items={items}
+            items={shown}
             onOpen={(id) => void n.markRead(id)}
             onMarkRead={(id) => void n.markRead(id)}
             onDismiss={(id) => void n.dismiss(id)}
           />
         )}
       </section>
+      <Link
+        to="/you/reminders"
+        className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border-default bg-white px-4 text-sm type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        Manage reminder schedules <Icon name="chevronRight" size={18} className="shrink-0" />
+      </Link>
     </ProfileLayout>
   );
 }
