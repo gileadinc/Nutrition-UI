@@ -738,7 +738,7 @@ function WaterRing({ oz, goal }: { oz: number; goal: number }) {
       goal={goal}
       size={224}
       stroke={22}
-      color="var(--color-graphic)"
+      color="var(--color-brand-navy)"
       overlap
       label={`${oz} of ${goal} oz today`}
     >

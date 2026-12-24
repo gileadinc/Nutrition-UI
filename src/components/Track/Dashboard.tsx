@@ -286,7 +286,7 @@ export function TodayRings({
           titleClassName="text-brand-navy"
           unit="g"
           reading={protein}
-          parts={[{ key: "Protein", value: protein.eaten, color: "var(--color-graphic)" }]}
+          parts={[{ key: "Protein", value: protein.eaten, color: "var(--color-brand-navy)" }]}
           label={proLabel}
         />
       </div>
@@ -369,7 +369,7 @@ const METRICS = [
 ];
 const COLORS = {
   Calories: { today: "var(--color-accent-graphic)", other: "var(--color-orange-300)" },
-  Protein: { today: "var(--color-graphic)", other: "var(--color-navy-200)" },
+  Protein: { today: "var(--color-brand-navy)", other: "var(--color-navy-200)" },
 };
 const CHART_H = 120;
 
@@ -652,7 +652,7 @@ export function AlsoToday({ metrics }: { metrics: SecondaryMetric[] }) {
                 >
                   <span
                     className="block h-full rounded-full"
-                    style={{ width: `${pct}%`, backgroundColor: "var(--color-graphic)" }}
+                    style={{ width: `${pct}%`, backgroundColor: "var(--color-brand-navy)" }}
                   />
                 </span>
               </span>

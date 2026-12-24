@@ -206,7 +206,7 @@ function InsightsPanel({ insights, title }: { insights: Insight[]; title: string
               className={cn(
                 "mt-[7px] size-2 shrink-0 rounded-full",
                 i.tone === "good"
-                  ? "bg-graphic"
+                  ? "bg-metric-teal"
                   : i.tone === "note"
                     ? "bg-border-default"
                     : "bg-primary",
@@ -1266,7 +1266,7 @@ export function TrackInsightsScreen() {
 
 const KIND = {
   meals: { title: "Meal History", icon: "forkSpoon" as const, color: "var(--color-accent-ink)" },
-  water: { title: "Water History", icon: "droplet" as const, color: "var(--color-graphic)" },
+  water: { title: "Water History", icon: "droplet" as const, color: "var(--color-water)" },
 };
 const longDay = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);

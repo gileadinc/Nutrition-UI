@@ -672,8 +672,8 @@ export function WaterBottle({
             <path d={d} />
           </clipPath>
           <linearGradient id={`${uid}-f`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--color-graphic)" stopOpacity="0.72" />
-            <stop offset="1" stopColor="var(--color-graphic)" stopOpacity="1" />
+            <stop offset="0" stopColor="var(--color-water)" stopOpacity="0.72" />
+            <stop offset="1" stopColor="var(--color-water)" stopOpacity="1" />
           </linearGradient>
         </defs>
         <rect x="68" y="8" width="44" height="20" rx="6" fill="var(--color-brand-navy)" />

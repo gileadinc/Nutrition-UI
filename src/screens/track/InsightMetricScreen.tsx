@@ -79,7 +79,7 @@ const METRICS: Record<string, Metric> = {
     blurb: "Ounces you drank each day, against your goal.",
     icon: "droplet",
     unit: "oz",
-    accent: "var(--color-graphic)",
+    accent: "var(--color-brand-navy)",
     direction: "floor",
     chart: "bars",
     log: "water",

@@ -316,13 +316,13 @@ const MEAL_FILL: Record<(typeof MEALS)[number], string> = {
   Snack: "var(--color-orange-900)",
 };
 export const MACRO_FILL = {
-  protein: "var(--color-graphic)",
-  carbs: "var(--color-accent-graphic)",
-  fat: "var(--color-badge-gold)",
+  protein: "var(--color-brand-navy)",
+  carbs: "var(--color-accent)",
+  fat: "var(--color-metric-teal)",
 } as const;
 const ACTIVITY_FILL = [
   "var(--color-brand-navy)",
-  "var(--color-graphic)",
+  "var(--color-brand-navy)",
   "var(--color-badge-gold)",
   "var(--color-navy-400)",
 ];
@@ -546,7 +546,7 @@ function Water({
       insights="water"
       status={status}
       icon="droplet"
-      color="var(--color-graphic)"
+      color="var(--color-brand-navy)"
       subtitle="Your bottle fills as you log each drink"
       onHide={onHide}
       action={<Log tab="water" label="Log water" />}

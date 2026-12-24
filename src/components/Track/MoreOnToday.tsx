@@ -96,7 +96,7 @@ export function MoreOnToday() {
       value: dayWaterOz(day),
       goal: day.waterGoalOz,
       unit: "oz",
-      fill: "var(--color-graphic)",
+      fill: "var(--color-brand-navy)",
     },
     {
       key: "activity",

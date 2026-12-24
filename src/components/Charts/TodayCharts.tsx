@@ -247,9 +247,9 @@ export interface MealMacros {
   calories: number;
 }
 const MACROS = [
-  { key: "protein", label: "Protein", color: "var(--color-macro-protein)" },
-  { key: "carbs", label: "Carbs", color: "var(--color-accent-graphic)" },
-  { key: "fat", label: "Fat", color: "var(--color-badge-gold)" },
+  { key: "protein", label: "Protein", color: "var(--color-brand-navy)" },
+  { key: "carbs", label: "Carbs", color: "var(--color-accent)" },
+  { key: "fat", label: "Fat", color: "var(--color-metric-teal)" },
 ] as const;
 
 /** Stacked grams per meal, with toggles for which macros show. */
