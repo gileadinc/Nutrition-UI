@@ -2,7 +2,6 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
-import { Logo } from "@/components/Shell/Logo";
 import { cn } from "@/lib/utils";
 
 /** The two-column page the console's signed-out screens share. */
@@ -12,8 +11,8 @@ export function AccessFrame({ title, body, aside, children }: { title: string; b
       <div className="mx-auto grid w-full max-w-4xl items-center gap-10 md:grid-cols-[1fr_minmax(0,400px)] md:gap-16">
         <section>
           <div className="flex items-center gap-2">
-            <Logo />
-            <span className="rounded-full bg-navy-soft px-2 py-0.5 text-[11px] type-button text-brand-navy">Admin</span>
+            <span className="text-[17px] font-bold tracking-[-0.4px] text-text-primary">ForkThis</span>
+            <span className="rounded-full bg-navy-soft px-2 py-0.5 text-[11px] type-button text-text-secondary">Admin</span>
           </div>
           <h1 className="mt-6 text-3xl type-display text-brand-navy md:text-[34px]" style={{ letterSpacing: "-1px", lineHeight: 1.15 }}>
             {title}
@@ -37,7 +36,7 @@ export function AccessCard({ icon, title, intro, onSubmit, children }: { icon: I
       }}
       className="rounded-2xl bg-white p-6 shadow-[0_1px_3px_rgba(16,24,40,0.06),0_8px_24px_rgba(16,24,40,0.06)]"
     >
-      <span className="grid size-9 place-items-center rounded-xl bg-navy-soft text-brand-navy">
+      <span className="grid size-10 place-items-center rounded-xl bg-icon-well text-icon-well-ink">
         <Icon name={icon} size={18} />
       </span>
       <h2 className="mt-4 text-lg type-display text-brand-navy">{title}</h2>
