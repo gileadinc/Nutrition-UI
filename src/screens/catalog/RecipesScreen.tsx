@@ -10,66 +10,49 @@ import {
   FilterSection,
   FilterSheet,
   FitsTodayToggle,
-  FoodCard,
   Icon,
   ListPageSkeleton,
   PageContainer,
   QuickPicks,
   RangeSlider,
-  SavedCountLink,
-  SectionTitle,
   StatePanel,
   matchesGroups,
   replaceInGroup,
   groupOf,
 } from "@/components";
-import { PAGE_TITLE, SELECTED_CHIP } from "@/components/styles";
-import { useFilterParams } from "@/lib/hooks";
+import { SELECTED_CHIP } from "@/components/styles";
+import { useFilterParams, useIsDesktop } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
-import { recipeNutrition, useCustomRecipes } from "@/lib/store/customRecipes";
+import { useCustomRecipes } from "@/lib/store/customRecipes";
 import { RECIPE_FILTER, dietaryMatch, fitFor } from "@/lib/nutrition";
-import { useDayBudget, useProfile, useAllRecipes, useSaved } from "@/lib/store";
+import {
+  firstNameOf,
+  useAppSession,
+  useDayBudget,
+  useHome,
+  useProfile,
+  useAllRecipes,
+} from "@/lib/store";
 import { getErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { isLimitedCheck, toRecipeVM, type RecipeVM } from "./adapt";
-
-/** Compact always-visible pill, mirrors ChipGroup's button but with no legend/wrapper. */
-function QuickChip({
-  label,
-  on,
-  count,
-  onPress,
-}: {
-  label: string;
-  on: boolean;
-  count: number;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onPress}
-      className={cn(
-        "tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-        on
-          ? cn(SELECTED_CHIP, "type-button")
-          : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400 hover:bg-brand-cream",
-      )}
-    >
-      {label}
-      <span
-        aria-hidden
-        className={cn(
-          "rounded-full px-1.5 text-[12px] tabular-nums",
-          on ? "bg-white/20 text-on-selected" : "bg-brand-cream text-text-secondary",
-        )}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
+import {
+  CardGrid,
+  CardsListSwitch,
+  CatalogueHeader,
+  CatalogueTopBlock,
+  DiscoverSection,
+  MEAL_LABEL,
+  MealCategoryRail,
+  RecipeBrowse,
+  ResultList,
+  ResultsGrid,
+  WideRecipeBrowse,
+  usePhoneView,
+  type DiscoverItem,
+  type MealCategory,
+} from "@/components/Discover/Discover";
+import { MyRecipesSection } from "@/components/Discover/MyRecipes";
+import { toRecipeVM, type RecipeVM } from "./adapt";
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -116,19 +99,22 @@ export function RecipesScreen() {
   const f = useFilterParams({}, ["sort", "adv"]);
   const [open, setOpen] = useState(false);
   const { data, error, isLoading, refresh } = useAllRecipes();
-  const saved = useSaved();
   const { profile } = useProfile();
+  const session = useAppSession();
+  const home = useHome();
+  const desktop = useIsDesktop();
+  const [phoneView, setPhoneView] = usePhoneView("cook_layout");
+  const avatarSeed = session.isSignedIn ? (firstNameOf(profile) ?? "") : "";
   const { budget } = useDayBudget();
   const prefs = profile?.dietaryPreferences ?? [];
   const allergies = profile?.allergies ?? [];
 
   const all = useMemo(() => (data?.items ?? []).map(toRecipeVM), [data]);
-  const savedCount = saved.items.filter((i) => i.itemType === "recipe").length;
   const mine = useCustomRecipes();
 
   if (isLoading && !data)
     return (
-      <PageContainer className="max-w-7xl">
+      <PageContainer className="max-w-[1728px]">
         <ListPageSkeleton />
       </PageContainer>
     );
@@ -351,144 +337,62 @@ export function RecipesScreen() {
     </>
   );
 
-  const card = (r: RecipeVM) => (
-    <FoodCard
-      key={r.id}
-      layout="discover"
-      image={r.image}
-      title={r.title}
-      subtitle={r.description || undefined}
-      leadingBadge={r.time || undefined}
-      badge={r.badge || undefined}
-      meta={`${r.calories} kcal · ${r.protein}g protein`}
-      fit={fitFor(r, budget)}
-      limitedCheck={isLimitedCheck(r)}
-      saved={saved.isSaved("recipe", r.id)}
-      onSave={() =>
-        void saved.toggle({
-          itemType: "recipe",
-          itemId: r.id,
-          title: r.title,
-          subtitle: r.time,
-        })
-      }
-      to={`/recipes/${r.id}`}
-    />
-  );
+  const toItem = (r: RecipeVM): DiscoverItem => ({
+    id: r.id,
+    image: r.image,
+    title: r.title,
+    subtitle: r.time ? `${r.time} · ${r.badge}` : r.badge,
+    description: r.description || undefined,
+    calories: r.calories,
+    protein: r.protein,
+    fit: fitFor(r, budget),
+    to: `/recipes/${r.id}`,
+    timeOfDay: MEAL_LABEL[(r.category.toLowerCase() as MealCategory)] ?? undefined,
+    tags: r.tags,
+  });
+  const items = results.map(toItem);
+  const browsing = applied.length === 0 && cur.category === null && sort === "recommended";
+  const personalised = budget.personalised;
+  const recommendedIds = (home.signedIn.data?.recommendations.recipes ?? []).map((r) => r.id);
+  const myRecipes = session.isSignedIn ? mine : [];
 
   const hint = cur.fitsToday
     ? "Turn off “Fits what's left today” or allow more time to see more recipes."
     : "Remove a filter or pick another meal to see the full catalogue.";
 
   return (
-    <PageContainer className="max-w-7xl">
-      <section
-        data-testid="catalogue-top-block"
-        aria-label="Browse and filter"
-        className="relative z-30 border-b border-border-divider bg-brand-cream pb-3 xl:sticky xl:top-16"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className={cn(PAGE_TITLE, "truncate")}>CookThis!</h1>
-            <p className="mt-1 truncate text-[13px] type-meta text-text-secondary">
-              <span className="type-row-figure text-text-primary">{results.length}</span>{" "}
-              {results.length === 1 ? "recipe" : "recipes"} · Delicious, healthy meals to hit your
-              goals.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+    <PageContainer className="max-w-[1728px] max-md:pt-2">
+      <CatalogueTopBlock trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
+        <CatalogueHeader
+          title="CookThis!"
+          subtitle="Delicious, healthy meals to hit your goals."
+          count={results.length}
+          noun="recipe"
+          onOpenFilters={() => setOpen(true)}
+          filtersOpen={open}
+          activeCount={applied.length}
+          searchTo="/search?scope=recipes"
+          avatarSeed={avatarSeed}
+          actions={
             <Link
               to="/recipes/new"
               aria-label="New recipe"
-              className="tap-44 relative flex h-11 items-center gap-1.5 rounded-full bg-primary px-3 text-[13px] type-button text-white md:px-4"
+              className="tap-44 relative hidden size-11 items-center justify-center gap-1.5 rounded-full bg-primary text-[0.8125rem] type-button text-white md:flex md:h-10 md:w-auto md:px-4"
             >
               <Icon name="plusSign" size={14} color="currentColor" />
               <span className="hidden md:inline">New recipe</span>
             </Link>
-            <SavedCountLink count={savedCount} to="/you/saved?tab=recipes" />
-          </div>
-        </div>
-        {!profile?.goal && (
-          <Link
-            to="/you/goal"
-            className="tap-44 relative mt-1 flex w-fit items-center gap-1.5 text-[13px] type-button-secondary text-primary hover:underline"
-          >
-            <Icon name="settingsGear" size={14} color="currentColor" />
-            Set your goal to see what fits
-          </Link>
-        )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-label={applied.length > 0 ? `Filters, ${applied.length} active` : "Filters"}
-            className="tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] type-button text-white"
-          >
-            <Icon name="filterSliders" size={16} color="currentColor" />
-            Filters
-          </button>
-          <QuickChip
-            label="30g+ protein"
-            on={cur.minProtein === 30}
-            count={countWith({ minProtein: 30 })}
-            onPress={() => f.setNumber("protein", cur.minProtein === 30 ? 0 : 30, DEF.minProtein)}
-          />
-          <QuickChip
-            label="Under 500 kcal"
-            on={cur.maxCalories === 500}
-            count={countWith({ maxCalories: 500 })}
-            onPress={() =>
-              f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories)
-            }
-          />
-          <QuickChip
-            label="8 ingredients or fewer"
-            on={cur.maxIngredients === 8}
-            count={countWith({ maxIngredients: 8 })}
-            onPress={() =>
-              f.setNumber("items", cur.maxIngredients === 8 ? DEF.maxIngredients : 8, DEF.maxIngredients)
-            }
-          />
-          {dietOptions
-            .filter((o) => o.count > 0 || dietSelected.includes(o.value))
-            .map((o) => (
-              <QuickChip
-                key={o.value}
-                label={o.label}
-                on={dietSelected.includes(o.value)}
-                count={o.count}
-                onPress={() => f.toggle("tag", o.value)}
-              />
-            ))}
-        </div>
-      </section>
+          }
+        />
+      </CatalogueTopBlock>
+      <MealCategoryRail
+        selected={cur.category as MealCategory | null}
+        onSelect={(c) => f.set("meal", c)}
+        countFor={(c) => countWith({ category: c })}
+      />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">
-        {mine.length > 0 && (
-          <section aria-label="My recipes" className="mt-6">
-            <SectionTitle>My recipes</SectionTitle>
-            <div className="rail-scroll -mx-5 mt-3 flex gap-3 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0 md:@2xl:grid md:@2xl:grid-cols-3 md:@2xl:gap-4 md:@2xl:overflow-visible md:[&>*]:w-64! md:@2xl:[&>*]:w-auto!">
-              {mine.map((r) => {
-                const n = recipeNutrition(r);
-                return (
-                  <FoodCard
-                    key={r.id}
-                    image={r.photo}
-                    title={r.title}
-                    leadingBadge="Mine"
-                    badge={`${r.servings} ${r.servings === 1 ? "serving" : "servings"}`}
-                    meta={`${n.perServing.calories} kcal · ${Math.round(n.perServing.protein)}g protein`}
-                    to={`/recipes/mine/${r.id}`}
-                    layout="rail"
-                  />
-                );
-              })}
-            </div>
-          </section>
-        )}
-        <section aria-label="Recipe results" className="mt-4">
+        <DiscoverSection label="Recipe results" className="mt-4 max-md:mt-0 max-md:pb-0 max-md:pt-5">
           {results.length === 0 ? (
             <EmptyState
               icon="search"
@@ -496,17 +400,33 @@ export function RecipesScreen() {
               body={hint}
               action={{ label: "Clear filters", onPress: clearAll }}
             />
+          ) : desktop && browsing ? (
+            <WideRecipeBrowse
+              items={items}
+              recommendedIds={recommendedIds}
+              personalised={personalised}
+              mine={<MyRecipesSection recipes={myRecipes} flat />}
+            />
+          ) : desktop ? (
+            <ResultsGrid items={items} label="Recipes" personalised={personalised} />
+          ) : browsing ? (
+            <RecipeBrowse
+              items={items}
+              recommendedIds={recommendedIds}
+              personalised={personalised}
+              view={phoneView}
+              mine={<MyRecipesSection recipes={myRecipes} flat />}
+              onHighProtein={() => {
+                f.setMany({ protein: "30", sort: "protein" });
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          ) : phoneView === "list" ? (
+            <ResultList items={items} personalised={personalised} label="Recipes" />
           ) : (
-            <ul
-              aria-label="Recipes"
-              className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4"
-            >
-              {results.map((r) => (
-                <li key={r.id} className="min-w-0">
-                  {card(r)}
-                </li>
-              ))}
-            </ul>
+            <div className="pt-3.5">
+              <CardGrid items={items} personalised={personalised} label="Recipes" />
+            </div>
           )}
           {sparse && (
             <div
@@ -522,13 +442,13 @@ export function RecipesScreen() {
               <button
                 type="button"
                 onClick={clearAll}
-                className="min-h-11 rounded-full border border-border-default bg-white px-4 text-onb-meta type-button text-primary hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="-mx-2 min-h-11 rounded-full px-2 text-onb-meta type-button text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 Clear filters
               </button>
             </div>
           )}
-        </section>
+        </DiscoverSection>
       </div>
       <FilterSheet
         open={open}
