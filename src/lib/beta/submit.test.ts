@@ -42,6 +42,23 @@ describe("submitBetaSignup", () => {
     await expect(submitBetaSignup(DATA, URL)).rejects.toBeInstanceOf(BetaSignupError);
   });
 
+  it("gives up when no reply arrives", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url, init: RequestInit) =>
+          new Promise((_, reject) =>
+            init.signal?.addEventListener("abort", () => reject(new Error())),
+          ),
+      ),
+    );
+    const result = expect(submitBetaSignup(DATA, URL)).rejects.toThrow(/took too long/);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await result;
+    vi.useRealTimers();
+  });
+
   it("reports a network/CORS failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("cors")));
     await expect(submitBetaSignup(DATA, URL)).rejects.toThrow(/reach the server/);

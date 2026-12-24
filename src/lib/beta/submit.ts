@@ -33,6 +33,9 @@ export const PROJECT_SOURCE = "ForkThis";
 
 export class BetaSignupError extends Error {}
 
+/** Give up on a reply after this long, so the form never stays on "Sending…" (the API's own limit is 30s). */
+export const SUBMIT_TIMEOUT_MS = 30_000;
+
 function clean(value: string | undefined): string {
   return (value ?? "").trim();
 }
@@ -74,8 +77,12 @@ async function post(
   data: BetaSignup,
   recaptchaToken: string | undefined,
 ): Promise<Response> {
+  // Abort a request that gets no reply.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
   try {
     return await fetch(url, {
+      signal: controller.signal,
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
@@ -90,7 +97,12 @@ async function post(
       }),
     });
   } catch {
+    if (controller.signal.aborted) {
+      throw new BetaSignupError("That took too long. Please try again.");
+    }
     // Network failure, or the page's origin isn't on the endpoint's CORS allow-list.
     throw new BetaSignupError("Couldn’t reach the server. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
   }
 }

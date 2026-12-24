@@ -18,6 +18,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** At least 7 digits, allowing spaces, dashes, dots, parens and a leading +. */
 const PHONE_PATTERN = /^\+?[\d\s().-]{7,}$/;
 const PHONE_DIGITS = /\d/g;
+/** The API's length limits; anything longer is rejected, so the inputs stop there. */
+const MAX = { name: 120, email: 254, phone: 40 };
 
 /** The beta sign-up form, used in the pop-up (with `onClose`) and at the bottom of the landing page. */
 export function BetaForm({ onClose }: { onClose?: () => void }) {
@@ -32,6 +34,12 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
     // Honeypot: real people never tick the hidden box. Pretend success so bots learn nothing.
     if (form.get("botcheck")) return setStatus("done");
     const get = (key: string) => String(form.get(key) ?? "");
+
+    // `required` accepts a name made only of spaces, which the API rejects.
+    if (!get("firstName").trim() || !get("lastName").trim()) {
+      setError("Enter your first and last name.");
+      return;
+    }
 
     const email = get("email").trim();
     if (!EMAIL_PATTERN.test(email)) {
@@ -98,6 +106,7 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
           <input
             id={`${id}-first`}
             name="firstName"
+            maxLength={MAX.name}
             required
             autoComplete="given-name"
             className={FIELD}
@@ -110,6 +119,7 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
           <input
             id={`${id}-last`}
             name="lastName"
+            maxLength={MAX.name}
             required
             autoComplete="family-name"
             className={FIELD}
@@ -123,6 +133,7 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
         <input
           id={`${id}-email`}
           name="email"
+          maxLength={MAX.email}
           type="email"
           required
           autoComplete="email"
@@ -137,6 +148,7 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
         <input
           id={`${id}-phone`}
           name="phone"
+          maxLength={MAX.phone}
           type="tel"
           required
           autoComplete="tel"

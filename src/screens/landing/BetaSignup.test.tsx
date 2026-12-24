@@ -57,6 +57,22 @@ describe("BetaSignupButton validation", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it("rejects a name made only of spaces", async () => {
+    const user = await openAndFillWithPhone("+15550100");
+    await user.clear(screen.getByLabelText(/first name/i));
+    await user.type(screen.getByLabelText(/first name/i), "   ");
+    await user.click(screen.getByRole("button", { name: /join the beta/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/first and last name/i);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("limits fields to the lengths the API accepts", async () => {
+    // Checks the attribute: user-event doesn't enforce it on every input type, browsers do.
+    await openAndFillWithPhone("+15550100");
+    expect(screen.getByLabelText(/phone/i)).toHaveAttribute("maxlength", "40");
+    expect(screen.getByLabelText(/first name/i)).toHaveAttribute("maxlength", "120");
+  });
+
   it("rejects a phone number that is too short", async () => {
     const user = await openAndFillWithPhone("12345");
     await user.click(screen.getByRole("button", { name: /join the beta/i }));
