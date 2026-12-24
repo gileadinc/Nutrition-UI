@@ -349,7 +349,7 @@ export function OverviewScreen() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-brand-navy">Overview</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">Overview</h1>
           {health && (
             <span className={cn(CHIP, VERDICT[health].tone)}>
               <span aria-hidden>{VERDICT[health].glyph}</span>

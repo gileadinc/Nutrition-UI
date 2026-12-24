@@ -69,7 +69,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl type-display text-brand-navy">Settings</h1>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">Settings</h1>
           <p className="mt-1 text-xs text-text-secondary">
             Publishing rules and defaults, saved in this browser. <span role="status">· {dirty ? "Unsaved changes" : "Saved"}</span>
           </p>

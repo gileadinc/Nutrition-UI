@@ -56,8 +56,8 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl type-display text-brand-navy">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-xl text-xs text-text-secondary">{subtitle}</p>}
+        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-xl text-[13px] text-text-secondary">{subtitle}</p>}
         {children}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
