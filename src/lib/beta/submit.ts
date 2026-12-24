@@ -9,9 +9,11 @@
  * reCAPTCHA: every sign-up asks for a fresh v3 token (action `beta_signup`) and sends it as
  * `recaptchaToken`. If Google can't be reached, or no site key is configured for the host, it is sent
  * without one and the endpoint decides.
+ *
+ * TEMPORARILY OFF: no token is requested or sent. Restore the commented-out lines to re-enable.
  */
 
-import { getRecaptchaToken, isRetryableCaptchaCode, recaptchaMessage } from "@/lib/recaptcha";
+import { /* getRecaptchaToken, isRetryableCaptchaCode, */ recaptchaMessage } from "@/lib/recaptcha";
 import { ApiError } from "@/lib/api/ApiError";
 
 export interface BetaSignup {
@@ -40,11 +42,12 @@ export async function submitBetaSignup(
   data: BetaSignup,
   url: string = process.env.NEXT_PUBLIC_CREVA_FORM_URL || DEFAULT_CREVA_FORM_URL,
 ): Promise<void> {
-  let response = await post(url, data, await getRecaptchaToken("beta_signup"));
-  // A token is single-use: if it was missing, bad or expired, ask for a new one and send once more.
-  if (!response.ok && isRetryableCaptchaCode(await errorCodeOf(response))) {
-    response = await post(url, data, await getRecaptchaToken("beta_signup"));
-  }
+  // let response = await post(url, data, await getRecaptchaToken("beta_signup"));
+  // // A token is single-use: if it was missing, bad or expired, ask for a new one and send once more.
+  // if (!response.ok && isRetryableCaptchaCode(await errorCodeOf(response))) {
+  //   response = await post(url, data, await getRecaptchaToken("beta_signup"));
+  // }
+  const response = await post(url, data, undefined);
   if (!response.ok) throw failure(response.status, await errorCodeOf(response));
 }
 
