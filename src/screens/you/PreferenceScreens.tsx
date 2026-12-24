@@ -72,7 +72,7 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
     <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] w-full max-w-[55.25rem] flex-col px-5 pb-11 md:px-8">
       <div className="flex flex-1 items-center py-8 lg:pb-0 lg:pt-28">
         <section className="w-full">
-          <p className="text-[13px] type-eyebrow uppercase tracking-[0.78px] text-eyebrow">
+          <p className="text-[0.8125rem] type-eyebrow tracking-[0.06em] text-eyebrow">
             {isGoal ? "Your goal" : "Your week"}
           </p>
           <h1

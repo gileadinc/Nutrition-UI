@@ -12,7 +12,7 @@ import { MEAL_TYPES, mealApi, type MealLabel } from "@/lib/nutrition";
 import { MEAL_COLOR, dayCalories, dayProtein, type TrackDay, type TrackMeal } from "@/lib/track";
 import { PAGE_TITLE, SELECTED_CHIP } from "@/components/styles";
 
-export const EYEBROW = "text-[13px] type-eyebrow uppercase tracking-[0.06em]";
+export const EYEBROW = "text-[0.8125rem] type-eyebrow tracking-[0.06em]";
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
