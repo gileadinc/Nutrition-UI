@@ -108,42 +108,36 @@ function NextDoseCard({ meds, now }: { meds: Medication[]; now: Date }) {
   let unit = "";
   let sub: string;
   let alert = false;
-  if (upcoming) {
-    value = dur(timeToMinutes(upcoming.time) - nowMin);
-    unit = "to go";
-    sub = `${upcoming.name} at ${upcoming.time}`;
-  } else if (overdue) {
+  // An overdue dose comes before anything later today.
+  if (overdue) {
     value = "Due now";
     alert = true;
     sub = `${overdue.name} · ${overdue.time}, ${dur(nowMin - timeToMinutes(overdue.time))} ago`;
+  } else if (upcoming) {
+    value = dur(timeToMinutes(upcoming.time) - nowMin);
+    unit = "to go";
+    sub = `${upcoming.name} at ${upcoming.time}`;
   } else {
     value = "All done";
     sub = "No more doses today";
   }
   return (
-    <section className="panel flex items-center gap-4 p-4" aria-label="Next dose">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-warm-gray">
-        <Icon name="medication" size={18} color="var(--color-brand-navy)" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="eyebrow text-[12px]">Next dose</p>
-        <p className="mt-1 flex items-center gap-1.5">
-          {alert && <Icon name="alert" size={18} color="var(--color-accent-ink)" />}
-          <span
-            className={cn(
-              "text-[28px] type-numeral leading-[1.05] tracking-[-1.08px]",
-              alert ? "text-primary" : "text-text-primary",
-            )}
-          >
-            {value}
-          </span>
-          {unit && <span className="text-xs type-meta text-text-secondary">{unit}</span>}
-        </p>
-        <p className="truncate text-xs type-meta text-text-secondary">{sub}</p>
-        <p className="mt-1 text-[11px] type-meta text-text-neutral-500">
-          {taken === meds.length ? "All taken today" : `${taken} of ${meds.length} taken today`}
-        </p>
+    <section className="panel p-4" aria-label="Next dose">
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-warm-gray">
+          <Icon name="medication" size={14} color="var(--color-brand-navy)" />
+        </span>
+        <p className="text-[13px] type-item-title text-text-secondary">Next dose</p>
       </div>
+      <p className="mt-3 flex items-center gap-1.5">
+        {alert && <Icon name="alert" size={18} color="var(--color-accent-ink)" />}
+        <span className={cn("text-[24px] type-numeral leading-[1.1] tracking-[-0.9px]", alert ? "text-primary" : "text-text-primary")}>{value}</span>
+        {unit && <span className="text-xs type-meta text-text-secondary">{unit}</span>}
+      </p>
+      <p className="mt-1 truncate text-xs type-meta text-text-secondary">{sub}</p>
+      <p className="mt-3 text-xs type-meta text-text-secondary">
+        {taken === meds.length ? "All taken today" : `${taken} of ${meds.length} taken today`}
+      </p>
     </section>
   );
 }
@@ -215,7 +209,6 @@ export function MedicationScreen() {
               {missed.name} was due at {missed.time}
             </span>
           </span>
-          <Icon name="chevronRight" size={16} color="var(--color-text-neutral-500)" />
         </Link>
       )}
       {list.length > 0 && <NextDoseCard meds={list} now={now} />}
@@ -227,7 +220,7 @@ export function MedicationScreen() {
             </span>
           }
         >
-          Today&apos;s schedule
+          Today&apos;s Schedule
         </LogSectionTitle>
         <div className="panel overflow-hidden">
           {list.length === 0 ? (

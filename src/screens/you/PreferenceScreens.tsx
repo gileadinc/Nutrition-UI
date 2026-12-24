@@ -125,7 +125,7 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
           Back
         </button>
         <PrimaryButton
-          label={busy ? "Saving..." : "Save Changes"}
+          label={busy ? "Saving..." : "Save changes"}
           onPress={() => void save()}
           disabled={busy || (isGoal ? currentGoals.length === 0 : !currentActivity)}
           className="ml-auto max-w-60"

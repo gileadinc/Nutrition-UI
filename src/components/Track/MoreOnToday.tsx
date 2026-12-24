@@ -18,12 +18,21 @@ import {
   dayProtein,
   dayWaterOz,
   metricByLabel,
+  type TrackDay,
   useTrackDays,
 } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
 import { Empty, MEALS, WidgetCard, fmt, useToday } from "./TrackOverview";
 import { useLogSheet } from "./LogSheet";
+import { StackedWeek } from "./OverviewParts";
+
+const MEAL_BAR: Record<(typeof MEALS)[number], string> = {
+  Breakfast: "var(--color-metric-teal)",
+  Lunch: "var(--color-accent)",
+  Dinner: "var(--color-brand-navy)",
+  Snack: "var(--color-navy-400)",
+};
 
 const FEELING_LABEL: Record<string, string> = {
   rough: "Rough",
@@ -139,7 +148,15 @@ export function MoreOnToday() {
     .filter((g) => g.pct !== null && g.pct < 100)
     .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))[0];
 
-  const metric = metricByLabel(pick);
+  // Calories, protein and water come from food entries; the rest from the activity log and check-in.
+  const extras = [
+    { label: "Active min", unit: "min", valueOf: (d: TrackDay) => activity.entries.filter((e) => isoDate(new Date(e.loggedAt)) === d.date).reduce((t, e) => t + e.minutes, 0), goalOf: () => activity.goalMinutes },
+    { label: "Steps", unit: "steps", valueOf: (d: TrackDay) => body.all[d.date]?.steps ?? 0, goalOf: () => 8000 },
+    { label: "Sleep", unit: "h", valueOf: (d: TrackDay) => body.all[d.date]?.sleepHours ?? 0, goalOf: () => 8 },
+  ];
+  const extra = extras.find((m) => m.label === pick);
+  const metric = extra ?? metricByLabel(pick);
+  const letter = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 1);
   const dayIdx = Math.min(selected ?? days.length - 1, days.length - 1);
   const focus = days[dayIdx] ?? days[days.length - 1];
   const focusValue = metric.valueOf(focus);
@@ -241,7 +258,7 @@ export function MoreOnToday() {
               aria-label="Week metric"
               className="flex gap-1.5 overflow-x-auto pb-0.5"
             >
-              {TRACK_METRICS.map((m) => (
+              {[...TRACK_METRICS, ...extras].map((m) => (
                 <button
                   key={m.label}
                   type="button"
@@ -261,19 +278,58 @@ export function MoreOnToday() {
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1">
-              <MetricChart
-                metric={metric}
-                days={days}
-                labels={days.map((d) =>
-                  new Date(`${d.date}T12:00:00`)
-                    .toLocaleDateString("en-US", { weekday: "short" })
-                    .slice(0, 1),
-                )}
-                selected={dayIdx}
-                onSelect={setSelected}
-              />
-            </div>
+            {metric.label === "Calories" ? (
+              <>
+                <div className="min-h-0 flex-1">
+                  <StackedWeek
+                    points={days.map((d) => ({
+                      label: new Date(`${d.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 1),
+                      parts: MEALS.map((m) => ({
+                        name: m,
+                        value: d.meals.filter((x) => x.mealType === m).reduce((t, x) => t + x.calories, 0),
+                        color: MEAL_BAR[m],
+                      })),
+                    }))}
+                    goal={focusGoal}
+                    unit={metric.unit}
+                    selected={dayIdx}
+                    onSelect={setSelected}
+                  />
+                </div>
+                <ul aria-label="Meals" className="flex flex-wrap gap-x-4 text-[11px] text-text-secondary">
+                  {MEALS.map((m) => (
+                    <li key={m} className="flex items-center gap-1.5">
+                      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: MEAL_BAR[m] }} />
+                      {m}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : extra ? (
+              <div className="min-h-0 flex-1">
+                <StackedWeek
+                  points={days.map((d) => ({ label: letter(d.date), parts: [{ name: extra.label, value: extra.valueOf(d), color: "var(--color-metric-teal)" }] }))}
+                  goal={focusGoal}
+                  unit={extra.unit}
+                  selected={dayIdx}
+                  onSelect={setSelected}
+                />
+              </div>
+            ) : (
+              <div className="min-h-0 flex-1">
+                <MetricChart
+                  metric={metricByLabel(pick)}
+                  days={days}
+                  labels={days.map((d) =>
+                    new Date(`${d.date}T12:00:00`)
+                      .toLocaleDateString("en-US", { weekday: "short" })
+                      .slice(0, 1),
+                  )}
+                  selected={dayIdx}
+                  onSelect={setSelected}
+                />
+              </div>
+            )}
           </div>
         </WidgetCard>
 

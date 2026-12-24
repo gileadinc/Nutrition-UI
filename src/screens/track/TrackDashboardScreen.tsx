@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/Collections";
 import { GettingStarted } from "@/components/Track/TrackExtras";
 import { profileApi } from "@/lib/api";
 import { TodayLog } from "@/components/Track/Dashboard";
+import { DayLog } from "@/components/Track/DayLog";
 import { EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
 import { useLogSheet } from "@/components/Track/LogSheet";
 import { WelcomeBack } from "@/components/Home/WelcomeBack";
@@ -150,15 +151,19 @@ export function TrackDashboardScreen() {
             />
             <TrackOverview />
             {desktop && <MoreOnToday />}
-            {today.meals.length > 0 && (
-              <div className="panel min-w-0 p-4 max-md:-mt-4">
-                <TodayLog
-                  day={today}
-                  titleClassName="text-[0.9375rem] type-section-title leading-5 text-brand-navy"
-                  history={{ label: "History", to: "/track/insights" }}
-                  onRemoveMeal={setMealToRemove}
-                />
-              </div>
+            {desktop ? (
+              <DayLog onRemoveMeal={setMealToRemove} />
+            ) : (
+              today.meals.length > 0 && (
+                <div className="panel min-w-0 p-4 max-md:-mt-4">
+                  <TodayLog
+                    day={today}
+                    titleClassName="text-[0.9375rem] type-section-title leading-5 text-brand-navy"
+                    history={{ label: "History", to: "/track/insights" }}
+                    onRemoveMeal={setMealToRemove}
+                  />
+                </div>
+              )
             )}
             <a
               href="#track-overview"
