@@ -16,7 +16,7 @@ import {
   SmilePlus, Soup, Square, SquarePen, StretchHorizontal, Star, Store,
   Syringe, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingUp,
   UserRound, Utensils, UtensilsCrossed, Weight, WifiOff, X,
-  Zap, createLucideIcon, CloudUpload, PersonStanding, type LucideIcon,
+  Zap, createLucideIcon, CloudUpload, PersonStanding, Bug, TriangleAlert, LifeBuoy, type LucideIcon,
 } from 'lucide-react'
 import * as Huge from "./hugeIcons"
 
@@ -183,6 +183,9 @@ export const AppIcons = {
 export const ICONS = {
   ...AppIcons,
   cloudUpload: CloudUpload,
+  bug: Bug,
+  warningTriangle: TriangleAlert,
+  lifebuoy: LifeBuoy,
   tabHack: Huge.TabHacks,
   personRunning: PersonStanding,
 } as const satisfies Record<string, LucideIcon>;

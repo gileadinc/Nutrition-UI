@@ -13,9 +13,9 @@ import { FIELD } from "./ui";
 
 export type Topic = "bug" | "error" | "help";
 export const TOPICS: { id: Topic; label: string; blurb: string; icon: IconName; type: support.IssueType }[] = [
-  { id: "bug", label: "Bug", blurb: "Something doesn’t work as expected.", icon: "flag", type: "bug" },
-  { id: "error", label: "System error", blurb: "A page, upload, or job has failed.", icon: "alert", type: "bug" },
-  { id: "help", label: "Help / Support", blurb: "Get help using the admin workspace.", icon: "info", type: "question" },
+  { id: "bug", label: "Bug", blurb: "Something doesn’t work as expected.", icon: "bug", type: "bug" },
+  { id: "error", label: "System error", blurb: "A page, upload, or job has failed.", icon: "warningTriangle", type: "bug" },
+  { id: "help", label: "Help / Support", blurb: "Get help using the admin workspace.", icon: "lifebuoy", type: "question" },
 ];
 const IMPACT: [support.TicketPriority, string][] = [
   ["low", "It’s a small thing"],

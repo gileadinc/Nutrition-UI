@@ -33,10 +33,10 @@ import { Card, Labelled, StepEntry } from "./steps";
 import { DIFFICULTIES, otherTags, pickedTag, withOthers, withPicked } from "./tags";
 import { useHackMenuItem } from "./useHackMenuItem";
 
-type StepKey = "details" | "ingredients" | "method" | "order" | "benefits" | "nutrition" | "image" | "preview";
+type StepKey = "details" | "method" | "order" | "benefits" | "image" | "preview";
 type Sheet =
   | "steps" | "card" | "detail" | "timing" | "tags" | "paste" | "existing" | "outcome"
-  | "checks" | "ingredients";
+  | "checks";
 
 /** What a new card starts with: a copy of a template, or a built-in quick template. Nothing is saved until the editor saves. */
 export interface CardSeed {
@@ -45,35 +45,32 @@ export interface CardSeed {
   menuItem?: AdminItem | null;
 }
 
+// Four steps, as the admin design: the dish with its ingredients and macros comes first.
 const STEPS: Record<"recipes" | "fast-hacks", { key: StepKey; label: string }[]> = {
   recipes: [
-    { key: "details", label: "Dish details" },
-    { key: "ingredients", label: "Ingredients" },
-    { key: "method", label: "Method" },
-    { key: "nutrition", label: "Nutrition" },
-    { key: "image", label: "Image" },
-    { key: "preview", label: "Preview" },
+    { key: "details", label: "Recipe details" },
+    { key: "method", label: "Instructions" },
+    { key: "image", label: "Dish photo" },
+    { key: "preview", label: "Review" },
   ],
   "fast-hacks": [
-    { key: "details", label: "Dish details" },
-    { key: "order", label: "Order" },
-    { key: "benefits", label: "Benefits" },
-    { key: "nutrition", label: "Nutrition" },
-    { key: "image", label: "Image" },
-    { key: "preview", label: "Preview" },
+    { key: "details", label: "Fast Food Hack details" },
+    { key: "order", label: "Start your order" },
+    { key: "benefits", label: "Compared to the usual" },
+    { key: "image", label: "Dish photo" },
   ],
 };
 
 /** The step that owns a field, so "finish this" lands in the right place. */
 const STEP_FOR_FIELD: Record<string, StepKey> = {
-  ingredients: "ingredients",
+  ingredients: "details",
   steps: "method",
   orderLine: "order",
   why: "benefits",
-  calories: "nutrition",
-  protein: "nutrition",
-  carbs: "nutrition",
-  fat: "nutrition",
+  calories: "details",
+  protein: "details",
+  carbs: "details",
+  fat: "details",
   imageUrl: "image",
 };
 
@@ -282,12 +279,14 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
     />
   );
   const complete: Record<StepKey, boolean> = {
-    details: !!values.title?.trim() && !!values.description?.trim() && (recipe || !!values.restaurantId),
-    ingredients: rows(values.ingredients).length > 0,
+    details:
+      !!values.title?.trim() &&
+      !!values.description?.trim() &&
+      totals.calories > 0 &&
+      (recipe ? rows(values.ingredients).length > 0 : !!values.restaurantId),
     method: rows(values.steps).length > 0,
     order: !!hack.order.base.trim() && !!hack.order.line.trim(),
     benefits: rows(hack.order.why).length > 0,
-    nutrition: totals.calories > 0,
     image: !!image,
     preview: missing.length === 0 && !fresh,
   };
@@ -316,6 +315,8 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   const title =
     step === "image" ? "Create or choose an image" : step === "preview" ? `Preview your ${noun}` : steps[index].label;
+  // A hack has no separate review step: the checks and "Send for review" sit under its photo.
+  const reviewing = step === "preview" || (!recipe && step === "image");
   const subtitle = fresh
     ? recipe
       ? "Name the recipe and tell readers what to expect."
@@ -437,12 +438,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           </Card>
         )}
 
-        {step === "ingredients" && (
-          <Card title="What goes in it?" hint="Search or pick a suggestion, then add the amount you use.">
-            <IngredientStep value={values.ingredients} onChange={(v) => set("ingredients", v)} />
-          </Card>
-        )}
-
         {step === "method" && (
           <Card title="How is it made?" hint="Type a step and press Enter. Each Enter starts the next step.">
             <StepEntry value={values.steps} onChange={(v) => set("steps", v)} />
@@ -491,6 +486,42 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </fieldset>
 
       {step === "details" && (
+        <>
+          <fieldset disabled={!editable} className="min-w-0 border-0 p-0">
+            <Card
+              title="Ingredients & macros"
+              hint={
+                recipe
+                  ? "Search or pick a suggestion, then add the amount you use."
+                  : "What is in the final order. Used for the estimate; not saved with the hack."
+              }
+            >
+              <div data-ingredients>
+                <IngredientStep
+                  value={recipe ? values.ingredients : hackFoods}
+                  onChange={recipe ? (v) => set("ingredients", v) : setHackFoods}
+                />
+              </div>
+            </Card>
+          </fieldset>
+          <CreatorNutrition
+            disabled={!editable}
+            values={macros}
+            onChange={setMacro}
+            onApply={applyMacros}
+            ingredients={recipe ? values.ingredients : hackFoods}
+            onAddIngredients={() => document.querySelector<HTMLInputElement>('[data-ingredients] input')?.focus()}
+            servings={recipe ? values.servings : hackServings}
+            onServings={(v) => (recipe ? set("servings", v) : setHackServings(v))}
+            result={editor.nutritionResult}
+            onResult={editor.setNutritionResult}
+            manual={manual}
+            onManual={setManual}
+          />
+        </>
+      )}
+
+      {step === "details" && (
         <div className="flex flex-wrap items-center gap-2">
           {recipe && (
             <Button variant="secondary" size="sm" onClick={() => setSheet("timing")}>
@@ -518,23 +549,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
             </Button>
           )}
         </div>
-      )}
-
-      {step === "nutrition" && (
-        <CreatorNutrition
-          disabled={!editable}
-          values={macros}
-          onChange={setMacro}
-          onApply={applyMacros}
-          ingredients={recipe ? values.ingredients : hackFoods}
-          onAddIngredients={() => (recipe ? void go("ingredients") : setSheet("ingredients"))}
-          servings={recipe ? values.servings : hackServings}
-          onServings={(v) => (recipe ? set("servings", v) : setHackServings(v))}
-          result={editor.nutritionResult}
-          onResult={editor.setNutritionResult}
-          manual={manual}
-          onManual={setManual}
-        />
       )}
 
       {step === "image" &&
@@ -584,7 +598,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           <p className="text-sm text-text-secondary">The current image is shown in the preview.</p>
         ))}
 
-      {step === "preview" && (
+      {reviewing && (
         <Card
           title={missing.length ? `${missing.length} ${missing.length === 1 ? "item" : "items"} to finish` : "Ready for review"}
           hint={missing.length ? "Open the checklist to go straight to any missing detail." : "Check how it looks in the app before handing it off."}
@@ -706,17 +720,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           </Labelled>
           <div className="mt-5 flex justify-end">
             <Button onClick={() => setSheet(null)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
-      {sheet === "ingredients" && (
-        <SideSheet title="Ingredients in your final order" onClose={() => setSheet(null)}>
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-text-secondary">Used to work out the estimate. They aren’t saved with the hack.</p>
-            <IngredientStep value={hackFoods} onChange={setHackFoods} />
-            <div className="flex justify-end">
-              <Button onClick={() => setSheet(null)}>Done</Button>
-            </div>
           </div>
         </SideSheet>
       )}

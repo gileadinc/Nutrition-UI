@@ -27,6 +27,8 @@ import {
   useRange,
 } from "./analyticsUi";
 import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
+import { GlobeMap } from "./people/GlobeMap";
+import { RingGrid } from "./people/RingGrid";
 import { MetricExplorer, Section, SectionNav } from "./analyticsSections";
 import { TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
@@ -121,6 +123,23 @@ function DownloadsPanel({ res }: { res: ApiResource<analytics.AppDownloads> }) {
   );
 }
 
+function CountriesMap({ items }: { items: { country: string; people: number; share: number }[] }) {
+  // Kept stable so the globe is not rebuilt on every render.
+  const points = useMemo(() => items.map((i) => ({ code: i.country, label: countryLabel(i.country), value: i.people })), [items]);
+  return (
+    <>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(230px,0.8fr)]">
+        <GlobeMap points={points} />
+        <div className="self-start">
+          <BarList rows={items.slice(0, 10).map((i) => ({ label: countryLabel(i.country), value: i.people, share: i.share }))} />
+        </div>
+      </div>
+      <p className="mt-4 border-t border-border-divider pt-3 text-[11px] text-text-secondary">Countries of people active during this period.</p>
+      <GeoCredit className="mt-1" />
+    </>
+  );
+}
+
 export function PeopleScreen() {
   const [days, setDays] = useRange(30);
   const summary = useApiResource(() => analytics.peopleSummary({ days }), [days], { cacheKey: `admin.people.summary.${days}` });
@@ -198,7 +217,11 @@ export function PeopleScreen() {
         )}
       </Loaded>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <Panel title="Where people use the app" res={countries}>
+        {(d) => <CountriesMap items={d.items} />}
+      </Panel>
+
+      <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Where visits come from" res={sources}>
           {(d) =>
             d.items.length ? (
@@ -211,15 +234,6 @@ export function PeopleScreen() {
               <EmptyNote>No visits recorded in this period.</EmptyNote>
             )
           }
-        </Panel>
-        <Panel title="Where people use the app" res={countries}>
-          {(d) => (
-            <>
-              <BarList rows={d.items.slice(0, 10).map((i) => ({ label: countryLabel(i.country), value: i.people, share: i.share }))} />
-              <p className="mt-4 border-t border-border-divider pt-3 text-[11px] text-text-secondary">Countries of people active during this period.</p>
-              <GeoCredit className="mt-1" />
-            </>
-          )}
         </Panel>
         <Panel title="Devices people use" res={devices}>
           {(d) =>
@@ -249,7 +263,7 @@ export function PeopleScreen() {
                   {Math.round(last?.rateFromStart ?? 0)}% of people who signed up went on to save a hack or recipe.
                 </p>
                 <div className="mt-4">
-                  <BarList rows={d.steps.map((st) => ({ label: st.label, value: st.count, share: st.rateFromStart }))} />
+                  <RingGrid items={d.steps.map((st) => ({ label: st.label, value: st.rateFromStart, note: `${num(st.count)} people` }))} />
                 </div>
                 <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">A save means they found something they plan to order or cook.</p>
               </>

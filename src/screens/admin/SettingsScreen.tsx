@@ -7,6 +7,7 @@ import { useApiResource } from "@/lib/hooks";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { CustomAllergens } from "./CustomAllergens";
 import { Button, Field, Input } from "./primitives";
 import { NAME_MAX, saveDisplayName, useDisplayName } from "./shell/preferences";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type AdminSettings, type RuleKey } from "./settingsStore";
@@ -42,6 +43,8 @@ const ALWAYS: [string, string[]][] = [
 
 const SECTIONS = [
   { id: "profile", label: "Your profile" },
+  { id: "password", label: "Password" },
+  { id: "allergens", label: "Custom allergens" },
   { id: "publishing", label: "Publishing rules" },
   { id: "new-content", label: "New content" },
   { id: "images", label: "Images" },
@@ -98,6 +101,20 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
 
         <div className="flex flex-col gap-4">
           <ProfilePanel />
+
+          <section id="password" aria-labelledby="password-title" className={cn(CARD, "flex flex-wrap items-center justify-between gap-3 scroll-mt-4")}>
+            <div>
+              <h2 id="password-title" className="text-[15px] type-display text-brand-navy">
+                Password
+              </h2>
+              <p className="text-xs text-text-secondary">We email you a link to set a new one.</p>
+            </div>
+            <Link to={ROUTES.adminForgotPassword} className="inline-flex min-h-10 items-center rounded-full border border-border-default bg-white px-4 text-[13px] font-semibold text-brand-navy hover:bg-navy-soft">
+              Change password
+            </Link>
+          </section>
+
+          <CustomAllergens />
 
           <section id="publishing" className={cn(CARD, "scroll-mt-4")}>
             <h2 className="text-[15px] type-display text-brand-navy">Publishing rules</h2>
@@ -256,13 +273,6 @@ function ProfilePanel() {
           )}
         </div>
       </form>
-      <p className="mt-4 border-t border-border-divider pt-3 text-xs text-text-secondary">
-        To change your password,{" "}
-        <Link to={ROUTES.adminForgotPassword} className="font-semibold text-brand-navy underline">
-          reset it by email
-        </Link>
-        .
-      </p>
     </section>
   );
 }

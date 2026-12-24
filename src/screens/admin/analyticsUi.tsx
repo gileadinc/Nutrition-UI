@@ -7,7 +7,7 @@ import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { CARD, Loading, Segmented } from "./ui";
+import { CARD, FIELD, Loading } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
@@ -31,16 +31,18 @@ export function RefreshButton({ resources }: { resources: Pick<ApiResource<unkno
 export function PeriodPicker({ days, onChange }: { days: RangeDays; onChange: (d: RangeDays) => void }) {
   return (
     <div className="mt-3">
-      <Segmented
-        label="Period"
-        value={String(days) as "7" | "30" | "90"}
-        onChange={(v) => onChange(Number(v) as RangeDays)}
-        options={[
-          { value: "7", label: "7 days" },
-          { value: "30", label: "30 days" },
-          { value: "90", label: "90 days" },
-        ]}
-      />
+      <select
+        aria-label="Period"
+        value={days}
+        onChange={(e) => onChange(Number(e.target.value) as RangeDays)}
+        className={cn(FIELD, "h-9 w-auto rounded-full py-0 text-xs font-semibold")}
+      >
+        {[7, 30, 90].map((d) => (
+          <option key={d} value={d}>
+            Last {d} days
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
