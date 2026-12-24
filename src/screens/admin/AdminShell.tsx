@@ -32,9 +32,6 @@ interface NavItem {
   also?: string[];
 }
 
-/** The Image queue: ForkStudio's image view (the deployed console lists it as its own section). */
-const IMAGE_QUEUE = `${ROUTES.adminCatalogue}?view=image-studio`;
-
 const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Analyse",
@@ -42,26 +39,25 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Overview", icon: "home", to: ROUTES.admin },
       { label: "People", icon: "person", to: ROUTES.adminPeople },
       { label: "Content analytics", icon: "chartBar", to: ROUTES.adminContent },
-    ],
-  },
-  {
-    heading: "Manage",
-    items: [
-      {
-        label: "Content catalogue",
-        icon: "kitchenUtensils",
-        to: ROUTES.adminCatalogue,
-        also: [ROUTES.adminCreate, ROUTES.adminImport],
-      },
-      { label: "Image queue", icon: "sparkles", to: IMAGE_QUEUE, also: [ROUTES.adminStudio, "/admin/images"] },
-      { label: "Review", icon: "task", to: ROUTES.adminReview },
-      { label: "Support", icon: "flag", to: ROUTES.adminSupport },
       {
         label: "Debugging",
         icon: "activity",
         to: ROUTES.adminDebugging,
         also: [ROUTES.adminTraffic, ROUTES.adminMonitoring, ROUTES.adminLogs],
       },
+    ],
+  },
+  {
+    heading: "Manage",
+    items: [
+      {
+        label: "Content",
+        icon: "folder",
+        to: ROUTES.adminCatalogue,
+        also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
+      },
+      { label: "Review", icon: "task", to: ROUTES.adminReview },
+      { label: "Support", icon: "flag", to: ROUTES.adminSupport },
       { label: "Settings", icon: "settingsGear", to: ROUTES.adminSettings },
     ],
   },
@@ -80,27 +76,17 @@ const QUICK_ACTIONS: { label: string; icon: IconName; to: string }[] = [
 
 const within = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
-/** The image view of the catalogue belongs to Image queue, not to Content catalogue. */
-const imageView = (search: string) => new URLSearchParams(search).get("view") === "image-studio";
+const isActive = (pathname: string, item: NavItem) =>
+  item.to === ROUTES.admin ? pathname === item.to : [item.to, ...(item.also ?? [])].some((p) => within(pathname, p));
 
-const isActive = (pathname: string, item: NavItem, search = "") => {
-  if (item.to === ROUTES.admin) return pathname === item.to;
-  if (item.to === IMAGE_QUEUE)
-    return (pathname === ROUTES.adminCatalogue && imageView(search)) || (item.also ?? []).some((p) => within(pathname, p));
-  if (item.to === ROUTES.adminCatalogue && imageView(search)) return false;
-  return [item.to, ...(item.also ?? [])].some((p) => within(pathname, p));
-};
-
-const EYEBROW = "px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-teal-800";
+const EYEBROW = "px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-accent-ink";
 
 function SideNav({
   pathname,
-  search,
   reviewCount,
   onNavigate,
 }: {
   pathname: string;
-  search: string;
   reviewCount: number | null;
   onNavigate: () => void;
 }) {
@@ -111,7 +97,7 @@ function SideNav({
           <p className={EYEBROW}>{group.heading}</p>
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
-              const active = isActive(pathname, item, search);
+              const active = isActive(pathname, item);
               return (
                 <li key={item.label}>
                   <Link
@@ -126,7 +112,7 @@ function SideNav({
                         : "font-medium text-text-secondary hover:bg-navy-soft hover:text-text-primary",
                     )}
                   >
-                    <Icon name={item.icon} size={19} className={active ? "text-accent" : undefined} />
+                    <Icon name={item.icon} size={18} className={active ? "text-accent" : undefined} />
                     <span className="flex-1">{item.label}</span>
                     {item.to === ROUTES.adminReview && !!reviewCount && (
                       <span className="grid min-w-5 place-items-center rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-primary">
@@ -144,107 +130,55 @@ function SideNav({
   );
 }
 
-/** "Quick add" (N): the jobs an editor repeats most, in a small menu under the button. */
-function QuickAdd({ onNavigate }: { onNavigate: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+function QuickActions({ onNavigate }: { onNavigate: () => void }) {
   return (
-    <div ref={ref} className="relative mx-3 mb-5">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 w-full items-center gap-3 rounded-full border border-border-default bg-white pl-4 pr-2.5 text-[13px] font-semibold text-text-primary transition-colors hover:bg-background-warm"
-      >
-        <Icon name="plusSign" size={16} />
-        <span className="flex-1 text-left">Quick add</span>
-        <kbd className="grid size-6 place-items-center rounded-md bg-background-warm text-[10px] font-semibold text-text-primary">
-          N
-        </kbd>
-      </button>
-      {open && (
-        <ul
-          role="menu"
-          className="absolute inset-x-0 top-12 z-40 rounded-2xl border border-border-default bg-white p-1.5 shadow-lg"
-        >
-          {QUICK_ACTIONS.map((a) => (
-            <li key={a.label}>
-              <Link
-                to={a.to}
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate();
-                }}
-                className="flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium text-text-secondary hover:bg-background-warm hover:text-text-primary"
-              >
-                <Icon name={a.icon} size={16} className="text-[var(--admin-icon-well-ink)]" />
-                {a.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** The console's lockup: an "F!" tile and the name. */
-function BrandLogo() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="grid size-9 place-items-center rounded-xl bg-primary text-[15px] font-bold tracking-[-0.5px] text-white"
-      >
-        F!
-      </span>
-      <span className="text-[17px] font-bold tracking-[-0.4px] text-brand-navy">ForkThis!</span>
-    </span>
+    <section aria-label="Quick actions" className="mx-3 mb-3 mt-2 border-t border-border-divider pt-3">
+      <h2 className={EYEBROW}>Quick actions</h2>
+      <ul className="flex flex-col gap-0.5">
+        {QUICK_ACTIONS.map((a) => (
+          <li key={a.label}>
+            <Link
+              to={a.to}
+              onClick={onNavigate}
+              className="flex h-9 items-center gap-3 rounded-full px-3 text-[13px] font-medium text-text-secondary hover:bg-navy-soft hover:text-text-primary"
+            >
+              <Icon name={a.icon} size={16} className="text-[var(--admin-icon-well-ink)]" />
+              {a.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 /** Logo, "Create content", the sections and the quick actions. Desktop rail and phone drawer alike. */
 function Sidebar({
   pathname,
-  search,
   reviewCount,
   onNavigate,
 }: {
   pathname: string;
-  search: string;
   reviewCount: number | null;
   onNavigate: () => void;
 }) {
   return (
     <>
-      <Link to={ROUTES.admin} onClick={onNavigate} aria-label="ForkThis home" className="mb-3 flex px-4 pb-2 pt-4">
-        <BrandLogo />
+      <Link to={ROUTES.admin} onClick={onNavigate} aria-label="ForkThis home" className="mb-1 flex px-4 pb-2 pt-4">
+        <Logo />
       </Link>
       <Link
         to={CREATE_TO}
         onClick={onNavigate}
-        className="mx-3 mb-2 flex min-h-11 shrink-0 items-center gap-2.5 rounded-full bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+        className="mx-3 mb-5 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-white hover:bg-primary-hover"
       >
-        <Icon name="plusSign" size={16} />
+        <span aria-hidden className="grid size-7 place-items-center rounded-lg bg-white/15">
+          <Icon name="sparkles" size={16} />
+        </span>
         Create content
       </Link>
-      <QuickAdd onNavigate={onNavigate} />
-      <SideNav pathname={pathname} search={search} reviewCount={reviewCount} onNavigate={onNavigate} />
+      <SideNav pathname={pathname} reviewCount={reviewCount} onNavigate={onNavigate} />
+      <QuickActions onNavigate={onNavigate} />
     </>
   );
 }
@@ -430,7 +364,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   // Checking, or redirecting a signed-out / non-admin visitor to the login page.
   if (access !== "admin") return <Loading screen label="Opening the console" />;
 
-  const section = NAV.flatMap((g) => g.items).find((i) => isActive(pathname, i, search));
+  const section = NAV.flatMap((g) => g.items).find((i) => isActive(pathname, i));
   const account = <AccountMenu email={email} onReport={() => setReporting(true)} />;
   const bell = <NotificationCentre items={backlog.list} onOpen={backlog.refresh} />;
   const closeNav = () => setNavOpen(false);
@@ -444,14 +378,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <aside className={cn(PANEL, "sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] lg:flex")}>
-        <Sidebar pathname={pathname} search={search} reviewCount={reviewCount} onNavigate={closeNav} />
+        <Sidebar pathname={pathname} reviewCount={reviewCount} onNavigate={closeNav} />
       </aside>
 
       {navOpen && (
         <div className="lg:hidden">
           <button type="button" aria-label="Close navigation" onClick={closeNav} className="fixed inset-0 z-30 bg-text-primary/40" />
           <aside className={cn(PANEL, "fixed inset-y-2 left-2 z-40 shadow-lg")}>
-            <Sidebar pathname={pathname} search={search} reviewCount={reviewCount} onNavigate={closeNav} />
+            <Sidebar pathname={pathname} reviewCount={reviewCount} onNavigate={closeNav} />
           </aside>
         </div>
       )}
@@ -484,13 +418,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Breadcrumbs pathname={pathname} search={search} className="border-b border-border-divider bg-white px-4 py-2 lg:hidden" />
 
         <header className="sticky top-0 z-20 hidden h-16 items-center gap-3 border-b border-border-divider bg-background-base/95 px-6 backdrop-blur lg:flex">
-          <div className="flex min-w-0 flex-1">
+          <Breadcrumbs pathname={pathname} search={search} className="hidden min-w-0 xl:block xl:max-w-[360px]" />
+          <div className="ml-auto flex min-w-0 flex-1 justify-end">
             <SearchBox />
           </div>
-          <div className="ml-auto flex items-center gap-2">
-            {bell}
-            {account}
-          </div>
+          {bell}
+          {account}
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 outline-none lg:px-6">{children}</main>

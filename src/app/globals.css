@@ -259,53 +259,47 @@
  */
 .admin-console,
 :root.admin-active {
-  /* Sampled from the deployed admin console (app-admin-five-blue.vercel.app), 2026-12-24:
-     navy acts, teal selects, orange marks where you are. */
-  --color-background-base: #fbfbfb;
-  --color-background-warm: #f4f5f8;
-  --color-surface-white: #fbfbfb;
-  --color-surface-card: #fff;
-  --color-brand-cream: #fbfbfb;
-  --color-navy-soft: #f4f5f8;
-  --color-navy-50: #f4f5f8;
-  --color-navy-100: #e8ebf0;
-  --color-border-default: #dbdee6;
-  --color-border-divider: #ececec;
+  --color-background-base: #fff;
+  --color-background-warm: #f4f6f9;
+  --color-surface-white: #fff;
+  --color-brand-cream: #fff;
+  --color-navy-soft: #f4f6f9;
+  --color-navy-50: #f4f6f9;
+  --color-navy-100: #e9edf4;
 
-  --color-primary: #1b3a6b;
-  --color-primary-hover: #18335f;
+  --color-primary: #131f38;
+  --color-primary-hover: #253b5c;
   --color-primary-pressed: #0d172b;
-  --color-primary-soft: #e8ebf0;
-  --color-focus: #1b3a6b;
-  --color-brand-navy: #1b3a6b;
-  --color-graphic: #1b3a6b;
+  --color-primary-soft: #e9edf4;
+  --color-focus: #131f38;
+  --color-brand-navy: #131f38;
+  --color-graphic: #131f38;
 
-  --color-text-primary: #141b34;
-  --color-text-secondary: #5a6180;
-  --color-text-tertiary: #666d7a;
+  --color-text-primary: #131f38;
+  --color-text-secondary: #4e5c72;
+  --color-text-tertiary: #5e687a;
   --color-error-red: #b91c1c;
 
-  --color-selected: #056664;
-  --color-on-selected: #fff;
-  --color-control-on: #089e9a;
-  --color-indicator: #089e9a;
-  --color-accent: #f2762e;
-  --color-accent-ink: #be4d0c;
-  --color-accent-soft: #fef8f5;
-  --color-eyebrow: #056664;
-  --color-icon-well: #f3fcfb;
-  --color-icon-well-ink: #056664;
+  --color-selected: #314a71;
+  --color-control-on: #314a71;
+  --color-indicator: #314a71;
+  --color-accent: #f47b1a;
+  --color-accent-ink: #9c410b;
+  --color-accent-soft: #fff0e2;
+  --color-eyebrow: #9c410b;
+  --color-icon-well: #e9edf4;
+  --color-icon-well-ink: #314a71;
   --color-positive: #e7f8f8;
   --color-positive-ink: #056664;
 
-  --admin-selected: #056664;
+  --admin-selected: #314a71;
   --admin-on-selected: #fff;
-  --admin-control-on: #089e9a;
-  --admin-indicator: #089e9a;
-  --admin-icon-well: #f3fcfb;
-  --admin-icon-well-ink: #056664;
+  --admin-control-on: #314a71;
+  --admin-indicator: #314a71;
+  --admin-icon-well: #e9edf4;
+  --admin-icon-well-ink: #314a71;
 
-  --admin-shadow-raised: 0 4px 18px 0 #141b340d;
+  --admin-shadow-raised: 0 4px 18px 0 #131f380d;
 }
 
 /* Phone rails scroll by drag, as they do in the app: the native track under a
