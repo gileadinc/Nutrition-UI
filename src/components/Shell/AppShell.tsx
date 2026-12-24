@@ -187,7 +187,7 @@ function TodayNumbers() {
       className="mt-auto border-t border-border-divider px-2 pt-4"
     >
       <div className="flex items-center justify-between gap-1">
-        <h2 className="text-xs type-section-title uppercase tracking-[.08em] text-text-secondary">
+        <h2 className="text-xs type-section-title text-text-secondary">
           Today’s numbers
         </h2>
         <span className="flex size-10 items-center justify-center rounded-full text-brand-navy">
