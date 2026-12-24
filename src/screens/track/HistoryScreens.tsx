@@ -5,15 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
-import { CheckMark, PageContainer, TwoColumn } from "@/components/Layout";
+import { PageContainer } from "@/components/Layout";
 import { PrimaryButton } from "@/components/Button";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
-import { MacroDonut, MiniRing } from "@/components/Charts";
+import { MiniRing } from "@/components/Charts";
 import { TrackSwitch } from "@/components/Track/Dashboard";
 import {
   BigNumber,
   DeltaPill,
-  MetricCard,
   MetricChart,
   shortDate,
 } from "@/components/Track/MetricCharts";
@@ -27,7 +26,6 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { useFilterParams } from "@/lib/hooks";
 import { isoDate } from "@/lib/nutrition";
 import {
-  MEAL_COLOR,
   TRACK_METRICS,
   dayCalories,
   dayLogged,
@@ -40,9 +38,7 @@ import {
   type TrackDay,
   type TrackMetric,
 } from "@/lib/track";
-import { MEAL_TYPES } from "@/lib/nutrition";
 import { doseStatus, useMedications, type Medication } from "@/lib/store";
-import { META_TEXT, PAGE_TITLE, SECTION_TITLE, SELECTED_CHIP } from "@/components/styles";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const timeOf = (iso: string) =>
@@ -54,122 +50,7 @@ const mdOf = (iso: string) => {
 };
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 
-/* ---------------------------------------------------------- CategoryBar */
-
-interface Segment {
-  key: string;
-  label: string;
-  color: string;
-  value: number;
-}
-
-function CategoryBar({
-  title,
-  total,
-  unit,
-  caption,
-  segments,
-}: {
-  title: string;
-  total: number;
-  unit: string;
-  caption?: string;
-  segments: Segment[];
-}) {
-  const [hot, setHot] = useState<string | null>(null);
-  const live = segments.filter((s) => s.value > 0);
-  const sum = live.reduce((s, x) => s + x.value, 0);
-  const share = (v: number) => (sum === 0 ? 0 : Math.round((v / sum) * 100));
-  const biggest = live.reduce<Segment | undefined>(
-    (a, s) => (!a || s.value > a.value ? s : a),
-    undefined,
-  );
-  const active = live.find((s) => s.key === hot) ?? biggest;
-  const aria = `${title}: ${live.map((s) => `${s.label} ${fmt(s.value)} ${unit}, ${share(s.value)}%`).join("; ")}.`;
-  return (
-    <section
-      aria-label={title}
-      data-slot="category-bar"
-      className="flex h-full min-w-0 flex-col rounded-[18px] border border-border-default bg-white p-4 shadow-card"
-    >
-      <h3 className="text-[13px] type-item-title tracking-[-0.585px] text-text-neutral-500">
-        {title}
-      </h3>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-[30px] type-numeral leading-none tabular-nums tracking-[-1.1px] text-text-primary">
-          {fmt(total)}
-        </span>
-        <span className="text-xs type-meta text-text-secondary">{unit}</span>
-        {caption && <span className="text-[11px] type-meta text-text-neutral-500">{caption}</span>}
-      </p>
-      {sum === 0 ? (
-        <p className="mt-4 text-[13px] type-meta text-text-secondary">
-          Nothing logged in this range.
-        </p>
-      ) : (
-        <>
-          <p
-            aria-hidden="true"
-            className="mt-4 h-4 truncate text-[11px] type-meta text-text-secondary"
-          >
-            {active && (
-              <>
-                {active.label} ·{" "}
-                <span className="tabular-nums text-text-primary">
-                  {fmt(active.value)} {unit}
-                </span>{" "}
-                · {share(active.value)}%
-              </>
-            )}
-          </p>
-          <div
-            role="img"
-            aria-label={aria}
-            className="mt-1.5 flex h-[34px] gap-1"
-            onMouseLeave={() => setHot(null)}
-          >
-            {live.map((s) => (
-              <span
-                key={s.key}
-                onMouseEnter={() => setHot(s.key)}
-                className="h-full min-w-1.5 rounded-[6px] motion-safe:transition-[width,opacity] motion-safe:duration-500 motion-safe:ease-out"
-                style={{
-                  width: `${(s.value / sum) * 100}%`,
-                  backgroundColor: s.color,
-                  opacity: hot === null || hot === s.key ? 1 : 0.4,
-                }}
-              />
-            ))}
-          </div>
-          <ul className="mt-3 grid gap-y-1.5">
-            {live.map((s) => (
-              <li
-                key={s.key}
-                onMouseEnter={() => setHot(s.key)}
-                onMouseLeave={() => setHot(null)}
-                className="flex min-w-0 items-center gap-1.5"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-[3px]"
-                  style={{ backgroundColor: s.color }}
-                />
-                <span className="min-w-0 flex-1 truncate text-[11px] type-meta text-text-secondary">
-                  {s.label}
-                </span>
-                <span className="text-[11px] type-meta tabular-nums text-text-primary">
-                  {fmt(s.value)} · {share(s.value)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
-/* -------------------------------------------------------- InsightsPanel */
+/* ------------------------------------------------------------- Findings */
 
 interface Insight {
   id: string;
@@ -177,61 +58,6 @@ interface Insight {
   detail: string;
   tone: "good" | "note" | "watch";
   action?: { label: string; to: string };
-}
-
-function InsightsPanel({ insights, title }: { insights: Insight[]; title: string }) {
-  if (insights.length === 0)
-    return (
-      <section aria-label={title} className="panel px-4 pb-4 pt-4">
-        <h2 className="eyebrow">{title}</h2>
-        <p className="mt-2 text-[13px] type-meta leading-5 text-text-secondary">
-          Nothing to read into yet. Log a meal or some water and what stands out will show up here.
-        </p>
-      </section>
-    );
-  const watch = insights.filter((i) => i.tone === "watch").length;
-  return (
-    <section aria-label={title} className="panel px-4 pb-2 pt-4">
-      <div className="flex items-baseline gap-2">
-        <h2 className="eyebrow flex-1">{title}</h2>
-        <span className="text-[11px] type-meta text-text-secondary">
-          {watch === 0 ? "All on track" : `${watch} to look at`}
-        </span>
-      </div>
-      <ul className="mt-1 divide-y divide-border-divider">
-        {insights.map((i) => (
-          <li key={i.id} className="flex gap-3 py-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-[7px] size-2 shrink-0 rounded-full",
-                i.tone === "good"
-                  ? "bg-metric-teal"
-                  : i.tone === "note"
-                    ? "bg-border-default"
-                    : "bg-primary",
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] type-item-title leading-5 text-text-primary">{i.title}</p>
-              <p className="mt-0.5 text-[12px] type-meta leading-[22px] text-text-secondary">
-                {i.detail}
-              </p>
-              {i.action && (
-                <Link
-                  to={i.action.to}
-                  className="tap-24 tap-44 relative mt-0.5 gap-0.5 text-[12px] type-button text-primary"
-                >
-                  {i.action.label}
-                  <Icon name="chevronRight" size={12} color="var(--color-primary)" />
-                </Link>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 function buildInsights(
@@ -493,7 +319,6 @@ const deltaOf = (m: TrackMetric, cur: TrackDay[], prev: TrackDay[]) => {
     ? null
     : ((avgOf(m, cur) - prevAvg) / prevAvg) * 100;
 };
-const fmtValue = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);
 
 function MetricDetail({
   metric,
@@ -831,255 +656,179 @@ function MetricDetail({
   );
 }
 
-/* --------------------------------------------------------- Breakdown */
+/* ------------------------------------------------------- Overview cards */
 
-function Breakdown({ days, periodNoun }: { days: TrackDay[]; periodNoun: string }) {
-  void periodNoun;
-  const logged = days.filter((d) => d.meals.length > 0);
-  const avg = (v: number) => (logged.length === 0 ? 0 : v / logged.length);
-  const meals = logged.flatMap((d) => d.meals);
-  const segs: Segment[] = MEAL_TYPES.map((m) => ({
-    key: m,
-    label: m === "Snack" ? "Snacks" : m,
-    color: MEAL_COLOR[m],
-    value: avg(meals.filter((x) => x.mealType === m).reduce((s, x) => s + x.calories, 0)),
-  }));
-  const total = segs.reduce((s, x) => s + x.value, 0);
-  const macros = {
-    protein: avg(meals.reduce((s, x) => s + x.protein, 0)),
-    carbs: avg(meals.reduce((s, x) => s + x.carbs, 0)),
-    fat: avg(meals.reduce((s, x) => s + x.fat, 0)),
-  };
-  const hasMacros = macros.protein + macros.carbs + macros.fat > 0;
-  if (total === 0 && !hasMacros) return null;
-  const perDay = logged.length > 1 ? "avg/day" : undefined;
+const CATEGORIES: { label: string; metrics: TrackMetric["label"][] }[] = [
+  { label: "Nutrition", metrics: ["Calories", "Protein"] },
+  { label: "Hydration", metrics: ["Water"] },
+];
+
+const EYEBROW: Record<Insight["tone"], string> = {
+  good: "Going well",
+  watch: "Worth a look",
+  note: "Pattern",
+};
+
+/** Which metric's days are the evidence for a finding. */
+const FINDING_METRIC: Record<string, TrackMetric["label"]> = {
+  calories: "Calories",
+  protein: "Protein",
+  water: "Water",
+};
+
+function Finding({
+  finding,
+  days,
+  onOpen,
+}: {
+  finding: Insight;
+  days: TrackDay[];
+  onOpen: (label: string) => void;
+}) {
+  const label = FINDING_METRIC[finding.id];
+  const metric = label ? metricByLabel(label) : null;
+  const max = metric ? Math.max(1, ...days.map(metric.valueOf)) : 1;
   return (
-    <section aria-labelledby="breakdown-heading" className="mt-6">
-      <h2 id="breakdown-heading" className={SECTION_TITLE}>
-        Breakdown
-      </h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {total > 0 && (
-          <CategoryBar
-            title="Calories by meal"
-            total={total}
-            unit="kcal"
-            caption={perDay}
-            segments={segs}
-          />
-        )}
-        {hasMacros && (
-          <section
-            aria-label="Macro split"
-            className="flex min-w-0 flex-col rounded-[18px] border border-border-default bg-white p-4 shadow-card"
+    <li className="flex flex-col rounded-[20px] border border-border-divider bg-surface-card p-4 shadow-card">
+      <p className="text-[0.8125rem] type-meta text-text-primary">{EYEBROW[finding.tone]}</p>
+      <p className="mt-1.5 text-[0.875rem] type-item-title leading-[18px] text-text-primary">
+        {finding.title}
+      </p>
+      <p className="text-[0.8125rem] type-meta text-text-primary">{finding.detail}</p>
+      {metric && (
+        <div aria-hidden className="mt-3 flex h-12 items-end gap-0.5">
+          {days.map((d) => {
+            const v = metric.valueOf(d);
+            return (
+              <span
+                key={d.date}
+                className="min-w-0 flex-1 rounded-[3px]"
+                style={{
+                  height: `${Math.max(3, (v / max) * 100)}%`,
+                  backgroundColor: v > 0 ? metric.accent : "var(--color-border-default)",
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
+      <span className="flex flex-wrap gap-x-4">
+        {label && (
+          <button
+            type="button"
+            onClick={() => onOpen(label)}
+            className="inline-flex min-h-11 items-center text-[0.875rem] type-button-secondary text-primary underline-offset-4 hover:underline"
           >
-            <h3 className="text-[13px] type-item-title tracking-[-0.585px] text-text-neutral-500">
-              Macro split
-            </h3>
-            <p className="mt-1 text-[11px] type-meta text-text-neutral-500">
-              Share of calories{perDay ? ", per logged day" : ""}
-            </p>
-            <MacroDonut
-              macros={macros}
-              total={total || undefined}
-              size={132}
-              className="mt-3"
-              totalUnit={perDay ? "kcal/day" : "kcal"}
-            />
-          </section>
+            See {label.toLowerCase()} in detail
+          </button>
         )}
-      </div>
-    </section>
+        {finding.action && (
+          <Link
+            to={finding.action.to}
+            className="inline-flex min-h-11 items-center gap-0.5 text-[0.875rem] type-button-secondary text-primary underline-offset-4 hover:underline"
+          >
+            {finding.action.label}
+          </Link>
+        )}
+      </span>
+    </li>
   );
 }
 
-/* ----------------------------------------------------- ActivityLog */
-
-type LogKind = "all" | "meals" | "water";
-const KINDS: { kind: LogKind; label: string }[] = [
-  { kind: "all", label: "All" },
-  { kind: "meals", label: "Meals" },
-  { kind: "water", label: "Water" },
-];
-const dayHeading = (date: string, today: string) => {
-  if (date === today) return "Today";
-  const y = new Date(`${today}T12:00:00`);
-  y.setDate(y.getDate() - 1);
-  return new Date(`${date}T12:00:00`).toDateString() === y.toDateString()
-    ? "Yesterday"
-    : new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-};
-
-function ActivityLog({ days, todayKey }: { days: TrackDay[]; todayKey: string }) {
-  const [kind, setKind] = useState<LogKind>("all");
-  const [shown, setShown] = useState(3);
-  const counts = {
-    meals: days.reduce((s, d) => s + d.meals.length, 0),
-    water: days.reduce((s, d) => s + d.hydration.length, 0),
-    all: 0,
-  };
-  counts.all = counts.meals + counts.water;
-  const groups = [...days]
-    .reverse()
-    .map((d) => {
-      const rows: {
-        id: string;
-        kind: LogKind;
-        icon: "forkSpoon" | "droplet";
-        title: string;
-        meta: string;
-        at: string;
-      }[] = [];
-      if (kind === "all" || kind === "meals")
-        rows.push(
-          ...d.meals.map((m) => ({
-            id: `meal-${m.id}`,
-            kind: "meals" as const,
-            icon: "forkSpoon" as const,
-            title: m.title,
-            meta: `${m.mealType} · ${m.calories} kcal`,
-            at: m.loggedAt,
-          })),
-        );
-      if (kind === "water")
-        rows.push(
-          ...d.hydration.map((w) => ({
-            id: `water-${w.id}`,
-            kind: "water" as const,
-            icon: "droplet" as const,
-            title: "Water",
-            meta: `${w.ounces} oz`,
-            at: w.loggedAt,
-          })),
-        );
-      else if (kind === "all" && d.hydration.length > 0) {
-        const latest = [...d.hydration].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))[0];
-        rows.push({
-          id: `water-${d.date}`,
-          kind: "water",
-          icon: "droplet",
-          title: d.hydration.length === 1 ? "Water" : `Water · ${d.hydration.length} drinks`,
-          meta: `${dayWaterOz(d)} oz`,
-          at: latest.loggedAt,
-        });
-      }
-      rows.sort((a, b) => b.at.localeCompare(a.at));
-      const totals = [
-        dayCalories(d) > 0 && `${fmt(dayCalories(d))} kcal`,
-        dayWaterOz(d) > 0 && `${dayWaterOz(d)} oz`,
-      ].filter(Boolean);
-      return { date: d.date, rows, totals };
-    })
-    .filter((g) => g.rows.length > 0);
-  const visible = groups.slice(0, shown);
-  const more = groups.length - visible.length;
+/** One metric over the period: the average, its goal and a dot for each day. */
+function MetricTile({
+  metric,
+  days,
+  delta,
+  onOpen,
+}: {
+  metric: TrackMetric;
+  days: TrackDay[];
+  delta: number | null;
+  onOpen: () => void;
+}) {
+  const recorded = days.filter((d) => metric.valueOf(d) > 0);
+  const average = metricAverage(metric, days);
+  const goal = metric.goalOf(days[days.length - 1]);
+  const met = (d: TrackDay) =>
+    metric.moreIsBetter ? metric.valueOf(d) >= metric.goalOf(d) : metric.valueOf(d) <= metric.goalOf(d);
+  const onTarget = recorded.filter(met).length;
+  const share = goal > 0 ? average / goal : 0;
+  const status =
+    recorded.length === 0
+      ? "Not recorded"
+      : metric.moreIsBetter
+        ? `Goal reached on ${onTarget} of ${recorded.length} days`
+        : onTarget === recorded.length
+          ? "Within target"
+          : `Past goal on ${recorded.length - onTarget} of ${recorded.length} days`;
   return (
-    <section aria-labelledby="activity-log-heading" className="mt-8">
-      <div className="flex min-h-11 items-center gap-3">
-        <h2 id="activity-log-heading" className={cn(SECTION_TITLE, "min-w-0 flex-1")}>
-          Logged activity
-        </h2>
-        <span className="shrink-0 text-[13px] type-meta text-text-secondary">
-          {counts.all} {counts.all === 1 ? "entry" : "entries"}
+    <li className="min-w-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full flex-col gap-2 rounded-[20px] border border-border-divider bg-surface-card p-4 text-left shadow-card transition-opacity hover:opacity-95"
+      >
+        <span className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-warm-gray"
+          >
+            <Icon name={metric.icon} size={14} color={metric.accent} />
+          </span>
+          <span className="text-[0.875rem] type-item-title text-text-primary">{metric.label}</span>
         </span>
-      </div>
-      <div role="group" aria-label="Filter logged activity" className="mt-1 flex flex-wrap gap-x-2">
-        {KINDS.map(({ kind: k, label }) => {
-          const on = kind === k;
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={on}
-              disabled={counts[k] === 0 && k !== "all"}
-              onClick={() => {
-                setKind(k);
-                setShown(3);
-              }}
-              className="group flex min-h-11 items-center disabled:cursor-not-allowed"
-            >
+        <span className="flex items-center gap-3">
+          <span className="relative flex size-[72px] shrink-0 items-center justify-center">
+            <svg viewBox="0 0 72 72" aria-hidden className="absolute inset-0 size-full -rotate-90 overflow-visible">
+              <circle cx="36" cy="36" r="32" fill="none" stroke={metric.accent} strokeOpacity=".16" strokeWidth="7" />
+              {share > 0 && (
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="32"
+                  pathLength="100"
+                  fill="none"
+                  stroke={metric.accent}
+                  strokeWidth="7"
+                  strokeLinecap={share >= 1 ? "butt" : "round"}
+                  strokeDasharray={`${Math.min(100, share * 100)} 100`}
+                />
+              )}
+            </svg>
+            <span className="text-[0.875rem] type-item-title text-text-primary">
+              {recorded.length ? `${Math.round(share * 100)}%` : "—"}
+            </span>
+          </span>
+          <span className="min-w-0 flex-1 text-[0.8125rem] type-meta text-text-primary">
+            <span className="block text-lg type-section-title leading-6 text-brand-navy">
+              {recorded.length ? `${fmt(average)} ${metric.unit}` : "—"}
+            </span>
+            <span className="block">{days.length > 1 ? "Average per recorded day" : "Daily reading"}</span>
+            <span className="block">{`Goal ${fmt(goal)} ${metric.unit}`}</span>
+          </span>
+        </span>
+        <span aria-hidden className="flex h-3 items-center overflow-hidden">
+          {days.map((d) => (
+            <span key={d.date} className="flex min-w-0 flex-1 justify-center">
               <span
-                className={cn(
-                  "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors",
-                  on
-                    ? cn(SELECTED_CHIP, "type-button")
-                    : "type-button-secondary border-border-default bg-white text-text-secondary group-hover:border-text-neutral-400",
-                  "group-disabled:border-border-divider group-disabled:text-text-neutral-500 group-disabled:group-hover:border-border-divider",
-                )}
-              >
-                {on && <CheckMark size={13} />}
-                {label}
-                <span
-                  className={cn(
-                    "type-meta tabular-nums",
-                    on ? "text-on-selected/80" : "text-text-neutral-400",
-                  )}
-                >
-                  {counts[k]}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {visible.length === 0 ? (
-        <p className="panel mt-2 p-4 text-[13px] type-meta text-text-secondary">
-          {days.length === 1 ? "Nothing logged yet today." : "Nothing logged in this range yet."}
-        </p>
-      ) : (
-        <div className="mt-2 flex flex-col gap-4">
-          {visible.map((g) => (
-            <div key={g.date}>
-              <div className="flex items-baseline gap-2 px-1">
-                <h3 className="flex-1 text-[13px] type-section-title text-text-primary">
-                  {dayHeading(g.date, todayKey)}
-                </h3>
-                <span className="text-[13px] type-meta tabular-nums text-text-secondary">
-                  {g.totals.join(" · ")}
-                </span>
-              </div>
-              <ul className="panel mt-1.5 divide-y divide-border-divider px-4">
-                {g.rows.map((r) => (
-                  <li key={r.id} className="flex min-h-11 items-center gap-3 py-2 sm:py-0">
-                    <span className="w-[58px] shrink-0 text-[13px] type-meta tabular-nums text-text-neutral-500">
-                      {timeOf(r.at)}
-                    </span>
-                    <Icon
-                      name={r.icon}
-                      size={15}
-                      color={
-                        r.kind === "meals" ? "var(--color-accent-ink)" : "var(--color-brand-navy)"
-                      }
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-                      <span className="min-w-0 truncate text-[13px] type-item-title text-text-primary sm:flex-1">
-                        {r.title}
-                      </span>
-                      <span className="truncate text-[13px] type-meta tabular-nums text-text-secondary sm:shrink-0">
-                        {r.meta}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                className="size-2.5 max-w-full rounded-full border"
+                style={{
+                  borderColor: metric.valueOf(d) > 0 ? metric.accent : "var(--color-border-default)",
+                  backgroundColor: metric.valueOf(d) > 0 && met(d) ? metric.accent : "transparent",
+                }}
+              />
+            </span>
           ))}
-        </div>
-      )}
-      {more > 0 && (
-        <button
-          type="button"
-          onClick={() => setShown((s) => s + 4)}
-          className="mt-1 flex min-h-11 w-full items-center justify-center rounded-2xl border border-border-default bg-white text-[13px] type-button text-primary"
-        >
-          Show earlier days ({more})
-        </button>
-      )}
-    </section>
+        </span>
+        <span className="text-[0.8125rem] type-meta text-text-primary">
+          {status}
+          {delta !== null && (
+            <span className="block">{`${delta >= 0 ? "+" : ""}${Math.round(delta)}% vs previous period`}</span>
+          )}
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -1117,19 +866,26 @@ export function TrackInsightsScreen() {
       ? mdOf(days[0].date)
       : `${mdOf(days[0].date)} – ${mdOf(days[days.length - 1].date)}`;
   const noun = count === 1 ? "day" : count === 7 ? "week" : count === 30 ? "month" : "period";
-  const heading = offset === 0 && range.kind !== "custom" ? rangeLabel(range) : periodLabel;
   const last = days[days.length - 1];
+  const [compare, setCompare] = useState(false);
+  const [category, setCategory] = useState("all");
+  const logged = days.filter(dayLogged).length;
+  const findings = buildInsights(days, medHistory);
 
   return (
-    <PageContainer className="max-w-[1680px]">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-        <header className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:justify-start lg:gap-6">
+    <PageContainer background="bg-white" className="max-w-5xl">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className={PAGE_TITLE}>History &amp; insights</h1>
-            <p className={cn(META_TEXT, "mt-1")}>Every logged health signal, by range.</p>
+            <h1 className="text-[1.75rem] type-display leading-8 tracking-[-0.98px] text-brand-navy">
+              Insights
+            </h1>
+            <p className="text-[0.9375rem] leading-5 text-text-secondary">
+              Every logged health signal, by range.
+            </p>
           </div>
           <TrackSwitch current="insights" />
-        </header>
+        </div>
         <div role="toolbar" aria-label="Date range" className="flex items-center gap-2">
           <div className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-border-default bg-white lg:flex-none">
             <button
@@ -1174,77 +930,97 @@ export function TrackInsightsScreen() {
             </button>
           )}
         </div>
-      </div>
-      <div
-        role="group"
-        aria-label="Metric"
-        className="rail-scroll -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 pt-1 md:mx-0 md:px-0"
-      >
-        {["All", ...TRACK_METRICS.map((m) => m.label)].map((label) => {
-          const on = label === "All" ? selected === null : selected === label;
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setMetric(label === "All" ? null : label)}
-              className={cn(
-                "tap-44 relative flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] tracking-[-0.585px]",
-                on
-                  ? cn(SELECTED_CHIP, "type-button")
-                  : "type-button-secondary border-border-default bg-white text-text-secondary",
-              )}
-            >
-              {on && <CheckMark />}
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-6">
-        <TwoColumn
-          sidebarLabel="What this period says"
-          mobileSidebar="before"
-          sidebar={<InsightsPanel insights={buildInsights(days, medHistory)} title={heading} />}
-        >
-          <h2 className="text-[22px] type-section-title leading-6 tracking-[-0.81px] text-brand-navy">
-            Recent Activity
-          </h2>
-          {isLoading && days.every((d) => !dayLogged(d)) ? (
-            <p className="panel mt-3 p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
-          ) : (
-            <div
-              className={cn(
-                "mt-3 grid gap-3",
-                days.length > 7
-                  ? "grid-cols-1 sm:grid-cols-2"
-                  : "grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))]",
-              )}
-            >
-              {TRACK_METRICS.map((m) => (
-                <MetricCard
-                  key={m.label}
-                  metric={m}
-                  icon={m.icon}
-                  days={days}
-                  labels={labels}
-                  latest={fmtValue(avgOf(m, days))}
-                  caption={days.length > 1 ? "avg/day" : "today"}
-                  delta={deltaOf(m, days, previous)}
-                  onSelect={() => setMetric(m.label)}
-                />
-              ))}
-            </div>
-          )}
-          <Breakdown days={days} periodNoun={noun} />
-          <ActivityLog days={days} todayKey={today} />
-          <p className="mt-4 text-xs type-meta italic text-text-secondary">
-            These are descriptions of what you logged, not medical advice.
+      </header>
+
+      <p className="mt-[22px] text-[0.9375rem] leading-5 text-text-secondary">
+        {periodLabel} · {logged} {logged === 1 ? "day" : "days"} with entries
+      </p>
+      <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 text-[0.8125rem] type-meta text-text-primary">
+        Compare with the period before
+        <input
+          type="checkbox"
+          role="switch"
+          checked={compare}
+          onChange={(e) => setCompare(e.target.checked)}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden="true"
+          className="relative mr-1 h-[31px] w-[51px] shrink-0 rounded-full bg-border-default transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-[27px] after:rounded-full after:bg-white after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
+        />
+      </label>
+
+      <section aria-labelledby="worth-a-look" className="mt-[18px]">
+        <h2 id="worth-a-look" className="text-lg type-section-title leading-6 text-brand-navy">
+          Worth a look
+        </h2>
+        <p className="text-[0.8125rem] type-meta text-text-primary">
+          What stands out in this period, with the evidence beside it.
+        </p>
+        {findings.length === 0 ? (
+          <p className="mt-3 rounded-[20px] border border-border-divider bg-surface-card p-4 text-sm text-text-primary shadow-card">
+            {isLoading
+              ? "Loading…"
+              : "Nothing stands out yet. A few more days of entries and patterns will show up here."}
           </p>
-        </TwoColumn>
-      </div>
-      <p className="sr-only">
-        Showing {last.date} against a {last.calorieGoal} kcal goal.
+        ) : (
+          <ul className="mt-3 grid gap-2.5 lg:grid-cols-2">
+            {findings.map((finding) => (
+              <Finding key={finding.id} finding={finding} days={days} onOpen={setMetric} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="every-metric" className="mt-[34px]">
+        <h2 id="every-metric" className="text-lg type-section-title leading-6 text-brand-navy">
+          Every metric
+        </h2>
+        <p className="text-[0.8125rem] type-meta text-text-primary">Tap any for its full detail.</p>
+        <div role="group" aria-label="Metric categories" className="rail-scroll mt-3 flex gap-2 overflow-x-auto py-1">
+          {["all", ...CATEGORIES.map((c) => c.label)].map((label) => {
+            const on = category === label;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setCategory(label)}
+                className={cn(
+                  "tap-44 relative flex h-[38px] shrink-0 items-center gap-2 rounded-lg border px-4 text-[0.875rem] type-button-secondary",
+                  on
+                    ? "border-transparent bg-accent-soft text-accent-ink"
+                    : "border-border-default bg-white text-text-secondary",
+                )}
+              >
+                {on && <Icon name="tick" size={16} color="currentColor" />}
+                {label === "all" ? "All" : label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex flex-col gap-6">
+          {CATEGORIES.filter((c) => category === "all" || category === c.label).map((c) => (
+            <section key={c.label} aria-label={c.label}>
+              <h3 className="mb-2 text-[0.875rem] type-item-title text-text-primary">{c.label}</h3>
+              <ul className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {c.metrics.map((label) => (
+                  <MetricTile
+                    key={label}
+                    metric={metricByLabel(label)}
+                    days={days}
+                    delta={compare ? deltaOf(metricByLabel(label), days, previous) : null}
+                    onOpen={() => setMetric(label)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
+
+      <p className="mt-6 text-[0.8125rem] type-meta text-text-primary">
+        These are estimates, not exact measurements. This is not medical advice.
       </p>
       {selected && (
         <MetricDetail
