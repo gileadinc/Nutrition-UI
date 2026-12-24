@@ -204,7 +204,9 @@ function Features() {
   return (
     <section id="features" className={cn(WRAP, "px-6 pb-12 pt-10 md:px-8 md:pb-24 md:pt-20")}>
       <div className="md:text-center">
-        <h2 className={cn(H2, "text-[34px] tracking-[-0.06em] md:text-[clamp(44px,5vw,72px)]")}>
+        {/* Line and letter spacing match the hero headline. The leading-* classes must follow the text-* size,
+            which would otherwise reset the line height. */}
+        <h2 className={cn(H2, "text-[34px] leading-[1.05] tracking-[-0.045em] md:text-[clamp(44px,5vw,72px)] md:leading-[1.02]")}>
           <span className="text-accent-graphic">ForkThis!</span>{" "}
           <span className="text-black">
             makes <span className="md:hidden">eating </span>healthy easier.

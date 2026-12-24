@@ -2,9 +2,12 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections/Dialog";
+import { Icon } from "@/components/Icon";
 import { LegalDialog } from "@/components/LegalDialog";
 import { BetaSignupError, submitBetaSignup } from "@/lib/beta/submit";
-import { useRecaptchaPreload } from "@/lib/recaptcha";
+// reCAPTCHA is off: the server no longer checks it, and loading it showed an error badge on domains the
+// site key is not registered for. Restore these lines, and those in submit.ts, to re-enable.
+// import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 const FIELD =
   "w-full rounded-xl border border-border-divider bg-[#f4f6fb] px-4 py-3 text-sm type-meta text-text-primary placeholder:text-text-neutral-400 focus:border-brand-navy focus:outline-none";
@@ -15,10 +18,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** At least 7 digits, allowing spaces, dashes, dots, parens and a leading +. */
 const PHONE_PATTERN = /^\+?[\d\s().-]{7,}$/;
 const PHONE_DIGITS = /\d/g;
+/** The API's length limits; anything longer is rejected, so the inputs stop there. */
+const MAX = { name: 120, email: 254, phone: 40 };
 
 /** The beta sign-up form, used in the pop-up (with `onClose`) and at the bottom of the landing page. */
 export function BetaForm({ onClose }: { onClose?: () => void }) {
-  useRecaptchaPreload();
+  // useRecaptchaPreload();
   const id = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
@@ -30,6 +35,12 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
     // Honeypot: real people never tick the hidden box. Pretend success so bots learn nothing.
     if (form.get("botcheck")) return setStatus("done");
     const get = (key: string) => String(form.get(key) ?? "");
+
+    // `required` accepts a name made only of spaces, which the API rejects.
+    if (!get("firstName").trim() || !get("lastName").trim()) {
+      setError("Enter your first and last name.");
+      return;
+    }
 
     const email = get("email").trim();
     if (!EMAIL_PATTERN.test(email)) {
@@ -62,116 +73,126 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
     }
   }
 
-  return (
-    <div>
-      {/* Shown above the form, which stays fully visible underneath. */}
-      {status === "done" && (
-        <div role="status" className="mb-5">
-          <p className="rounded-2xl bg-positive p-4 text-sm type-item-title text-positive-ink">
-            You’re on the list! We’ll email you as soon as the beta opens.
+  // The confirmation replaces the form (rather than covering it) so the pop-up and card shrink to fit.
+  if (status === "done") {
+    return (
+      <div className="flex flex-col items-center text-center">
+        <div role="status" className="flex flex-col items-center gap-2">
+          <Icon name="checkCircle" size={40} className="text-positive-ink" />
+          <p className="text-lg type-item-title text-text-primary">You’re on the list!</p>
+          <p className="text-sm type-meta text-text-secondary">
+            We’ll email you as soon as the beta opens.
           </p>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
-            >
-              Close
-            </button>
-          )}
         </div>
-      )}
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor={`${id}-first`} className={LABEL}>
-              First name
-            </label>
-            <input
-              id={`${id}-first`}
-              name="firstName"
-              required
-              autoComplete="given-name"
-              className={FIELD}
-            />
-          </div>
-          <div>
-            <label htmlFor={`${id}-last`} className={LABEL}>
-              Last name
-            </label>
-            <input
-              id={`${id}-last`}
-              name="lastName"
-              required
-              autoComplete="family-name"
-              className={FIELD}
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor={`${id}-email`} className={LABEL}>
-            Email
-          </label>
-          <input
-            id={`${id}-email`}
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            placeholder="alex@email.com"
-            className={FIELD}
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-phone`} className={LABEL}>
-            Phone
-          </label>
-          <input
-            id={`${id}-phone`}
-            name="phone"
-            type="tel"
-            required
-            autoComplete="tel"
-            placeholder="(555) 123-4567"
-            className={FIELD}
-          />
-        </div>
-        <div>
-          <label htmlFor={`${id}-source`} className={LABEL}>
-            How did you hear about us? <span className="normal-case tracking-normal">(optional)</span>
-          </label>
-          <input id={`${id}-source`} name="source" maxLength={200} className={FIELD} />
-        </div>
-        {/* Honeypot (bots fill it, people never see it). */}
-        <input
-          type="checkbox"
-          name="botcheck"
-          tabIndex={-1}
-          autoComplete="off"
-          aria-hidden
-          className="hidden"
-        />
-        {error && (
-          <p role="alert" className="text-sm type-meta text-error-ink">
-            {error}
-          </p>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            autoFocus
+            className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-brand-navy text-base type-button text-white transition-colors hover:bg-primary-hover"
+          >
+            Close
+          </button>
         )}
-        <button
-          type="submit"
-          disabled={status === "sending"}
-          className="flex h-13 w-full items-center justify-center rounded-full bg-primary text-base type-button text-white transition-colors enabled:hover:bg-primary-hover disabled:opacity-60"
-        >
-          {status === "sending" ? "Sending…" : "Join the beta"}
-        </button>
-        <p className="text-xs type-meta text-text-secondary">
-          We’ll only use your details to invite you to the beta. See our{" "}
-          <LegalDialog doc="privacy">Privacy Policy</LegalDialog>,{" "}
-          <LegalDialog doc="terms">Terms of Use</LegalDialog>,{" "}
-          <LegalDialog doc="disclaimer">Disclaimer</LegalDialog> and{" "}
-          <LegalDialog doc="data">Data Collection Notice</LegalDialog>.
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-first`} className={LABEL}>
+            First name
+          </label>
+          <input
+            id={`${id}-first`}
+            name="firstName"
+            maxLength={MAX.name}
+            required
+            autoComplete="given-name"
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-last`} className={LABEL}>
+            Last name
+          </label>
+          <input
+            id={`${id}-last`}
+            name="lastName"
+            maxLength={MAX.name}
+            required
+            autoComplete="family-name"
+            className={FIELD}
+          />
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`${id}-email`} className={LABEL}>
+          Email
+        </label>
+        <input
+          id={`${id}-email`}
+          name="email"
+          maxLength={MAX.email}
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="alex@email.com"
+          className={FIELD}
+        />
+      </div>
+      <div>
+        <label htmlFor={`${id}-phone`} className={LABEL}>
+          Phone
+        </label>
+        <input
+          id={`${id}-phone`}
+          name="phone"
+          maxLength={MAX.phone}
+          type="tel"
+          required
+          autoComplete="tel"
+          placeholder="(555) 123-4567"
+          className={FIELD}
+        />
+      </div>
+      <div>
+        <label htmlFor={`${id}-source`} className={LABEL}>
+          How did you hear about us? <span className="normal-case tracking-normal">(optional)</span>
+        </label>
+        <input id={`${id}-source`} name="source" maxLength={200} className={FIELD} />
+      </div>
+      {/* Honeypot (bots fill it, people never see it). */}
+      <input
+        type="checkbox"
+        name="botcheck"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden
+        className="hidden"
+      />
+      {error && (
+        <p role="alert" className="text-sm type-meta text-error-ink">
+          {error}
         </p>
-      </form>
-    </div>
+      )}
+      <button
+        type="submit"
+        disabled={status === "sending"}
+        className="flex h-13 w-full items-center justify-center rounded-full bg-primary text-base type-button text-white transition-colors enabled:hover:bg-primary-hover disabled:opacity-60"
+      >
+        {status === "sending" ? "Sending…" : "Join the beta"}
+      </button>
+      <p className="text-xs type-meta text-text-secondary">
+        We’ll only use your details to invite you to the beta. See our{" "}
+        <LegalDialog doc="privacy">Privacy Policy</LegalDialog>,{" "}
+        <LegalDialog doc="terms">Terms of Use</LegalDialog>,{" "}
+        <LegalDialog doc="disclaimer">Disclaimer</LegalDialog> and{" "}
+        <LegalDialog doc="data">Data Collection Notice</LegalDialog>.
+      </p>
+    </form>
   );
 }
 
@@ -186,7 +207,12 @@ export function BetaSignupButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-track="sign_up_beta" onClick={() => setOpen(true)} className={className}>
+      <button
+        type="button"
+        data-track="sign_up_beta"
+        onClick={() => setOpen(true)}
+        className={className}
+      >
         {children}
       </button>
       {open && (
