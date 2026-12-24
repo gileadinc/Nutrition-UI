@@ -31,55 +31,40 @@ export function ProfileLayout({
   footer?: ReactNode;
 }) {
   const back = useBack("/you");
+  // forkthis-web `SettingsFrame`: one header (back, title, a line under it), the task held to a
+  // readable measure, an optional aside, and the page's one commit action pinned above the tab bar
+  // on a phone. `icon` is kept for callers but no longer draws a banner.
+  void icon;
   const body = (
-    <div className={cn("mx-auto w-full xl:mx-0", icon ? "max-w-2xl" : "max-w-4xl")}>
+    <div className="mx-auto w-full max-w-2xl xl:mx-0">
       {children}
       {footer && (
-        <div className="sticky bottom-[60px] z-20 -mx-5 mt-6 border-t border-border-divider bg-brand-cream px-5 py-3 md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:py-0">
+        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-border-default bg-brand-cream px-5 py-3 md:static md:mt-6 md:border-t-0 md:bg-transparent md:px-0 md:py-0">
           {footer}
         </div>
       )}
     </div>
   );
   return (
-    <PageContainer className={icon ? "max-w-6xl" : "max-w-[1400px]"}>
-      <header
-        className={cn(
-          "flex items-center gap-3",
-          icon && "rounded-[24px] bg-navy-soft p-3 sm:gap-4 sm:p-4",
-        )}
-      >
+    <PageContainer className={cn("max-w-6xl", footer && "max-md:pb-28")}>
+      <header className="flex items-center gap-3">
         <button
           type="button"
           aria-label="Go back"
           onClick={back}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
         </button>
-        {icon && (
-          <span
-            aria-hidden
-            className="hidden size-12 shrink-0 items-center justify-center rounded-2xl bg-white sm:flex"
-          >
-            <Icon name={icon} size={22} color="var(--color-brand-navy)" />
-          </span>
-        )}
         <div className="min-w-0">
-          {icon && (
-            <p aria-hidden className="eyebrow text-[12px]">
-              You
-            </p>
-          )}
-          <h1
-            className={cn(
-              "truncate type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl",
-              icon ? "text-[22px]" : "text-[26px]",
-            )}
-          >
+          <h1 className="truncate text-[1.375rem] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
             {title}
           </h1>
-          {subtitle && <p className={META}>{subtitle}</p>}
+          {subtitle && (
+            <p className="line-clamp-2 type-meta text-[0.8125rem] leading-[calc(17/13)] text-text-secondary">
+              {subtitle}
+            </p>
+          )}
         </div>
       </header>
       <div className="mt-5 md:mt-6">
@@ -111,7 +96,7 @@ export function FormSection({
   return (
     <section aria-label={title} className={cn("mt-7 first:mt-0", className)}>
       <div className="mb-2.5 flex items-baseline gap-2">
-        <h2 className="eyebrow flex-1 text-[12px]">{title}</h2>
+        <h2 className="eyebrow flex-1 text-[0.75rem]">{title}</h2>
         {action && (
           <span className="shrink-0 text-[12px] type-meta text-text-secondary">{action}</span>
         )}
