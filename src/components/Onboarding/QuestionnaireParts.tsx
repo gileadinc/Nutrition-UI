@@ -26,7 +26,11 @@ export const D = {
 
 /* ----------------------------------------------------------------- frame */
 
-/** Padded canvas with a rounded photo card (crossfading between images) and the content column. */
+/**
+ * Brand panel and content column (forkthis-web `OnboardingSplitLayout`). Every quiz and plan screen
+ * shows the same navy "Healthy is hard. We made it easier." panel, contained so the rings are never
+ * cropped. `images` / `active` are kept for callers but no longer change the panel.
+ */
 export function QFrame({
   images,
   active,
@@ -36,27 +40,17 @@ export function QFrame({
   active: number;
   children: ReactNode;
 }) {
-  const reduced = useReducedMotion();
+  void images;
+  void active;
   return (
     <div className="grid min-h-dvh gap-2.5 rounded-[20px] bg-auth-canvas p-2.5 lg:grid-cols-[minmax(0,653fr)_minmax(0,751fr)]">
-      <aside
-        aria-hidden
-        className="relative hidden h-[min(30dvh,20rem)] overflow-hidden rounded-[20px] bg-surface-card md:block lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] lg:min-h-[32rem]"
-      >
-        {images.map((src, i) => (
-          <AppImage
-            key={src + i}
-            src={src}
-            alt=""
-            priority={i === active}
-            sizes="(min-width: 1024px) 47vw, 100vw"
-            className={cn(
-              "absolute inset-0 size-full object-cover",
-              !reduced && "transition-opacity duration-700",
-              i === active ? "opacity-100" : "opacity-0",
-            )}
-          />
-        ))}
+      <aside className="relative hidden h-[min(30dvh,20rem)] overflow-hidden rounded-[20px] bg-brand-panel md:block lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] lg:min-h-[32rem]">
+        <AppImage
+          src="/brand/quiz-brand-panel.svg"
+          alt="ForkThis! Healthy is hard. We made it easier."
+          priority
+          className="absolute inset-0 size-full object-contain"
+        />
       </aside>
       <div className="min-w-0">{children}</div>
     </div>

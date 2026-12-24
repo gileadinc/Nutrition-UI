@@ -112,7 +112,7 @@ export function LoginScreen() {
         <PrimaryButton label={busy ? "Signing in..." : "Sign in"} type="submit" disabled={busy} />
         <div className="my-4 flex items-center gap-3">
           <span className="h-px flex-1 bg-border-divider" />
-          <span className="text-[12px] type-meta text-text-neutral-600">OR SIGN IN WITH</span>
+          <span className="text-[12px] type-meta text-text-neutral-600">Or sign in with</span>
           <span className="h-px flex-1 bg-border-divider" />
         </div>
         <div className="flex gap-3">
@@ -142,7 +142,7 @@ export function LoginScreen() {
             to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
             className="type-button text-primary underline decoration-1 underline-offset-2"
           >
-            Sign Up
+            Sign up
           </Link>
         </p>
       </form>

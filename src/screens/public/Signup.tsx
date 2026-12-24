@@ -184,7 +184,7 @@ export function SignupScreen() {
         </div>
         <div className="my-4 flex items-center gap-3">
           <span className="h-px flex-1 bg-border-divider" />
-          <span className="text-[12px] type-meta text-text-neutral-600">OR SIGN UP WITH</span>
+          <span className="text-[12px] type-meta text-text-neutral-600">Or sign up with</span>
           <span className="h-px flex-1 bg-border-divider" />
         </div>
         <div className="flex gap-3">
@@ -214,7 +214,7 @@ export function SignupScreen() {
             to={next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"}
             className="type-button text-primary underline decoration-1 underline-offset-2"
           >
-            Sign In
+            Sign in
           </Link>
         </p>
       </form>
