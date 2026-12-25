@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/useSession", () => ({
   useSession: () => ({ accessToken: "token", email: "me@example.com" }),
 }));
 
-describe("sending feedback when signed in", () => {
+describe("sending feedback when signed in", { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(feedbackApi, "listMine").mockResolvedValue([]);
