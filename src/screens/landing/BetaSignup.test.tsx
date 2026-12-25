@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BetaSignupButton } from "./BetaSignup";
 import { BetaSignupError } from "@/lib/beta/submit";
@@ -107,5 +107,49 @@ describe("BetaSignupButton dismissal", () => {
 
     await user.click(screen.getByRole("button", { name: /close/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("BetaSignupButton with the reCAPTCHA checkbox", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    delete (window as { grecaptcha?: unknown }).grecaptcha;
+  });
+
+  it("needs the box ticked, sends its token, and clears it after a failure", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_CHECKBOX_SITE_KEY_DEV", "dev-key");
+    let tick: (token: string) => void = () => {};
+    const reset = vi.fn();
+    (window as { grecaptcha?: unknown }).grecaptcha = {
+      ready: (cb: () => void) => cb(),
+      render: (_el: HTMLElement, options: { callback: (token: string) => void }) => {
+        tick = options.callback;
+        return 1;
+      },
+      reset,
+    };
+    const append = document.head.appendChild.bind(document.head);
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (!(node instanceof HTMLScriptElement)) return append(node);
+      queueMicrotask(() => node.onload?.(new Event("load")));
+      return node;
+    });
+    submit.mockRejectedValue(new BetaSignupError("Try again later."));
+    const user = await openAndFill();
+    const join = screen.getByRole("button", { name: /join the beta/i });
+
+    await user.click(join);
+    expect(screen.getByRole("alert")).toHaveTextContent(/not a robot/i);
+    expect(submit).not.toHaveBeenCalled();
+
+    act(() => tick("token-1"));
+    await user.click(join);
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ recaptchaToken: "token-1" }));
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(1));
+
+    await user.click(join);
+    expect(screen.getByRole("alert")).toHaveTextContent(/not a robot/i);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 });

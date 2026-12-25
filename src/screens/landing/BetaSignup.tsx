@@ -4,10 +4,8 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections/Dialog";
 import { Icon } from "@/components/Icon";
 import { LegalDialog } from "@/components/LegalDialog";
+import { RecaptchaCheckbox, type RecaptchaStatus } from "@/components/Recaptcha";
 import { BetaSignupError, submitBetaSignup } from "@/lib/beta/submit";
-// reCAPTCHA is off: the server no longer checks it, and loading it showed an error badge on domains the
-// site key is not registered for. Restore these lines, and those in submit.ts, to re-enable.
-// import { useRecaptchaPreload } from "@/lib/recaptcha";
 
 const FIELD =
   "w-full rounded-xl border border-border-divider bg-[#f4f6fb] px-4 py-3 text-sm type-meta text-text-primary placeholder:text-text-neutral-400 focus:border-brand-navy focus:outline-none";
@@ -23,10 +21,12 @@ const MAX = { name: 120, email: 254, phone: 40 };
 
 /** The beta sign-up form, used in the pop-up (with `onClose`) and at the bottom of the landing page. */
 export function BetaForm({ onClose }: { onClose?: () => void }) {
-  // useRecaptchaPreload();
   const id = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
+  const [captcha, setCaptcha] = useState<RecaptchaStatus>("off");
+  const [token, setToken] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,6 +55,15 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
       return;
     }
 
+    if (captcha === "loading") {
+      setError("The “I’m not a robot” box is still loading. Try again in a moment.");
+      return;
+    }
+    if (captcha === "ready" && !token) {
+      setError("Tick “I’m not a robot” to continue.");
+      return;
+    }
+
     setStatus("sending");
     setError("");
     try {
@@ -64,12 +73,16 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
         email: get("email"),
         phone: get("phone"),
         source: get("source"),
+        recaptchaToken: token,
       });
       formEl.reset();
       setStatus("done");
     } catch (err) {
       setError(err instanceof BetaSignupError ? err.message : "Something went wrong. Try again.");
       setStatus("idle");
+      // The token is used up, so the box has to be ticked again.
+      setToken(undefined);
+      setAttempt((n) => n + 1);
     }
   }
 
@@ -172,6 +185,14 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
         autoComplete="off"
         aria-hidden
         className="hidden"
+      />
+      <RecaptchaCheckbox
+        resetSignal={attempt}
+        onStatus={setCaptcha}
+        onToken={(next) => {
+          setToken(next);
+          if (next) setError("");
+        }}
       />
       {error && (
         <p role="alert" className="text-sm type-meta text-error-ink">
