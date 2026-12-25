@@ -120,11 +120,14 @@ export function SheetFrame({
   labelledBy,
   onClose,
   className,
+  fullScreen = false,
   children,
 }: {
   labelledBy: string;
   onClose: () => void;
   className?: string;
+  /** A page of its own at every width, instead of a sheet or a centred dialog. */
+  fullScreen?: boolean;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -152,7 +155,12 @@ export function SheetFrame({
   }, [onClose, mounted]);
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-8">
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex items-end justify-center",
+        !fullScreen && "md:items-center md:p-8",
+      )}
+    >
       <button
         type="button"
         aria-label="Close log"
@@ -168,14 +176,18 @@ export function SheetFrame({
         tabIndex={-1}
         data-testid="log-sheet"
         className={cn(
-          "drawer-panel relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] focus:outline-none md:max-w-md md:rounded-[24px] md:border md:border-border-default md:px-7 md:pb-7",
+          fullScreen
+            ? "relative z-10 flex h-dvh w-full flex-col bg-brand-cream focus:outline-none"
+            : "drawer-panel relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] focus:outline-none md:max-w-md md:rounded-[24px] md:border md:border-border-default md:px-7 md:pb-7",
           className,
         )}
       >
-        <span
-          aria-hidden
-          className="mx-auto mt-3 block h-1 w-9 rounded-full bg-border-default md:hidden"
-        />
+        {!fullScreen && (
+          <span
+            aria-hidden
+            className="mx-auto mt-3 block h-1 w-9 rounded-full bg-border-default md:hidden"
+          />
+        )}
         {children}
       </div>
     </div>,
@@ -249,7 +261,7 @@ function LogSheet({
   };
   const back = () => (byHand && flow === "meal" ? setByHand(false) : goHome());
   const title =
-    flow === "home" ? "What are you logging?" : byHand ? "Enter by hand" : (meta?.label ?? "");
+    flow === "home" ? "What Are You Logging?" : byHand ? "Enter by hand" : (meta?.label ?? "");
 
   return (
     <SheetFrame labelledBy={id} onClose={onClose} className="md:max-w-2xl">
@@ -1430,7 +1442,7 @@ function MealPanel({
         </button>
       </div>
       <div>
-        <p className="mb-2 text-[14px] type-item-title text-text-primary">What are you logging?</p>
+        <p className="mb-2 text-[14px] type-item-title text-text-primary">What Are You Logging?</p>
         <div role="radiogroup" aria-label="Meal" className="flex flex-wrap gap-2">
           {MEAL_TYPES.map((m) => (
             <button
@@ -1722,7 +1734,7 @@ function ByHandPanel({
               className="tap-44 relative flex items-center gap-1.5 text-[13px] type-button text-primary"
             >
               <Icon name="plusSign" size={14} color="currentColor" />
-              More nutrients
+              More Nutrients
             </button>
             {moreOpen && (
               <div className="mt-2 grid grid-cols-2 gap-3">

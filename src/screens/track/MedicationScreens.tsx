@@ -558,7 +558,7 @@ export function MissedDoseScreen() {
         </span>
       </div>
       <h2 className="mt-5 text-base type-section-title tracking-[-0.72px] text-text-primary">
-        Today&apos;s schedule
+        Today&apos;s Schedule
       </h2>
       <div className="panel mt-3 flex items-center gap-3 p-4">
         <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-primary" />
@@ -681,7 +681,7 @@ export function MedicationRemindersScreen() {
   return (
     <PageContainer variant="focused">
       <PageHeading
-        title="Set reminders"
+        title="Set Reminders"
         subtitle="Choose when ForkThis reminds you about each medication."
       />
       {reminders.length === 0 ? (

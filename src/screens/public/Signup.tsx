@@ -23,6 +23,9 @@ import { completeSignIn, endGuestSession, syncOnboardingToProfile } from "@/lib/
 import { safeNext } from "./Login";
 import { useSocialSignIn } from "./useSocialSignIn";
 
+const mismatch = (password: string, confirm: string) =>
+  confirm && confirm !== password ? "Passwords do not match yet." : undefined;
+
 type Errors = Partial<
   Record<"firstName" | "email" | "password" | "confirmPassword" | "terms" | "form", string>
 >;
@@ -38,6 +41,7 @@ export function SignupScreen() {
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [guidance, setGuidance] = useState(false);
 
   const submit = async () => {
     if (busy) return;
@@ -103,18 +107,18 @@ export function SignupScreen() {
           void submit();
         }}
       >
-        <Logo size="xl" className="mb-4" />
+        <Logo size="lg" className="mb-4" />
         <h1
-          className="text-4xl type-display text-primary"
+          className="text-[30px] type-display text-primary"
           style={{ letterSpacing: "-1.62px", lineHeight: "38px" }}
         >
-          Create your account
+          Create Your Account
         </h1>
         <p className="mt-1 type-meta text-[13px] leading-5 text-text-secondary">
           Your free account opens all that ForkThis! has to offer.
         </p>
         <div className="mt-4 flex flex-col gap-3">
-          <NameFields value={name} onChange={setName} error={errors.firstName} />
+          <NameFields value={name} onChange={setName} error={errors.firstName} lastBeside />
           <AppTextField
             label="Email"
             type="email"
@@ -129,31 +133,65 @@ export function SignupScreen() {
             autoComplete="new-password"
             value={password}
             error={errors.password}
-            onChange={setPassword}
+            onChange={(v) => {
+              setPassword(v);
+              setErrors((e) => ({
+                ...e,
+                password: undefined,
+                confirmPassword: mismatch(v, confirm),
+              }));
+            }}
+            // It folds away only when another field takes over: folding it under a
+            // click on Register would move the button out from under the pointer.
+            onFocusChange={(focused, next) => {
+              if (focused) setGuidance(true);
+              else if (next instanceof HTMLInputElement) setGuidance(false);
+            }}
           />
+          {(guidance || errors.password) && <PasswordGuidance password={password} />}
           <AppTextField
             label="Confirm password"
             type="password"
             autoComplete="new-password"
             value={confirm}
             error={errors.confirmPassword}
-            onChange={setConfirm}
+            hint={
+              confirm && confirm === password ? "Passwords match" : "Enter the same password again."
+            }
+            onChange={(v) => {
+              setConfirm(v);
+              setErrors((e) => ({ ...e, confirmPassword: mismatch(password, v) }));
+            }}
           />
         </div>
-        <div className="mt-4 flex items-start gap-3">
+        {/* A bordered tile, so agreeing reads as a deliberate step. The tile takes the
+            pointer; the document names open their own dialog instead. */}
+        <div
+          onClick={(e) => {
+            const hit = e.target as HTMLElement;
+            const button = hit.closest("button, a, dialog, [role=dialog]");
+            if (button && button.getAttribute("role") !== "checkbox") return;
+            setAgreed((v) => !v);
+            setErrors((prev) => ({ ...prev, terms: undefined }));
+          }}
+          className={`mt-4 flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border bg-white px-4 py-2 ${
+            errors.terms
+              ? "border-[1.5px] border-error-red"
+              : agreed
+                ? "border-[1.5px] border-primary"
+                : "border-border-default"
+          }`}
+        >
           <button
             type="button"
             role="checkbox"
             aria-checked={agreed}
             aria-label="Agree to the Terms and Privacy Policy"
-            onClick={() => {
-              setAgreed((v) => !v);
-              setErrors((prev) => ({ ...prev, terms: undefined }));
-            }}
-            className="-m-1.5 mt-[-2px] flex shrink-0 p-1.5"
+            aria-invalid={errors.terms ? true : undefined}
+            className="flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-md"
           >
             <span
-              className={`flex size-5 items-center justify-center rounded-md border ${agreed ? CONTROL_ON : "border-border-default bg-white"}`}
+              className={`flex size-5 items-center justify-center rounded-md border-[1.5px] ${agreed ? CONTROL_ON : "border-text-secondary bg-white"}`}
             >
               {agreed && <Icon name="tick" size={14} color="var(--color-text-on-dark)" />}
             </span>
@@ -219,5 +257,64 @@ export function SignupScreen() {
         </p>
       </form>
     </OnboardingFrame>
+  );
+}
+
+const STRENGTH = [
+  { label: "Weak", fill: "#b91c1c", ink: "#b91c1c" },
+  { label: "Fair", fill: "#e08a1e", ink: "#a1410c" },
+  { label: "Good", fill: "var(--color-primary)", ink: "var(--color-primary)" },
+  { label: "Strong", fill: "#22a45d", ink: "#166534" },
+] as const;
+
+/** 0 = nothing typed, 1..4 = Weak..Strong. */
+function strengthLevel(password: string): number {
+  if (!password) return 0;
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(password)).length;
+  if (password.length < 8 || kinds <= 1) return 1;
+  if (kinds === 2) return 2;
+  return kinds === 3 && password.length < 12 ? 3 : 4;
+}
+
+function PasswordGuidance({ password }: { password: string }) {
+  const met = password.length >= 8;
+  const level = strengthLevel(password);
+  const step = level ? STRENGTH[level - 1] : undefined;
+  return (
+    <div className="-mt-1 rounded-[14px] border border-border-default bg-navy-soft p-3.5 text-left">
+      <p className="text-sm type-button text-text-primary">Password guidance</p>
+      <p
+        className="mt-2.5 flex items-start gap-2 text-[13px] type-meta leading-5"
+        style={{ color: met ? "#166534" : "var(--color-text-secondary)" }}
+      >
+        <Icon name={met ? "checkCircle" : "circle"} size={20} color="currentColor" />
+        At least 8 characters
+      </p>
+      <p className="mt-1.5 text-xs leading-4 type-meta text-text-secondary">
+        For a stronger password, mix uppercase and lowercase letters with numbers or symbols.
+      </p>
+      <div
+        role="img"
+        className="mt-3 flex items-center gap-3"
+        aria-label={`Password strength: ${step?.label ?? "not started"}`}
+      >
+        <span aria-hidden className="flex flex-1 gap-1">
+          {STRENGTH.map(({ label }, i) => (
+            <span
+              key={label}
+              className="h-[5px] flex-1 rounded-full"
+              style={{ backgroundColor: step && i < level ? step.fill : "#e6edf5" }}
+            />
+          ))}
+        </span>
+        <span
+          aria-hidden
+          className="shrink-0 text-[13px] leading-5 type-button"
+          style={{ color: step?.ink ?? "var(--color-text-secondary)" }}
+        >
+          {step?.label ?? "Password strength"}
+        </span>
+      </div>
+    </div>
   );
 }

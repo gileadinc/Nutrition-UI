@@ -194,7 +194,7 @@ function PhoneHomeHeader({
           </Link>
         </div>
       </div>
-      <h1 className={cn(PAGE_TITLE, "mt-3 break-words")}>What do you need right now?</h1>
+      <h1 className={cn(PAGE_TITLE, "mt-3 break-words")}>What Do You Need Right Now?</h1>
       <HomeBoxes className="mt-3.5" onPress={openShortcut} />
     </header>
   );
@@ -405,7 +405,7 @@ export function HomeScreen() {
         <>
           <ListingHeader
             eyebrow={`Hi ${firstName},`}
-            title="What do you need right now?"
+            title="What Do You Need Right Now?"
             titleFontSize={26}
             subtitle="Food choices shaped around your goal and day."
             searchHint="Ask for a high-protein option nearby"
@@ -439,7 +439,7 @@ export function HomeScreen() {
                 </span>
               )}
               <SectionHeader
-                title="Eat out near you"
+                title="Eat Out Near You"
                 subtitle={`Picked for your ${goalPhrase} goal`}
                 action={{ label: "See all", to: "/fast-hacks" }}
               />
@@ -499,7 +499,7 @@ export function HomeScreen() {
 
           <BentoCell className={cn(roomy && "lg:col-span-9")}>
             <div id="home-cook" className="scroll-mt-24">
-              <SectionHeader title="Cook at home" action={{ label: "See all", to: "/recipes" }} />
+              <SectionHeader title="Cook at Home" action={{ label: "See all", to: "/recipes" }} />
             </div>
             <div className="mt-3.5 max-md:mt-2.5">
               {desktop ? (

@@ -117,7 +117,7 @@ export interface ApproveItem {
   stagingKeys: { hero?: string; cook_banner?: string; feed?: string };
 }
 
-export interface BatchItem extends Omit<PreviewRequest, "dryRun"> {}
+export type BatchItem = Omit<PreviewRequest, "dryRun">;
 
 export function resetConfig() {
   return apiClient.post<ImageStudioConfig>(imageUrl("/api/admin/images/config/reset"), {}, { headers: authHeader() });

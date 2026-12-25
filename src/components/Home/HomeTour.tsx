@@ -44,13 +44,13 @@ export type TourStop = {
 
 export const HOME_TOUR_STOPS: TourStop[] = [
   { id: 'welcome', kind: 'sheet', title: 'Welcome to ForkThis!', body: 'A 30-second look around.', primary: 'Start the tour' },
-  { id: 'cards', kind: 'spot', anchor: 'cards', title: 'Start here', body: 'Log your day, eat out or cook at home.', radius: 22, pad: 8 },
-  { id: 'profile', kind: 'spot', anchor: 'profile', title: 'Your profile', body: 'Your plan, saved items, and logs.', radius: 40, pad: -2 },
+  { id: 'cards', kind: 'spot', anchor: 'cards', title: 'Start Here', body: 'Log your day, eat out or cook at home.', radius: 22, pad: 8 },
+  { id: 'profile', kind: 'spot', anchor: 'profile', title: 'Your Profile', body: 'Your plan, saved items, and logs.', radius: 40, pad: -2 },
   { id: 'hack', kind: 'spot', anchor: 'hack', title: 'HackThis!', body: 'Learn how to order out while you hit your goals!', logo: { src: hackthis, width: 84, height: 53 }, bodyWidth: 240, radius: 14, pad: 2 },
   { id: 'cook', kind: 'spot', anchor: 'cook', title: 'CookThis!', body: 'Filter by your goals and how much time you have to cook!', logo: { src: cookthis, width: 94, height: 65 }, bodyWidth: 240, radius: 14, pad: 2 },
   { id: 'track', kind: 'spot', anchor: 'track', title: 'LogThis!', body: 'Log meals, water, movement, medication, sleep, and more!', logo: { src: logthis, width: 92, height: 64 }, bodyWidth: 265, skippable: false, radius: 14, pad: 2 },
   { id: 'ask', kind: 'spot', anchor: 'ask', title: 'Ask ForkThis!', body: 'Ask about food or your goals.', skippable: false, radius: 40, pad: 6 },
-  { id: 'flow', kind: 'sheet', title: 'Log your day in three taps', body: 'It all starts with log your day.', tint: 'var(--color-water)', primary: 'Try it now', secondary: 'Done' },
+  { id: 'flow', kind: 'sheet', title: 'Log Your Day in Three Taps', body: 'It all starts with log your day.', tint: 'var(--color-water)', primary: 'Try it now', secondary: 'Done' },
 ]
 
 type Box = { x: number; y: number; w: number; h: number }

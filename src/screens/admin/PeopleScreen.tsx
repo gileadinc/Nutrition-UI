@@ -12,7 +12,6 @@ import {
   GeoCredit,
   Loaded,
   Panel,
-  PeriodPicker,
   BarList,
   ChangeText,
   countryLabel,
@@ -22,7 +21,7 @@ import {
   pct,
   percent,
   platformLabel,
-  RefreshButton,
+  AnalyticsFilters,
   sourceLabel,
   useRange,
 } from "./analyticsUi";
@@ -158,12 +157,7 @@ export function PeopleScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="People" subtitle="Audience, page usage and logging.">
-        <PeriodPicker days={days} onChange={setDays} />
-        <div className="mt-3">
-          <RefreshButton
-            resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads, dashboard]}
-          />
-        </div>
+        <AnalyticsFilters days={days} onChange={setDays} resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads, dashboard]} />
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">

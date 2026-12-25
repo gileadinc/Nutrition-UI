@@ -10,6 +10,7 @@ export {
   CheckList,
   ListingToolbar,
   AppliedFilters,
+  QuickFilters,
   FacetGroup,
   AdvancedFilters,
 } from "./Filters";

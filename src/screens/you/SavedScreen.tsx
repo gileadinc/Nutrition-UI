@@ -175,7 +175,7 @@ export function SavedScreen() {
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border-default bg-white text-sm type-button text-primary transition-colors hover:border-text-neutral-400"
           >
             <Icon name="plusSign" size={16} color="var(--color-primary)" />
-            New collection
+            New Collection
           </button>
         </>
       )}
@@ -192,7 +192,7 @@ export function SavedScreen() {
           <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">
             <Icon name="info" size={28} color="var(--color-primary)" className="mx-auto" />
             <h2 className="mt-2.5 text-lg leading-6 type-section-title text-brand-navy">
-              Nothing saved yet
+              Nothing Saved Yet
             </h2>
             <p className="mt-1 text-[0.9375rem] leading-5 type-body text-text-secondary">
               Tap the heart on any hack or recipe to keep it here for your next order or shop.

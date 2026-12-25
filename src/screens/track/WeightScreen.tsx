@@ -98,7 +98,7 @@ function WeightForm() {
       asideLabel="Recent readings"
       aside={
         <TodayPanel
-          title="Recent readings"
+          title="Recent Readings"
           empty="No readings yet."
           rows={recent.map((r, i) => {
             const prev = readings[i + 1];

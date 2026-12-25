@@ -34,7 +34,7 @@ describe("recipe steps review", () => {
   it("loads the whole item before allergens can be verified", async () => {
     vi.spyOn(adminChecksApi, "needingAllergenReview").mockResolvedValue(page([{ id: "h1", title: "Protein Bowl" }]) as never);
     vi.spyOn(adminApi, "get").mockResolvedValue({ id: "h1", allergens: { status: "needs_review", contains: ["milk"], mayContain: [] } } as never);
-    const verify = vi.spyOn(adminChecksApi, "saveAllergens").mockResolvedValue({});
+    const verify = vi.spyOn(adminChecksApi, "saveAllergens").mockResolvedValue();
     const user = userEvent.setup();
     render(<ContentChecks />);
     await user.click(await screen.findByRole("button", { name: "Review Protein Bowl" }));

@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
+import { PhotoViewer } from "./PhotoViewer";
 import { failsWhiteEdge, type BriefMessage, type StudioOption, type StudioTurn } from "./studioSession";
 import type { ImageStudio } from "./useImageStudio";
 
@@ -43,6 +45,7 @@ function Tile({
   onSelect,
   onRetry,
   onEdit,
+  onOpen,
 }: {
   option: StudioOption;
   title: string;
@@ -51,33 +54,40 @@ function Tile({
   onSelect: () => void;
   onRetry: () => void;
   onEdit: () => void;
+  onOpen: () => void;
 }) {
   const alt = `${title}, ${option.label}${option.qa?.whiteEdgeVerified === false ? ", outer edge not pure white" : ""}`;
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
       {option.state === "ready" && option.src ? (
-        <button
-          type="button"
-          aria-pressed={selected}
-          aria-label={`${selected ? "Selected: " : "Select "}${option.label}`}
-          onClick={onSelect}
+        <div
           className={cn(
-            "group relative block overflow-hidden rounded-xl border bg-white outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
+            "group relative overflow-hidden rounded-xl border bg-white",
             selected ? "border-[var(--admin-selected)] ring-2 ring-[var(--admin-selected)]" : "border-border-default hover:border-brand-navy",
           )}
         >
-          <AppImage src={option.src} alt={alt} className="aspect-square w-full object-contain" />
-          {selected && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[var(--admin-selected)] px-2 py-0.5 text-[10px] font-bold text-white">
-              <Icon name="tick" size={11} /> Selected
-            </span>
-          )}
+          <button type="button" aria-label={`Expand ${option.label}`} onClick={onOpen} className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+            <AppImage src={option.src} alt={alt} className="aspect-square w-full object-contain" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={selected}
+            aria-label={`${selected ? "Selected: " : "Select "}${option.label}`}
+            onClick={onSelect}
+            className={cn(
+              "absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold shadow-md focus-visible:outline-2 focus-visible:outline-focus",
+              selected ? "bg-[var(--admin-selected)] text-white" : "bg-white text-brand-navy",
+            )}
+          >
+            {selected && <Icon name="tick" size={11} />}
+            {selected ? "Selected" : "Select"}
+          </button>
           {failsWhiteEdge(option) && (
-            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-error-red px-2 py-0.5 text-[10px] font-bold text-white">
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-error-red px-2 py-0.5 text-[10px] font-bold text-white">
               <Icon name="alert" size={11} /> Edge not white
             </span>
           )}
-        </button>
+        </div>
       ) : option.state === "pending" ? (
         <div role="img" aria-label={`${option.label}: generating`} className="relative grid aspect-square place-items-center overflow-hidden rounded-xl border border-border-default bg-[var(--color-background-warm)]">
           <span aria-hidden className="absolute inset-0 motion-safe:animate-pulse bg-gradient-to-br from-white/70 to-transparent" />
@@ -121,6 +131,7 @@ function Tile({
 
 function TurnView({ turn, index, studio }: { turn: StudioTurn; index: number; studio: ImageStudio }) {
   const { selected, select, generating, retry, config } = studio;
+  const [viewing, setViewing] = useState<string | null>(null);
   const source = turn.sourceOptionId ? studio.options.find((o) => o.id === turn.sourceOptionId) : undefined;
   const sheet = turn.options.length > 1;
   return (
@@ -164,6 +175,7 @@ function TurnView({ turn, index, studio }: { turn: StudioTurn; index: number; st
               onSelect={() => select(o.id)}
               onRetry={() => retry(o.id)}
               onEdit={() => select(o.id, true)}
+              onOpen={() => setViewing(o.id)}
             />
           ))}
         </ul>}
@@ -183,6 +195,7 @@ function TurnView({ turn, index, studio }: { turn: StudioTurn; index: number; st
             </button>
           </p>
         )}
+        {viewing && <PhotoViewer studio={studio} startId={viewing} onClose={() => setViewing(null)} />}
         {turn.promptUsed && (
           <details className="text-xs text-text-secondary">
             <summary className="cursor-pointer font-semibold text-brand-navy">Prompt used</summary>

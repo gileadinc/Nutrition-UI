@@ -203,6 +203,8 @@ export function MeloLayer() {
           }
           className={cn(
             hidden ? "hidden" : "flex",
+            // LogThis! carries its own Ask ForkThis! button in its header.
+            pathname === "/track" && !open && "hidden",
             "fixed bottom-[calc(81px+env(safe-area-inset-bottom))] right-4 z-30 h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm type-button text-white transition-[colors,transform] hover:-translate-y-0.5 hover:scale-105 hover:bg-primary-hover active:scale-95 motion-reduce:transform-none md:bottom-6 md:right-6",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:animate-[melo-rise_300ms_ease-out_backwards]",
             open && "md:hidden",

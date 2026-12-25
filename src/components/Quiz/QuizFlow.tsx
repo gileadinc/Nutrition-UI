@@ -815,7 +815,7 @@ const HEALTH_ICON: Record<HealthKey, OptionIcon> = {
 
 function ActivityStep({ answers, patch }: StepProps) {
   return (
-    <div className={styles.options} role="radiogroup" aria-label="Activity level">
+    <div className={styles.options} role="radiogroup" aria-label="Activity Level">
       {ACTIVITY_ORDER.map((k) => (
         <Option
           key={k}
@@ -1070,13 +1070,13 @@ function Review({
       </header>
 
       <div className={styles.resultBody}>
-        <h1 className={styles.reviewTitle}>Your answers</h1>
+        <h1 className={styles.reviewTitle}>Your Answers</h1>
         <p className={styles.resultLead}>
           Please check your responses for accuracy so we can optimize your ForkThis! experience.
         </p>
 
-        <section className={styles.planCard} aria-label="Your starting plan">
-          <h2 className={styles.planCardTitle}>Your starting plan</h2>
+        <section className={styles.planCard} aria-label="Your Starting Plan">
+          <h2 className={styles.planCardTitle}>Your Starting Plan</h2>
           <dl className={styles.planFigures}>
             <div>
               <span className={styles.planIcon} aria-hidden="true">
@@ -1222,7 +1222,7 @@ function Result({
       </div>
       <footer className={cn(styles.footer, styles.footerStacked)}>
         <button type="button" className={styles.primary} onClick={onSave}>
-          Save your plan
+          Save Your Plan
         </button>
         <button type="button" className={styles.skip} onClick={onReview}>
           Review your answers
@@ -1242,7 +1242,7 @@ function SavePlan({ onBack }: { onBack: () => void }) {
         <Mark />
       </div>
       <div className={styles.resultBody}>
-        <h1 className={styles.resultTitle}>Save your plan</h1>
+        <h1 className={styles.resultTitle}>Save Your Plan</h1>
         <p className={styles.resultLead}>
           Create an account to keep your plan and progress on every device you use.
         </p>

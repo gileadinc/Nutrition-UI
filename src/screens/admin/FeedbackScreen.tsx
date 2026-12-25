@@ -2,34 +2,27 @@
 
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
+import { feedbackApi, getErrorMessage, type Feedback, type FeedbackCategory, type FeedbackStatus } from "@/lib/api";
+import { useApiResource } from "@/lib/hooks";
+import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "./ui";
-import { EmptyState, Field, Input, Notice, Select } from "./primitives";
+import { PageHeader, FIELD, Loading } from "./ui";
+import { Button, EmptyState, Field, Input, Select } from "./primitives";
 
-const CATEGORIES = ["Problem", "Idea", "General"] as const;
-const PLATFORMS = ["Mobile (Flutter)", "Web"] as const;
-const STATUSES = ["New", "In review", "Resolved"] as const;
-type Category = (typeof CATEGORIES)[number];
-type Platform = (typeof PLATFORMS)[number];
-type Status = (typeof STATUSES)[number];
-
-/** One piece of product feedback. There is no feedback API yet, so the inbox is empty. */
-interface FeedbackItem {
-  id: string;
-  title: string;
-  message: string;
-  category: Category;
-  platform: Platform;
-  status: Status;
-}
-
-const SUPPORT_EMAIL = "support@forkthis.app";
-
-const CATEGORY_BAR: Record<Category, string> = {
-  Problem: "bg-accent",
-  Idea: "bg-primary",
-  General: "bg-positive-ink",
+const CATEGORY: Record<FeedbackCategory, { label: string; bar: string }> = {
+  bug: { label: "Problem", bar: "bg-accent" },
+  idea: { label: "Idea", bar: "bg-primary" },
+  content: { label: "Content", bar: "bg-brand-navy" },
+  praise: { label: "Praise", bar: "bg-positive-ink" },
+  other: { label: "General", bar: "bg-text-secondary" },
 };
+const CATEGORIES = Object.keys(CATEGORY) as FeedbackCategory[];
+const STATUS: Record<FeedbackStatus, string> = { new: "New", reviewed: "Reviewed", followed_up: "Followed up", closed: "Closed" };
+const STATUSES = Object.keys(STATUS) as FeedbackStatus[];
+const PLATFORMS = ["Mobile (Flutter)", "Web"] as const;
+type Platform = (typeof PLATFORMS)[number];
+const platformOf = (item: Feedback): Platform => (item.platform === "web" ? "Web" : "Mobile (Flutter)");
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const PANEL = "rounded-2xl border border-border-default bg-white";
 
@@ -71,18 +64,95 @@ function MetricCard({
   );
 }
 
-/**
- * Feedback (the admin handoff's inbox, 2026-12-24). The app's Give feedback page sends by email, and
- * there is no API to collect it here yet, so every count is a true zero and the inbox says where
- * feedback goes in the meantime. The layout is ready for a feed.
- */
+function Detail({ item, onChanged }: { item: Feedback; onChanged: () => void }) {
+  const [notes, setNotes] = useState(item.adminNotes ?? "");
+  const [busy, setBusy] = useState(false);
+
+  async function update(body: Parameters<typeof feedbackApi.adminUpdate>[1], done: string) {
+    setBusy(true);
+    try {
+      await feedbackApi.adminUpdate(item.feedbackId, body);
+      toast.success(done);
+      onChanged();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+    setBusy(false);
+  }
+
+  const facts = [
+    CATEGORY[item.category]?.label,
+    platformOf(item),
+    day(item.createdAt),
+    item.rating ? `${item.rating} of 5` : null,
+    item.screen ? `Screen: ${item.screen}` : null,
+    item.appVersion ? `Version ${item.appVersion}` : null,
+  ].filter(Boolean);
+  const { consent, contactEmail, contactPhone } = item.followUp;
+
+  return (
+    <>
+      <p className="text-[12px] font-semibold text-primary">{STATUS[item.status]}</p>
+      <p className="mt-1 text-[11px] text-text-secondary">{facts.join(" · ")}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border-default p-4 text-[13px] leading-relaxed text-text-primary">{item.message}</p>
+      <p className="mt-3 break-words text-[12px] text-text-secondary">
+        {consent ? `May be contacted: ${[contactEmail, contactPhone].filter(Boolean).join(", ")}` : "Did not agree to be contacted."}
+      </p>
+      <div className="mt-4 border-t border-border-divider pt-4">
+        <h3 className="mb-2 text-[13px] font-semibold text-text-primary">Status</h3>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Set status">
+          {STATUSES.map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={value === item.status ? "primary" : "secondary"}
+              aria-pressed={value === item.status}
+              // The server refuses a follow-up the person didn't agree to.
+              disabled={busy || (value === "followed_up" && !consent)}
+              onClick={() => value !== item.status && void update({ status: value }, `Marked ${STATUS[value].toLowerCase()}`)}
+            >
+              {STATUS[value]}
+            </Button>
+          ))}
+        </div>
+        <label className="mt-4 block text-xs font-semibold text-text-primary">
+          Internal notes
+          <textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
+        </label>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-2"
+          disabled={busy || notes === (item.adminNotes ?? "")}
+          onClick={() => void update({ adminNotes: notes.trim() || null }, "Notes saved")}
+        >
+          Save notes
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** Feedback (the admin handoff's inbox): everything sent through the app's Give feedback page, newest first. */
 export function FeedbackScreen() {
-  const items: FeedbackItem[] = [];
+  const res = useApiResource(() => feedbackApi.adminList(), []);
+  const items = res.data ?? [];
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<Category | "All">("All");
+  const [category, setCategory] = useState<FeedbackCategory | "All">("All");
   const [platform, setPlatform] = useState<Platform | "All">("All");
-  const [status, setStatus] = useState<Status | "All">("All");
-  const count = (s: Status) => items.filter((i) => i.status === s).length;
+  const [status, setStatus] = useState<FeedbackStatus | "All">("All");
+  const [selectedId, setSelectedId] = useState("");
+  const needle = query.trim().toLowerCase();
+  const filtered = items.filter(
+    (i) =>
+      (category === "All" || i.category === category) &&
+      (platform === "All" || platformOf(i) === platform) &&
+      (status === "All" || i.status === status) &&
+      (!needle || i.message.toLowerCase().includes(needle)),
+  );
+  // The detail always belongs to the visible list.
+  const selected = filtered.find((i) => i.feedbackId === selectedId) ?? filtered[0];
+  const count = (s: FeedbackStatus) => items.filter((i) => i.status === s).length;
 
   return (
     <div className="min-w-0">
@@ -90,17 +160,17 @@ export function FeedbackScreen() {
         title="Feedback"
         subtitle="Find patterns in product feedback, review incoming items, and track what the team has addressed."
       />
-      <Notice tone="info" title="Live inbox not connected" className="mb-6 mt-4">
-        Feedback sent from the app&apos;s Give feedback page arrives by email at{" "}
-        <span className="font-medium text-primary">{SUPPORT_EMAIL}</span>. It will appear here once a
-        feedback service is connected.
-      </Notice>
+      {res.error && (
+        <p role="alert" className="mt-4 text-sm text-error-ink">
+          {res.error}
+        </p>
+      )}
 
-      <section className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Feedback metrics">
+      <section className="mb-5 mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Feedback metrics">
         <MetricCard label="All items" value={items.length} detail="Across both platforms" icon="shareEmail" />
-        <MetricCard label="New" value={count("New")} detail="Awaiting review" icon="task" tone="orange" />
-        <MetricCard label="In review" value={count("In review")} detail="Being assessed" icon="history" />
-        <MetricCard label="Resolved" value={count("Resolved")} detail="Marked addressed" icon="checkCircle" tone="teal" />
+        <MetricCard label="New" value={count("new")} detail="Awaiting review" icon="task" tone="orange" />
+        <MetricCard label="Reviewed" value={count("reviewed")} detail="Read by the team" icon="history" />
+        <MetricCard label="Followed up" value={count("followed_up")} detail="Person contacted" icon="checkCircle" tone="teal" />
       </section>
 
       <section className="mb-6 grid gap-3 lg:grid-cols-[1.3fr_1fr]" aria-label="Breakdown">
@@ -112,16 +182,11 @@ export function FeedbackScreen() {
               const total = items.filter((i) => i.category === value).length;
               return (
                 <div key={value} className="grid grid-cols-[5.25rem_1fr_1.75rem] items-center gap-3">
-                  <span className="text-[12px] font-medium text-text-primary">{value}</span>
+                  <span className="text-[12px] font-medium text-text-primary">{CATEGORY[value].label}</span>
                   <div aria-hidden className="h-2 rounded-full bg-background-warm">
-                    <div
-                      className={cn("h-full rounded-full", CATEGORY_BAR[value])}
-                      style={{ width: `${items.length ? (total / items.length) * 100 : 0}%` }}
-                    />
+                    <div className={cn("h-full rounded-full", CATEGORY[value].bar)} style={{ width: `${items.length ? (total / items.length) * 100 : 0}%` }} />
                   </div>
-                  <span className="text-right text-[12px] font-semibold tabular-nums text-primary">
-                    {total}
-                  </span>
+                  <span className="text-right text-[12px] font-semibold tabular-nums text-primary">{total}</span>
                 </div>
               );
             })}
@@ -132,44 +197,35 @@ export function FeedbackScreen() {
           <p className="mb-3 mt-0.5 text-[12px] text-text-secondary">Mobile and web items</p>
           <div className="grid gap-2">
             {PLATFORMS.map((value) => (
-              <div
-                key={value}
-                className="flex items-center justify-between rounded-xl border border-border-default px-3 py-2.5"
-              >
+              <div key={value} className="flex items-center justify-between rounded-xl border border-border-default px-3 py-2.5">
                 <span className="text-[13px] font-medium text-text-primary">{value}</span>
-                <span className="font-semibold tabular-nums text-primary">
-                  {items.filter((i) => i.platform === value).length}
-                </span>
+                <span className="font-semibold tabular-nums text-primary">{items.filter((i) => platformOf(i) === value).length}</span>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section
-        className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(310px,1fr)]"
-        aria-label="Review feedback"
-      >
+      <section className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(310px,1fr)]" aria-label="Review feedback">
         <div className={cn(PANEL, "overflow-hidden")}>
           <div className="border-b border-border-divider p-4">
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <h2 className="text-[16px] font-semibold text-brand-navy">Inbox</h2>
-              <span className="text-[12px] text-text-secondary">0 items</span>
+              <span className="text-[12px] text-text-secondary" aria-live="polite">
+                {filtered.length} of {items.length} items
+              </span>
             </div>
             <Field label="Search feedback">
-              <Input
-                type="search"
-                placeholder="Search title or text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              <Input type="search" placeholder="Search text" value={query} onChange={(e) => setQuery(e.target.value)} />
             </Field>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Field label="Category filter">
-                <Select value={category} onChange={(e) => setCategory(e.target.value as Category | "All")}>
+                <Select value={category} onChange={(e) => setCategory(e.target.value as FeedbackCategory | "All")}>
                   <option value="All">All categories</option>
                   {CATEGORIES.map((v) => (
-                    <option key={v}>{v}</option>
+                    <option key={v} value={v}>
+                      {CATEGORY[v].label}
+                    </option>
                   ))}
                 </Select>
               </Field>
@@ -182,32 +238,54 @@ export function FeedbackScreen() {
                 </Select>
               </Field>
               <Field label="Status filter">
-                <Select value={status} onChange={(e) => setStatus(e.target.value as Status | "All")}>
+                <Select value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus | "All")}>
                   <option value="All">All statuses</option>
                   {STATUSES.map((v) => (
-                    <option key={v}>{v}</option>
+                    <option key={v} value={v}>
+                      {STATUS[v]}
+                    </option>
                   ))}
                 </Select>
               </Field>
             </div>
           </div>
-          <EmptyState
-            icon="shareEmail"
-            title="No feedback here yet"
-            description="Messages from the app go to the support inbox by email until a feedback service is connected."
-          />
+          {res.isLoading && !res.data ? (
+            <Loading />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon="shareEmail"
+              title={items.length ? "No matching items" : "No feedback here yet"}
+              description={items.length ? "Try a different search or filter." : "Feedback sent from the app will appear here."}
+            />
+          ) : (
+            <ul className="divide-y divide-border-divider" aria-label="Feedback list">
+              {filtered.map((item) => (
+                <li key={item.feedbackId}>
+                  <button
+                    type="button"
+                    aria-pressed={item === selected}
+                    onClick={() => setSelectedId(item.feedbackId)}
+                    className={cn("flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left hover:bg-background-warm", item === selected && "bg-background-warm")}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-text-secondary">
+                        {CATEGORY[item.category]?.label} · {platformOf(item)} · {day(item.createdAt)}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[13px] font-semibold text-text-primary">{item.message}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-primary-soft px-2 py-1 text-[11px] font-semibold text-primary">{STATUS[item.status]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className={cn(PANEL, "min-w-0 p-5 xl:sticky xl:top-24")} aria-label="Feedback detail">
-          <EmptyState
-            icon="shareEmail"
-            title="Select an item"
-            description="Choose an item from the inbox to see its details."
-          />
-          <div className="mt-5 rounded-xl border border-border-default p-3 text-[12px] leading-relaxed text-text-secondary">
-            <span className="font-semibold text-text-primary">Live collection is not connected.</span>{" "}
-            Feedback reaches <span className="break-words font-medium text-primary">{SUPPORT_EMAIL}</span>{" "}
-            by email.
-          </div>
+          {selected ? (
+            <Detail key={`${selected.feedbackId}-${selected.status}`} item={selected} onChanged={res.refetch} />
+          ) : (
+            <EmptyState icon="shareEmail" title="Select an item" description="Choose an item from the inbox to see its details." />
+          )}
         </div>
       </section>
     </div>

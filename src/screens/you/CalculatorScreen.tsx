@@ -141,7 +141,7 @@ function Frame({
         <div className="min-w-0">
           {children}
           <footer className="mt-10">
-            <SectionTitle>Other health tools</SectionTitle>
+            <SectionTitle>Other Health Tools</SectionTitle>
             <ul className="mt-2.5 grid grid-cols-2 gap-2">
               {TOOLS.filter((t) => t.id !== current).map((t) => (
                 <li key={t.id}>
@@ -333,7 +333,7 @@ function HowCalculated({ children }: { children: ReactNode }) {
   return (
     <details className="group border-t border-border-divider">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-5 text-[0.8125rem] type-section-title text-text-primary [&::-webkit-details-marker]:hidden">
-        How this is calculated
+        How This Is Calculated
         <span className="inline-flex transition-transform group-open:rotate-180 motion-reduce:transition-none">
           <Icon name="arrowDownSmall" size={16} color="var(--color-text-secondary)" />
         </span>
@@ -497,16 +497,16 @@ function Bmi() {
         </div>
         <div className="border-t border-border-divider px-5 py-4">
           <p className="type-meta text-[0.8125rem] text-text-secondary">
-            Healthy weight for this height
+            Healthy Weight for This Height
           </p>
           <p className="mt-0.5 text-lg type-row-figure tabular-nums text-text-primary">
-            {`${Math.round(low)}–${Math.round(high)} ${unit}`}
+            {`${Math.round(low)}–${Math.round(high)}${unit}`}
           </p>
           <p className="mt-0.5 type-meta text-xs text-text-secondary">
             {current > high
-              ? `${fmt(current - high)} ${unit} above this range`
+              ? `${fmt(current - high)}${unit} above this range`
               : current < low
-                ? `${fmt(low - current)} ${unit} below this range`
+                ? `${fmt(low - current)}${unit} below this range`
                 : "You’re within this range"}
           </p>
         </div>
@@ -523,13 +523,13 @@ function Bmi() {
   return (
     <Frame
       current="bmi"
-      title="BMI calculator"
+      title="BMI Calculator"
       subtitle="Body mass index from your height and weight."
       result={result}
       strip={bmi === null ? null : `BMI ${bmi.toFixed(1)}`}
     >
       <div className="flex min-h-5 items-center justify-between gap-3">
-        <SectionTitle>Your measurements</SectionTitle>
+        <SectionTitle>Your Measurements</SectionTitle>
         <SourceNote
           source={source}
           edited={height !== baseHeight || weight !== baseWeight}
@@ -732,7 +732,7 @@ function Tdee() {
       <section aria-label="TDEE result" className="panel overflow-hidden">
         <div className="p-5">
           <p className="text-sm type-item-title leading-5 text-text-primary">
-            Daily maintenance estimate
+            Daily Maintenance Estimate
           </p>
           <p
             aria-live="polite"
@@ -747,7 +747,7 @@ function Tdee() {
             would maintain your current weight.
           </p>
           <p className="mt-3.5 text-sm type-item-title leading-[18px] text-text-primary">
-            {fmt(i.bmr)} × {factor} = {fmt(i.tdee)} kcal
+            {fmt(i.bmr)} × {factor} = {fmt(i.tdee)}kcal
           </p>
           <p className="type-meta text-[0.8125rem] leading-[17px] text-text-secondary">
             Resting burn × {ACTIVITY_LABEL[i.activity].toLowerCase()}
@@ -758,8 +758,8 @@ function Tdee() {
           </div>
           <dl className="mt-2.5 grid grid-cols-2 gap-3 type-meta text-[0.8125rem]">
             {[
-              ["bg-brand-navy", "Resting (BMR)", `${fmt(i.bmr)} kcal`],
-              ["bg-accent-graphic", `Activity ×${factor}`, `+${fmt(i.tdee - Math.round(i.bmr))} kcal`],
+              ["bg-brand-navy", "Resting (BMR)", `${fmt(i.bmr)}kcal`],
+              ["bg-accent-graphic", `Activity ×${factor}`, `+${fmt(i.tdee - Math.round(i.bmr))}kcal`],
             ].map(([dot, label, value]) => (
               <div key={label}>
                 <dt className="flex items-center gap-1.5 text-text-secondary">
@@ -773,7 +773,7 @@ function Tdee() {
         </div>
         <div className="border-t border-border-divider px-5 py-4">
           <h2 className="text-[0.8125rem] type-section-title text-text-primary">
-            Compare daily goals
+            Compare Daily Goals
           </h2>
           <table className="mt-2 w-full type-meta text-[0.8125rem]">
             <caption className="sr-only">Daily calorie target for each goal</caption>
@@ -822,10 +822,10 @@ function Tdee() {
   return (
     <Frame
       current="tdee"
-      title="TDEE calculator"
+      title="TDEE Calculator"
       subtitle="Understand your daily energy needs, then explore your goal."
       result={result}
-      strip={i.tdee === null ? null : `TDEE ${fmt(i.tdee)} kcal/day`}
+      strip={i.tdee === null ? null : `TDEE ${fmt(i.tdee)}kcal/day`}
     >
       <div className="mb-3 flex min-h-5 items-center justify-between gap-3">
         <SectionTitle>Your body details</SectionTitle>
@@ -902,19 +902,19 @@ function Calories() {
           "These inputs don’t produce a target we’d be willing to show. Check your height, weight and age."}
       </ResultMessage>
     ) : (
-      <section aria-label="Calorie target" className="panel overflow-hidden">
+      <section aria-label="Calorie Target" className="panel overflow-hidden">
         <div className="p-5">
           <p className="text-[0.8125rem] type-meta text-text-secondary">Daily target</p>
           <p className="mt-1 text-5xl type-numeral leading-none tabular-nums text-brand-navy">
             {fmt(target)}
-            <span className="text-base type-unit text-text-secondary"> kcal/day</span>
+            <span className="text-base type-unit text-text-secondary">kcal/day</span>
           </p>
           <div className="mt-4">
-            {row("BMR", `${fmt(i.bmr)} kcal`)}
-            {row(`× activity (${ACTIVITY_MULTIPLIER[i.activity]})`, `${fmt(i.tdee)} kcal`)}
+            {row("BMR", `${fmt(i.bmr)}kcal`)}
+            {row(`× activity (${ACTIVITY_MULTIPLIER[i.activity]})`, `${fmt(i.tdee)}kcal`)}
             {row(
               `Goal adjustment (${GOAL_LABEL[goal]})`,
-              `${signed(GOAL_CALORIE_DELTA[goal])} kcal`,
+              `${signed(GOAL_CALORIE_DELTA[goal])}kcal`,
             )}
           </div>
           <div className="mt-4">
@@ -922,7 +922,7 @@ function Calories() {
               <p className="mb-3 type-meta text-[0.8125rem] text-text-secondary">
                 {saved === target
                   ? "This is already your daily target."
-                  : `Your target today is ${fmt(saved)} kcal — ${fmt(Math.abs(target - saved))} kcal ${target > saved ? "more" : "less"} than this.`}
+                  : `Your target today is ${fmt(saved)}kcal — ${fmt(Math.abs(target - saved))}kcal ${target > saved ? "more" : "less"} than this.`}
               </p>
             )}
             <PrimaryButton
@@ -935,7 +935,7 @@ function Calories() {
         </div>
         <div className="border-t border-border-divider px-5 py-4">
           <h2 className="text-[0.8125rem] type-section-title text-text-primary">
-            Macro split (30 / 40 / 30)
+            Macro Split (30 / 40 / 30)
           </h2>
           <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
             {MACRO_SPLIT.map((m) => (
@@ -975,10 +975,10 @@ function Calories() {
   return (
     <Frame
       current="calories"
-      title="Calorie calculator"
+      title="Calorie Calculator"
       subtitle="A daily target from your body, movement and goal."
       result={result}
-      strip={target === null ? null : `Target ${fmt(target)} kcal/day`}
+      strip={target === null ? null : `Target ${fmt(target)}kcal/day`}
     >
       <div className="flex min-h-5 items-center justify-between gap-3">
         <SectionTitle>Your goal</SectionTitle>
@@ -1001,7 +1001,7 @@ function Calories() {
           options={GOAL_KEYS.map((g) => ({
             value: g,
             label: GOAL_LABEL[g],
-            detail: `${signed(GOAL_CALORIE_DELTA[g])} kcal`,
+            detail: `${signed(GOAL_CALORIE_DELTA[g])}kcal`,
           }))}
         />
       </div>
@@ -1010,7 +1010,7 @@ function Calories() {
         {showDetails ? (
           <>
             <div className="mb-3 flex min-h-5 items-center justify-between gap-3">
-              <SectionTitle>Your details</SectionTitle>
+              <SectionTitle>Your Details</SectionTitle>
               {!mustShowDetails && (
                 <button
                   type="button"
@@ -1029,10 +1029,10 @@ function Calories() {
           </>
         ) : (
           <>
-            <SectionTitle>Your details</SectionTitle>
+            <SectionTitle>Your Details</SectionTitle>
             <div className="panel mt-3 flex min-h-14 items-center gap-3 py-1.5 pl-4 pr-2">
               <p className="min-w-0 flex-1 text-[0.8125rem] type-item-title text-text-primary">
-                {`${i.feet}′${i.inches || 0}″ · ${i.weight} lb · ${i.age} yrs · ${ACTIVITY_LABEL[i.activity]}`}
+                {`${i.feet}′${i.inches || 0}″ · ${i.weight}lb · ${i.age} yrs · ${ACTIVITY_LABEL[i.activity]}`}
                 <span className="block type-meta text-xs text-text-secondary">
                   {i.sex === "female" ? "Female" : i.sex === "male" ? "Male" : "Other / prefer not to say"}
                 </span>

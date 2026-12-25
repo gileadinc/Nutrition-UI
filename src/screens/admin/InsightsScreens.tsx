@@ -9,7 +9,7 @@ import { useApiResource } from "@/lib/hooks";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BarList, EmptyNote, Panel, PeriodPicker, pct, percent, num, RefreshButton, sourceLabel, useRange } from "./analyticsUi";
+import { BarList, EmptyNote, Panel, AnalyticsFilters, pct, percent, num, sourceLabel, useRange } from "./analyticsUi";
 import { Section, SectionNav } from "./analyticsSections";
 import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
 import { fmt } from "./liveAnalytics";
@@ -210,10 +210,7 @@ export function ContentInsightsScreen() {
         title="Content analytics"
         subtitle="Opens, saves and unmet searches."
       >
-        <PeriodPicker days={days} onChange={setDays} />
-        <div className="mt-3">
-          <RefreshButton resources={[cat, content, restaurants, empty, topRecipes, topFastHacks, ...leaderData.resources]} />
-        </div>
+        <AnalyticsFilters days={days} onChange={setDays} resources={[cat, content, restaurants, empty, topRecipes, topFastHacks, ...leaderData.resources]} />
       </PageHeader>
 
       <SectionNav

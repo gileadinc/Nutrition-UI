@@ -133,13 +133,13 @@ export function LogActivityPickerScreen() {
   const kcal = hydrated ? todayCalories : 0;
   return (
     <TrackLogLayout
-      title="Log activity"
+      title="Log Activity"
       subtitle="Tap to log. Undo is in the notification."
       asideLabel="Today's activity"
       aside={<TodayActivityPanel />}
     >
       <ProgressCard
-        label="Active minutes today"
+        label="Active Minutes Today"
         value={minutes}
         goal={goalMinutes}
         unit="min"
@@ -200,7 +200,7 @@ export function LogActivityScreen() {
 
   return (
     <TrackLogLayout
-      title="Custom activity"
+      title="Custom Activity"
       subtitle="What you did and for how long."
       asideLabel="Today's activity"
       aside={<TodayActivityPanel />}

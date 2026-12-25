@@ -83,7 +83,7 @@ function Preferences() {
   return (
     <section className="panel p-4">
       <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
-        In-app reminders
+        In-App Reminders
       </h2>
       <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
         Choose which reminders and tracking updates appear in ForkThis.
@@ -196,7 +196,7 @@ export function NotificationsScreen() {
         : items;
   const chips: [Filter, string][] = [
     ["all", "All"],
-    ["action", "Action needed"],
+    ["action", "Action Needed"],
     ["updates", "Updates"],
   ];
   return (
@@ -211,11 +211,11 @@ export function NotificationsScreen() {
       }
       asideLabel="Notification preferences"
     >
-      <section aria-label="Recent activity" className="panel min-w-0 overflow-hidden">
+      <section aria-label="Recent Activity" className="panel min-w-0 overflow-hidden">
         <div className="space-y-3 border-b border-border-divider px-4 py-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1">
-              <h2 className="text-base type-section-title leading-5 text-brand-navy">Your inbox</h2>
+              <h2 className="text-base type-section-title leading-5 text-brand-navy">Your Inbox</h2>
               <p className="mt-1 type-meta text-xs text-text-secondary" aria-live="polite">
                 {n.unreadCount === 0 ? "No unread notifications" : `${n.unreadCount} unread`}
               </p>

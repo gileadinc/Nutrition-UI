@@ -62,7 +62,7 @@ interface Outcome {
 
 const EYEBROW: Record<Context, string> = {
   fork: "Forked it",
-  cook: "Cooked and logged",
+  cook: "Cooked and Logged",
   log: "Logged",
 };
 

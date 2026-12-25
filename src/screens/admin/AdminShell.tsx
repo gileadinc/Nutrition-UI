@@ -36,9 +36,9 @@ const NAV: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Analyse",
     items: [
-      { label: "Overview", icon: "home", to: ROUTES.admin },
-      { label: "People", icon: "person", to: ROUTES.adminPeople },
-      { label: "Content analytics", icon: "chartBar", to: ROUTES.adminContent },
+      { label: "Overview", icon: "adminOverview", to: ROUTES.admin },
+      { label: "People", icon: "adminPeople", to: ROUTES.adminPeople },
+      { label: "Content analytics", icon: "adminAnalytics", to: ROUTES.adminContent },
       {
         label: "Debugging",
         icon: "activity",
@@ -52,14 +52,14 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       {
         label: "Content",
-        icon: "folder",
+        icon: "adminContent",
         to: ROUTES.adminCatalogue,
         also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
       },
-      { label: "Review", icon: "task", to: ROUTES.adminReview },
+      { label: "Review", icon: "adminReview", to: ROUTES.adminReview },
       { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
-      { label: "Support", icon: "flag", to: ROUTES.adminSupport },
-      { label: "Settings", icon: "settingsGear", to: ROUTES.adminSettings },
+      { label: "Support", icon: "adminSupport", to: ROUTES.adminSupport },
+      { label: "Settings", icon: "adminSettings", to: ROUTES.adminSettings },
     ],
   },
 ];

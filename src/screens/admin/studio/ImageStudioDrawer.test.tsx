@@ -171,4 +171,24 @@ describe("ImageStudioDrawer", () => {
     expect(await screen.findByText("Which sauce do you mean?")).toBeInTheDocument();
     expect(screen.queryByText("No image came back for this turn.")).toBeNull();
   });
+
+  it("opens an image, confirms it and refines it in the preview chat", async () => {
+    images.preview.mockResolvedValue(preview(1));
+    render(<ImageStudioDrawer open onClose={() => {}} seed={{ title: "Lentil soup", kind: "recipe", entityId: "r1" }} />);
+    const user = await ask("Tomato lentil soup — lentils and carrots");
+    await user.click((await screen.findAllByRole("button", { name: "Expand Option 1" }))[0]);
+
+    const viewer = within(screen.getByRole("dialog", { name: /Option 1/ }));
+    await user.click(viewer.getByRole("button", { name: "Confirm selection" }));
+    await user.click(viewer.getByRole("button", { name: "Edit image" }));
+    images.preview.mockResolvedValueOnce(preview(9));
+    await user.type(viewer.getByRole("textbox", { name: "Refine photo" }), "Brighter{Enter}");
+
+    await waitFor(() => expect(images.preview).toHaveBeenLastCalledWith(expect.objectContaining({ customPrompt: "Brighter", sourceStagingKey: "staging/hero-1.jpg" })));
+    const log = within(screen.getByRole("log", { name: "Edit conversation" }));
+    expect(await log.findByText("Here’s the updated image")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("log", { name: "Edit conversation" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Image Studio" })).toBeInTheDocument();
+  });
 });

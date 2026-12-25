@@ -129,19 +129,14 @@ export function CatalogueHeader({
             aria-haspopup="dialog"
             aria-expanded={filtersOpen}
             aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : "Filters"}
-            className={circle}
+            className={cn(circle, "h-11 w-auto gap-1.5 rounded-xl bg-brand-navy px-2 text-white md:gap-2 md:px-3")}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "flex size-8 items-center justify-center rounded-full",
-                activeCount > 0 ? "border border-primary bg-navy-soft text-brand-navy" : ring,
-              )}
-            >
+            <span aria-hidden className="flex size-5 items-center justify-center">
               <Icon name="filterSliders" size={16} />
             </span>
+            <span className="text-[12px] type-button md:text-[13px]">Filters</span>
             {activeCount > 0 && (
-              <span aria-hidden className="absolute right-0.5 top-0.5">
+              <span aria-hidden>
                 <CountBadge count={activeCount} />
               </span>
             )}
@@ -739,7 +734,7 @@ export function RestaurantsNearYou({
   if (first.length === 0) return null;
   return (
     <section aria-label="Restaurants near you" className="mt-8 pt-3">
-      <BrowseSectionHeader title="Restaurants near you" />
+      <BrowseSectionHeader title="Restaurants Near You" />
       {place && (
         <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-text-secondary">
           <Icon name="location" size={16} className="mt-0.5 shrink-0" />
@@ -836,7 +831,7 @@ export function WideHackBrowse({
     <div ref={ref} className="flex flex-col gap-8">
       <section aria-label="Best picks">
         <BrowseSectionHeader
-          title="Best picks today"
+          title="Best Picks Today"
           area={<AreaLine place={place} />}
           linkTo="/search?scope=hacks"
         />
@@ -846,7 +841,7 @@ export function WideHackBrowse({
       </section>
       {rest.length > 0 && (
         <section aria-label="More options">
-          <BrowseSectionHeader title="More options" />
+          <BrowseSectionHeader title="More Options" />
           <div className="mt-3">
             <ResultsGrid items={rest} label="Hack results" personalised={personalised} />
           </div>
@@ -874,14 +869,14 @@ export function WideRecipeBrowse({
   return (
     <div ref={ref} className="flex flex-col gap-8">
       <section aria-label="Best picks">
-        <BrowseSectionHeader title="Best picks today" linkTo="/search?scope=recipes" />
+        <BrowseSectionHeader title="Best Picks Today" linkTo="/search?scope=recipes" />
         <div className="mt-3">
           <ResultsGrid items={picks} label="Best picks" personalised={personalised} />
         </div>
       </section>
       {recommended.length > 0 && (
         <section aria-label="Recommended from your history">
-          <BrowseSectionHeader title="Recommended from your history" />
+          <BrowseSectionHeader title="Recommended from Your History" />
           <div className="mt-3">
             <ResultsGrid items={recommended} label="Recommended recipes" personalised={personalised} />
           </div>
@@ -890,7 +885,7 @@ export function WideRecipeBrowse({
       {mine}
       {rest.length > 0 && (
         <section aria-label="More recipes">
-          <BrowseSectionHeader title="More recipes" />
+          <BrowseSectionHeader title="More Recipes" />
           <div className="mt-3">
             <ResultsGrid items={rest} label="Recipes" personalised={personalised} />
           </div>
@@ -930,7 +925,7 @@ export function HackBrowse({
     <div data-testid="hack-browse">
       <section aria-label="Best picks" data-testid="pick-carousel">
         <BrowseSectionHeader
-          title="Best picks today"
+          title="Best Picks Today"
           area={<AreaLine place={place} />}
           linkTo="/search?scope=hacks"
         />
@@ -940,7 +935,7 @@ export function HackBrowse({
       </section>
       {rest.length > 0 && (
         <section aria-label="More options" className="mt-5 pt-3">
-          <BrowseSectionHeader title="More options" />
+          <BrowseSectionHeader title="More Options" />
           <div className="mt-3">
             <PhoneResults items={rest} personalised={personalised} view={view} label="More options" />
           </div>
@@ -978,14 +973,14 @@ export function RecipeBrowse({
   return (
     <div data-testid="recipe-browse">
       <section aria-label="Best picks" data-testid="pick-carousel">
-        <BrowseSectionHeader title="Best picks today" linkTo="/search?scope=recipes" />
+        <BrowseSectionHeader title="Best Picks Today" linkTo="/search?scope=recipes" />
         <div className="mt-1">
           <CardRail items={picks} personalised={personalised} label="Best picks" />
         </div>
       </section>
       {recommended.length > 0 && (
         <section aria-label="Recommended from your history" className="mt-5 pt-3">
-          <BrowseSectionHeader title="Recommended from your history" />
+          <BrowseSectionHeader title="Recommended from Your History" />
           <div className="mt-2">
             <CardRail items={recommended} personalised={personalised} label="Recommended recipes" />
           </div>
@@ -994,7 +989,7 @@ export function RecipeBrowse({
       {protein.length > 0 && (
         <section aria-label="High protein" className="pt-7">
           <BrowseSectionHeader
-            title="High protein"
+            title="High Protein"
             subtitle="Most protein first"
             linkLabel="See all"
             onLink={onHighProtein}
@@ -1007,7 +1002,7 @@ export function RecipeBrowse({
       {mine && <div className="mt-7">{mine}</div>}
       {rest.length > 0 && (
         <section aria-label="More to cook" className="mt-3 pt-3">
-          <BrowseSectionHeader title="More to cook" subtitle="Everything else" />
+          <BrowseSectionHeader title="More to Cook" subtitle="Everything else" />
           <div className="mt-3">
             <PhoneResults items={rest} personalised={personalised} view={view} label="More to cook" />
           </div>

@@ -364,8 +364,8 @@ export function SearchScreen() {
   );
 
   const quickPicks = (
-    <section aria-label="Quick picks" className="mt-3">
-      <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Quick picks</h2>
+    <section aria-label="Quick Picks" className="mt-3">
+      <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Quick Picks</h2>
       <div className="rail-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         {QUICK_PICKS.map((p) => chip("search", p, () => setValue(p)))}
       </div>
@@ -416,7 +416,7 @@ export function SearchScreen() {
         {!q ? (
           <div className="pb-6">
             {recent.length > 0 && (
-              <section aria-label="Recent searches" className="mt-3">
+              <section aria-label="Recent Searches" className="mt-3">
                 <div className="flex min-h-11 items-center">
                   <h2 className="eyebrow flex-1 text-[0.75rem]">Recent</h2>
                   <button
@@ -433,8 +433,8 @@ export function SearchScreen() {
               </section>
             )}
             {quickPicks}
-            <section aria-label="Try asking" className="mt-3">
-              <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Try asking</h2>
+            <section aria-label="Try Asking" className="mt-3">
+              <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Try Asking</h2>
               <div className="flex flex-col gap-2">
                 {SUGGESTIONS.map((sg, i) => (
                   <button
@@ -531,7 +531,7 @@ export function SearchScreen() {
             )}
             {showHacks && (
               <ResultGroup
-                title="Fast hacks"
+                title="Fast Hacks"
                 total={hacks.length}
                 hits={shown.filter((h) => hacks.includes(h))}
                 query={q}

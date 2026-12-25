@@ -199,7 +199,7 @@ export function MoreOnToday() {
   return (
     <section aria-label="More on today" data-testid="today-pulse" className="flex flex-col gap-3">
       <div>
-        <h2 className="eyebrow text-[12px]">More on today</h2>
+        <h2 className="eyebrow text-[12px]">More on Today</h2>
         <p className="mt-1 text-[13px] type-meta text-text-secondary">
           Your goals, the week, nutrients and how you feel. Hover, tap or choose to explore.
         </p>
@@ -224,7 +224,7 @@ export function MoreOnToday() {
         </WidgetCard>
 
         <WidgetCard
-          title="This week"
+          title="This Week"
           icon="activity"
           subtitle="Pick a metric, then a day"
           heightClass="h-[14rem]"

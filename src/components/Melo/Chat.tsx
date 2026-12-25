@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
+import { useIsDesktop } from "@/lib/hooks/useMedia";
 import { firstNameOf, useProfile } from "@/lib/store";
 import {
   QUICK_PROMPTS,
@@ -11,6 +12,8 @@ import {
   meloActions,
   relativeTime,
   stopSpeaking,
+  useCanRecognize,
+  useCanSpeak,
   useMelo,
   useMeloContext,
 } from "@/lib/melo";
@@ -19,6 +22,29 @@ import { AssistantMark } from "./AssistantMark";
 import { MeloAnswer, TypingIndicator, UserBubble } from "./Bubbles";
 
 export type ChatSize = "sheet" | "page";
+
+/** "Read answers aloud after voice questions", at the foot of ForkThis!'s home (forkthis-web `ReadAloudSetting`). */
+function ReadAloudSetting() {
+  const canSpeak = useCanSpeak();
+  const canRecognize = useCanRecognize();
+  const on = useMelo((s) => s.voiceReplies);
+  if (!canSpeak || !canRecognize) return null;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => meloActions.setVoiceReplies(!on)}
+      className="flex min-h-14 w-full items-center gap-4 border-t border-border-divider text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+    >
+      <Icon name="voice" size={18} color="var(--color-text-secondary)" />
+      <span className="min-w-0 flex-1 text-sm type-item-title leading-[18px] text-text-primary">Read answers aloud after voice questions</span>
+      <span aria-hidden className={cn("flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors", on ? "bg-control-on" : "bg-border-default")}>
+        <span className={cn("size-5 rounded-full bg-white transition-transform", on && "translate-x-5")} />
+      </span>
+    </button>
+  );
+}
 
 function Today({ onNavigate }: { onNavigate: () => void }) {
   const { budget } = useMeloContext();
@@ -126,6 +152,9 @@ export function MeloChat({
   useEffect(() => () => stopSpeaking(), []);
 
   const wide = size === "page" ? "max-w-3xl" : "max-w-2xl";
+  const desktop = useIsDesktop();
+  // As in forkthis-web: only the full page on a desktop holds the composer under its greeting.
+  const inlineComposer = size === "page" && desktop && turns.length === 0;
   const latestAssistant = [...turns].reverse().find((t) => t.role === "assistant")?.id;
 
   return (
@@ -166,14 +195,16 @@ export function MeloChat({
                   A little help with eating out, cooking at home, and finding what fits your day.
                 </p>
               </div>
-              <div>
-                <MeloComposer
-                  onSend={send}
-                  disabled={typing}
-                  placeholder="Ask anything about your next meal…"
-                  autoFocus={autoFocus}
-                />
-              </div>
+              {inlineComposer && (
+                <div>
+                  <MeloComposer
+                    onSend={send}
+                    disabled={typing}
+                    placeholder="Ask anything about your next meal…"
+                    autoFocus={autoFocus}
+                  />
+                </div>
+              )}
               <Today onNavigate={onNavigate} />
               <section aria-labelledby="melo-starters">
                 <h3 id="melo-starters" className="sr-only">
@@ -234,6 +265,7 @@ export function MeloChat({
                 </ul>
               </section>
               <RecentChats size={size} onNavigate={onNavigate} />
+              <ReadAloudSetting />
             </div>
           ) : (
             <>
@@ -280,8 +312,7 @@ export function MeloChat({
           </button>
         )}
       </div>
-      {/* Before the first question the composer sits under the greeting; after it, along the bottom. */}
-      {turns.length > 0 && (
+      {!inlineComposer && (
         <div
           className={cn(
             "border-t border-border-divider bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5",
@@ -292,7 +323,7 @@ export function MeloChat({
             <MeloComposer
               onSend={send}
               disabled={typing}
-              placeholder="Ask a follow-up…"
+              placeholder={turns.length ? "Ask a follow-up…" : "Ask anything about your next meal…"}
               autoFocus={autoFocus}
             />
           </div>

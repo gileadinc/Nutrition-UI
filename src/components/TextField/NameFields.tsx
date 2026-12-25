@@ -19,35 +19,55 @@ export function NameFields({
   value,
   onChange,
   error,
+  lastBeside = false,
 }: {
   value: NameValue;
   onChange: (next: NameValue) => void;
   error?: string | null;
+  /** Sign up: first and last share a row, the optional middle name follows. */
+  lastBeside?: boolean;
 }) {
-  return (
+  const first = (
+    <AppTextField
+      label="First name"
+      autoComplete="given-name"
+      value={value.firstName}
+      error={error}
+      onChange={(firstName) => onChange({ ...value, firstName })}
+    />
+  );
+  const middle = (
+    <AppTextField
+      label={lastBeside ? "Middle name (optional)" : "Middle name or initials"}
+      placeholder="Optional"
+      autoComplete="additional-name"
+      value={value.middleName}
+      onChange={(middleName) => onChange({ ...value, middleName })}
+    />
+  );
+  const last = (
+    <AppTextField
+      label="Last name"
+      placeholder="Optional"
+      autoComplete="family-name"
+      value={value.lastName}
+      onChange={(lastName) => onChange({ ...value, lastName })}
+    />
+  );
+  return lastBeside ? (
     <>
-      <AppTextField
-        label="First name"
-        autoComplete="given-name"
-        value={value.firstName}
-        error={error}
-        onChange={(firstName) => onChange({ ...value, firstName })}
-      />
+      <div className="grid grid-cols-2 items-start gap-3">
+        {first}
+        {last}
+      </div>
+      {middle}
+    </>
+  ) : (
+    <>
+      {first}
       <div className="grid gap-3 sm:grid-cols-2">
-        <AppTextField
-          label="Middle name or initials"
-          placeholder="Optional"
-          autoComplete="additional-name"
-          value={value.middleName}
-          onChange={(middleName) => onChange({ ...value, middleName })}
-        />
-        <AppTextField
-          label="Last name"
-          placeholder="Optional"
-          autoComplete="family-name"
-          value={value.lastName}
-          onChange={(lastName) => onChange({ ...value, lastName })}
-        />
+        {middle}
+        {last}
       </div>
     </>
   );

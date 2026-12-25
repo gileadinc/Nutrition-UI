@@ -196,7 +196,7 @@ function TodayNumbers() {
     >
       <div className="flex items-center justify-between gap-1">
         <h2 className="text-xs type-section-title text-text-secondary">
-          Today’s numbers
+          Today’s Numbers
         </h2>
         <span className="flex size-10 items-center justify-center rounded-full text-brand-navy">
           <Icon name="filterSliders" size={16} color="currentColor" />

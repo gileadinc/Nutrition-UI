@@ -7,7 +7,7 @@ import { useApiResource } from "@/lib/hooks";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "../primitives";
-import { Loading } from "../ui";
+import { FIELD, Loading } from "../ui";
 
 /**
  * The image models the server has configured, and which one is in use. Keys live on the server: the
@@ -67,6 +67,40 @@ export function ApiModelsModal({ onClose }: { onClose: () => void }) {
           })}
         </ul>
       )}
+      <fieldset disabled className="mt-6 rounded-xl border border-border-default bg-[var(--admin-icon-well)] p-4">
+        <legend className="sr-only">Add a custom image generation model</legend>
+        <p className="text-xs font-bold uppercase tracking-wider text-brand-navy">Add custom image generation model</p>
+        <p className="mt-1 text-xs text-text-secondary">Not available yet: the server can’t store a new model or key.</p>
+        <div className="mt-3 grid gap-3 opacity-60 sm:grid-cols-2">
+          {[
+            ["Display name", "e.g., Flux Pro"],
+            ["Model ID", "e.g., gpt-image-1"],
+            ["HTTPS endpoint URL", "https://api.example.com/v1/images/generations"],
+            ["API key", "Paste API key…"],
+          ].map(([label, hint]) => (
+            <label key={label} className="text-xs font-semibold text-text-primary">
+              {label}
+              <input placeholder={hint} autoComplete="off" className={cn(FIELD, "mt-1")} />
+            </label>
+          ))}
+          {[
+            ["API payload format", "OpenAI-Compatible (/v1/images/generations)"],
+            ["Authentication", "Header: Authorization Bearer"],
+          ].map(([label, value]) => (
+            <label key={label} className="text-xs font-semibold text-text-primary">
+              {label}
+              <select className={cn(FIELD, "mt-1")}>
+                <option>{value}</option>
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-end">
+          <Button size="sm" disabled>
+            Add model
+          </Button>
+        </div>
+      </fieldset>
     </Dialog>
   );
 }

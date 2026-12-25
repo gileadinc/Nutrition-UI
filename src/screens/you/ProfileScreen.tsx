@@ -80,7 +80,7 @@ function ProfilePictureSheet({ onClose }: { onClose: () => void }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id={titleId} className="text-xl type-section-title text-brand-navy">
-              Your profile picture
+              Your Profile Picture
             </h2>
             <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">
               Choose an avatar. Saved on this device.
@@ -256,7 +256,7 @@ function GuestIdentity({ onEditPicture }: { onEditPicture: () => void }) {
         Saves and tracking need an account. Your picture preference stays on this device.
       </p>
       <div data-slot="guest-cta" className="mt-5 rounded-3xl bg-badge-apricot px-5 pb-3.5 pt-[18px]">
-        <h2 className="text-lg type-display tracking-normal text-navy-900">Save your plan</h2>
+        <h2 className="text-lg type-display tracking-normal text-navy-900">Save Your Plan</h2>
         <p className="mt-1 text-sm type-meta leading-[1.45] tracking-normal text-text-neutral-600">
           Create an account to keep your targets, saved food and everything you log.
         </p>
@@ -386,7 +386,7 @@ function ProfilePlanToday({ readings, basis }: { readings: Reading[]; basis: str
         id="plan-today-heading"
         className="text-2xl type-display leading-8 tracking-[-0.84px] text-brand-navy"
       >
-        Your plan today
+        Your Plan Today
       </h2>
       <ul className="flex flex-wrap gap-x-2">
         {readings.map((r) => (
@@ -424,7 +424,7 @@ function ProfileAnswersPanel({
       <div className="pb-3 pl-4 pr-3 pt-2 md:p-5">
         <div className="flex min-h-11 items-center justify-between gap-2">
           <h2 id="plan-overview-heading" className="text-lg type-display tracking-[-0.2px] text-navy-900">
-            Plan overview
+            Plan Overview
           </h2>
           <Link
             to={`/questionnaire?step=review&returnTo=${encodeURIComponent("/you")}`}
@@ -664,7 +664,7 @@ export function ProfileScreen() {
   const progressTools = (
     <details className="group rounded-2xl border border-border-divider bg-surface-card px-3.5 sm:px-6">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-sm type-item-title text-text-primary [&::-webkit-details-marker]:hidden">
-        <span>Progress & calculators</span>
+        <span>Progress & Calculators</span>
         <Icon
           name="chevronRight"
           size={18}
@@ -675,7 +675,7 @@ export function ProfileScreen() {
         <section aria-labelledby="week-heading" className="mt-7 border-t border-border-divider pt-6">
           <SectionHeader
             id="week-heading"
-            title="This week"
+            title="This Week"
             action={{ label: "Insights", to: "/track/insights" }}
           />
           <div data-slot="body-figures" className="mt-3">
@@ -760,7 +760,7 @@ export function ProfileScreen() {
               <SettingsGroup title="Personalisation">
                 <SettingsItem
                   icon="person"
-                  label="Personal details"
+                  label="Personal Details"
                   sub={own(
                     inches !== null && pounds !== null
                       ? `${feetIn(inches)} · ${Math.round(pounds)}lb`
@@ -771,7 +771,7 @@ export function ProfileScreen() {
                 <SettingsItem icon="target" label="Goal" sub={own(goalLabel)} to="/you/goal" />
                 <SettingsItem
                   icon="activity"
-                  label="Activity level"
+                  label="Activity Level"
                   sub={own(ACTIVITY_LABEL[activity])}
                   to="/you/activity-level"
                 />
@@ -783,12 +783,12 @@ export function ProfileScreen() {
                 />
                 <SettingsItem
                   icon="leaf"
-                  label="Food preferences"
+                  label="Food Preferences"
                   sub={own(foodSub)}
                   to="/you/dietary-preferences"
                 />
               </SettingsGroup>
-              <SettingsGroup title="App & support">
+              <SettingsGroup title="App & Support">
                 <SettingsItem
                   icon="clock"
                   label="Reminders"
@@ -804,19 +804,19 @@ export function ProfileScreen() {
                 />
                 <SettingsItem
                   icon="shareMessage"
-                  label="Give feedback"
+                  label="Give Feedback"
                   sub="Share an idea or report a problem"
                   to="/you/feedback"
                 />
                 <SettingsItem
                   icon="info"
-                  label="Help & support"
+                  label="Help & Support"
                   sub="Questions and contact"
                   to="/you/help-support"
                 />
                 <SettingsItem
                   icon="legalDocument"
-                  label="Legal & privacy"
+                  label="Legal & Privacy"
                   sub="Terms, privacy and health notice"
                   to="/you/legal/terms"
                 />

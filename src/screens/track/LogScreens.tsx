@@ -105,7 +105,7 @@ function CaloriesToday() {
   const { today } = useTodayMeals();
   return (
     <ProgressCard
-      label="Calories today"
+      label="Calories Today"
       value={dayCalories(today)}
       goal={today.calorieGoal}
       unit="kcal"
@@ -190,7 +190,7 @@ export function LogMealPickerScreen() {
 
   return (
     <TrackLogLayout
-      title="Log meal"
+      title="Log Meal"
       subtitle="Tap a meal to choose the portion. Undo is in the notification."
       asideLabel="Today's meals"
       aside={<TodayMealsPanel />}
@@ -542,7 +542,7 @@ export function LogWaterScreen() {
       aside={
         <section aria-label="This week's water">
           <div className="flex items-baseline gap-2">
-            <h2 className="eyebrow flex-1 text-[13px]">This week</h2>
+            <h2 className="eyebrow flex-1 text-[13px]">This Week</h2>
             <Link to="/track/water/history" className="tap-24 text-[13px] type-button text-primary">
               History
             </Link>
@@ -771,7 +771,7 @@ const ERRORS: Record<
     secondaryAction: "Set Reminder",
     errorMessage:
       "We were unable to save your drink log. Don't worry - we'll remind you to try again.",
-    noticeTitle: "Hydration log not saved",
+    noticeTitle: "Hydration Log Not Saved",
     noticeBody: "Your water goal is unchanged until this drink is saved successfully.",
   },
   meal: {

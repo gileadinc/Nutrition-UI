@@ -14,6 +14,10 @@ export interface AppTextFieldProps {
   hint?: string;
   autoComplete?: string;
   className?: string;
+  /** `next` is what takes focus when this field loses it. */
+  onFocusChange?: (focused: boolean, next: EventTarget | null) => void;
+  /** A label above a ruled line, for long forms such as the recipe editor. */
+  underline?: boolean;
 }
 
 /** Floating-label text field with error/hint text and a password reveal toggle. */
@@ -27,6 +31,8 @@ export function AppTextField({
   hint,
   autoComplete,
   className,
+  onFocusChange,
+  underline,
 }: AppTextFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -37,6 +43,44 @@ export function AppTextField({
   const inputType = isPassword && revealed ? "text" : type;
   const raised = focused || value.length > 0;
   const describedBy = error ? errorId : hint ? hintId : undefined;
+
+  if (underline)
+    return (
+      <div className={cn("flex flex-col", className)}>
+        <label
+          htmlFor={id}
+          className={cn("text-xs type-meta", error ? "text-error-red" : "text-text-secondary")}
+        >
+          {label}
+        </label>
+        <input
+          id={id}
+          type={type}
+          inputMode={type === "number" ? "decimal" : undefined}
+          value={value}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            "h-10 w-full border-b bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-b-2",
+            error ? "border-error-red" : "border-border-default focus:border-focus",
+          )}
+        />
+        {error ? (
+          <p id={errorId} role="alert" className="mt-1 text-xs type-meta text-error-red">
+            {error}
+          </p>
+        ) : (
+          hint && (
+            <p id={hintId} className="mt-1 text-xs type-meta text-text-secondary">
+              {hint}
+            </p>
+          )
+        )}
+      </div>
+    );
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -57,8 +101,14 @@ export function AppTextField({
           autoComplete={autoComplete}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            onFocusChange?.(true, null);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onFocusChange?.(false, e.relatedTarget);
+          }}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
             "peer absolute inset-0 size-full rounded-2xl bg-transparent px-4 pb-1.5 pt-[22px] text-sm leading-5 text-text-primary",

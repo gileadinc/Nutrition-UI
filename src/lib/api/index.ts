@@ -69,3 +69,5 @@ export type {
   CookingStateUpdate,
   ExperienceState,
 } from "./endpoints/profile";
+export * as feedbackApi from "./endpoints/feedback";
+export type { Feedback, FeedbackCategory, FeedbackStatus } from "./endpoints/feedback";

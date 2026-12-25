@@ -664,8 +664,8 @@ const CATEGORIES: { label: string; metrics: TrackMetric["label"][] }[] = [
 ];
 
 const EYEBROW: Record<Insight["tone"], string> = {
-  good: "Going well",
-  watch: "Worth a look",
+  good: "Going Well",
+  watch: "Worth a Look",
   note: "Pattern",
 };
 
@@ -969,7 +969,7 @@ export function TrackInsightsScreen() {
 
       <section aria-labelledby="worth-a-look" className="mt-[18px]">
         <h2 id="worth-a-look" className="text-lg type-section-title leading-6 text-brand-navy">
-          Worth a look
+          Worth a Look
         </h2>
         <p className="text-[0.8125rem] type-meta text-text-primary">
           What stands out in this period, with the evidence beside it.
@@ -991,7 +991,7 @@ export function TrackInsightsScreen() {
 
       <section aria-labelledby="every-metric" className="mt-[34px]">
         <h2 id="every-metric" className="text-lg type-section-title leading-6 text-brand-navy">
-          Every metric
+          Every Metric
         </h2>
         <p className="text-[0.8125rem] type-meta text-text-primary">Tap any for its full detail.</p>
         <div role="group" aria-label="Metric categories" className="rail-scroll mt-3 flex gap-2 overflow-x-auto py-1">

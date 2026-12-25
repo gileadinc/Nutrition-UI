@@ -40,7 +40,7 @@ function useEnterValue(target: number, from = 0): number {
 const HOME_BOXES = [
   {
     id: "today",
-    title: "Log your day",
+    title: "Log Your Day",
     note: "Eat, drink, move",
     art: "/assets/home/watermark-log.svg",
     top: "#C3E1FB",
@@ -51,7 +51,7 @@ const HOME_BOXES = [
   },
   {
     id: "eat",
-    title: "Fast food hacks",
+    title: "Fast Food Hacks",
     note: "Quick picks nearby",
     art: "/assets/home/watermark-hacks.svg",
     top: "#FBD77E",
@@ -62,7 +62,7 @@ const HOME_BOXES = [
   },
   {
     id: "cook",
-    title: "Cook at home",
+    title: "Cook at Home",
     note: "Healthy recipes",
     art: "/assets/home/watermark-cook.svg",
     top: "#F9B383",
@@ -188,7 +188,7 @@ export function TodayProgressCard({
             to="/track"
             className="after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-focus"
           >
-            Today’s progress
+            Today’s Progress
           </Link>
         </h2>
         {guest ? (

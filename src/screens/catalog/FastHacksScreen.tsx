@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
+  QuickFilters,
   CenteredShell,
   CheckList,
   ChipGroup,
@@ -180,7 +181,7 @@ export function FastHacksScreen() {
   const panel = (p: string) => (
     <>
       <FilterSection
-        title="Sort by"
+        title="Sort By"
         summary={SORTS.find((o) => o.value === sort)?.label ?? "Recommended"}
         active={sort !== "recommended"}
         defaultOpen
@@ -270,7 +271,7 @@ export function FastHacksScreen() {
       >
         <RangeSlider
           id={`${p}hack-protein`}
-          label="Protein floor"
+          label="Protein Floor"
           min={0}
           max={60}
           step={5}
@@ -280,7 +281,7 @@ export function FastHacksScreen() {
         />
         <RangeSlider
           id={`${p}hack-calories`}
-          label="Calorie ceiling"
+          label="Calorie Ceiling"
           min={250}
           max={DEF.maxCalories}
           step={50}
@@ -339,6 +340,20 @@ export function FastHacksScreen() {
         selected={cur.meal as MealCategory | null}
         onSelect={(c) => f.set("meal", c)}
         countFor={(c) => countWith({ meal: c })}
+      />
+      <p className="mb-3 rounded-xl border border-border-divider bg-white px-3 py-2 text-[12px] leading-4 type-meta text-text-secondary">
+        <span className="type-item-title text-brand-navy">{place ?? "Near you"}</span> · Distances and wait times aren’t live.
+      </p>
+      <QuickFilters
+        options={[
+          ...(budget.personalised
+            ? [{ label: "Fits what's left", selected: cur.fitsToday, count: countWith({ fitsToday: true }), onToggle: () => f.set("fits", cur.fitsToday ? null : "1") }]
+            : []),
+          { label: "500kcal or less", selected: cur.maxCalories === 500, count: countWith({ maxCalories: 500 }), onToggle: () => f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories) },
+          { label: "30g+ protein", selected: cur.minProtein === 30, count: countWith({ minProtein: 30 }), onToggle: () => f.setNumber("protein", cur.minProtein === 30 ? DEF.minProtein : 30, DEF.minProtein) },
+          // As in the design. No hack carries a wait time yet, so it can't be switched on.
+          { label: "Wait ≤ 15min", selected: false, count: 0, onToggle: () => {} },
+        ]}
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">

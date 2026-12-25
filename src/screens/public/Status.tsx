@@ -101,7 +101,7 @@ export function VerificationSentScreen() {
           tabIndex={-1}
           className="mt-2 text-[32px] type-display leading-[36.8px] tracking-[-0.8px] text-brand-navy outline-none"
         >
-          Check your inbox
+          Check Your Inbox
         </h1>
         <p className="mt-3 text-[15px] type-body leading-[22.5px] text-text-secondary">
           Use the verification link in your email to finish setting up your account.

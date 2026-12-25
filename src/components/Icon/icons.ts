@@ -32,6 +32,13 @@ import {
   VolumeHighIcon, WalkingIcon, WeightScaleIcon, WhatsappIcon,
   WifiOff01Icon, WorkoutRunIcon, CloudUploadIcon, Bug01Icon,
   Alert02Icon, HelpCircleIcon,
+  Home09Icon,
+  UserGroupIcon,
+  ChartBarBigIcon,
+  FolderLibraryIcon,
+  InboxIcon,
+  HeadsetIcon,
+  Settings02Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 
@@ -42,6 +49,14 @@ export const AppIcons = {
   chevronLeft: ArrowLeft01Icon,
   chevronRight: ArrowRight01Icon,
   home: Home01Icon,
+  // Admin sidebar, as in the admin handoff's AppIcons.
+  adminOverview: Home09Icon,
+  adminPeople: UserGroupIcon,
+  adminAnalytics: ChartBarBigIcon,
+  adminContent: FolderLibraryIcon,
+  adminReview: InboxIcon,
+  adminSupport: HeadsetIcon,
+  adminSettings: Settings02Icon,
   restaurantMenu: Restaurant01Icon,
   kitchenUtensils: KitchenUtensilsIcon,
   track: Analytics01Icon,

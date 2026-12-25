@@ -9,7 +9,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, Loaded, num, Panel, PeriodPicker, pct, percent, RefreshButton, useRange } from "./analyticsUi";
+import { AnalyticsFilters, ChangeText, Loaded, num, Panel, pct, percent, useRange } from "./analyticsUi";
 import { TrendChart } from "./analyticsSections";
 import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
@@ -358,10 +358,9 @@ export function OverviewScreen() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="[&>div]:mt-0">
-            <PeriodPicker days={days} onChange={setDays} />
+          <div className="[&_div]:mt-0">
+            <AnalyticsFilters days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
           </div>
-          <RefreshButton resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
         </div>
       </div>
 

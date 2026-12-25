@@ -809,7 +809,7 @@ function LogGroup({
 
 export function TodayLog({
   day,
-  title = "Today's log",
+  title = "Today's Log",
   titleClassName,
   history,
   onRemoveMeal,

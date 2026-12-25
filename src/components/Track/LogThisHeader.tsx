@@ -3,6 +3,7 @@
 import { Link } from "@/lib/nav";
 import { Icon } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
+import { meloActions } from "@/lib/melo";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
 import { SectionWordmark } from "@/components/Discover/Discover";
 import type { LogTab } from "./LogSheet";
@@ -62,15 +63,26 @@ export function LogThisHeader({
           </Link>
         </div>
       </div>
-      <Link
-        to="/you/goal?returnTo=/track"
-        aria-label={`Goal: ${goal}. Edit goal`}
-        className="tap-44 relative inline-flex min-h-10 w-fit items-center gap-1.5 text-[0.8125rem] font-semibold text-brand-navy"
-      >
-        <Icon name="target" size={14} className="shrink-0 text-accent-ink" />
-        <span className="truncate">{goal}</span>
-        <Icon name="chevronRight" size={12} className="shrink-0 text-text-neutral-400" />
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          to="/you/goal?returnTo=/track"
+          aria-label={`Goal: ${goal}. Edit goal`}
+          className="tap-44 relative inline-flex min-h-10 w-fit items-center gap-1.5 text-[0.8125rem] font-semibold text-brand-navy"
+        >
+          <Icon name="target" size={14} className="shrink-0 text-accent-ink" />
+          <span className="truncate">{goal}</span>
+          <Icon name="chevronRight" size={12} className="shrink-0 text-text-neutral-400" />
+        </Link>
+        {/* This stands in for the floating button, which would cover the day's cards. */}
+        <button
+          type="button"
+          onClick={() => meloActions.toggle()}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-[12px] type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <AppImage alt="" src="/brand/brand-orange-fork.svg" className="h-5 w-2 object-contain" />
+          Ask ForkThis!
+        </button>
+      </div>
     </header>
   );
 }

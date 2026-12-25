@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
 import { POSITIVE } from "@/components/styles";
 import { Link, useNavigate } from "@/lib/nav";
 import { fitsToday, type Fit } from "@/lib/nutrition";
+import { useIsDesktop } from "@/lib/hooks/useMedia";
 import { cn } from "@/lib/utils";
 
 export interface DetailStat {
@@ -85,6 +86,10 @@ export function DetailPage({
   next,
   meta,
   aside,
+  phoneSections,
+  phoneSection,
+  phoneActions,
+  phoneFacts,
   children,
 }: {
   image: string;
@@ -101,32 +106,126 @@ export function DetailPage({
   next?: DetailNeighbourLink;
   meta?: { icon: IconName; label: string }[];
   aside?: ReactNode;
+  /** Phone only: section tabs. Passing them gives the full-bleed photo layout. */
+  phoneSections?: { id: string; label: string }[];
+  /** Said above the title in the header once the photo has scrolled away. */
+  phoneSection?: string;
+  phoneActions?: ReactNode;
+  phoneFacts?: string;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const back = () => (history.length > 1 ? navigate(-1) : navigate(fallbackRoute));
+  const hasSections = !!phoneSections?.length;
+  const { current, hold } = useSectionInView(phoneSections?.map((x) => x.id) ?? []);
+  const hero = useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    if (!hasSections || !hero.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setCollapsed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { rootMargin: "-52px 0px 0px" },
+    );
+    observer.observe(hero.current);
+    return () => observer.disconnect();
+  }, [hasSections]);
   return (
     <div className="relative flex min-h-dvh flex-col bg-brand-cream">
       <div className="mx-auto w-full max-w-6xl flex-1 px-5 pb-10 pt-4 md:px-8 md:pt-6 lg:px-10">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => (history.length > 1 ? navigate(-1) : navigate(fallbackRoute))}
-            aria-label={backLabel === "Back" ? "Back" : `Back to ${backLabel}`}
-            className="tap-44 relative flex h-11 items-center gap-2 rounded-full border border-border-default bg-white pl-3 pr-4 text-[13px] type-button text-text-primary transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        {hasSections ? (
+          <header
+            className={cn(
+              "sticky top-0 z-30 -mx-5 -mt-4 h-14 px-4 md:hidden",
+              collapsed ? "bg-white" : "bg-transparent",
+            )}
           >
-            <Icon name="arrowBack" size={16} color="currentColor" />
-            {backLabel}
-          </button>
-          <span className="flex-1" />
-          {(prev || next) && (
-            <span className="flex shrink-0 items-center gap-1">
-              <NeighbourButton item={prev} direction="prev" />
-              <NeighbourButton item={next} direction="next" />
-            </span>
+            <div className="flex h-14 items-center gap-3">
+              <button
+                type="button"
+                onClick={back}
+                aria-label={`Back to ${backLabel}`}
+                className="tap-44 relative flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <Icon name="arrowBack" size={20} color="currentColor" />
+              </button>
+              <span
+                aria-hidden={!collapsed}
+                className={cn("min-w-0 flex-1", !collapsed && "invisible")}
+              >
+                <span className="detail-meta block text-[0.6875rem] text-text-secondary">
+                  {phoneSection ?? backLabel}
+                </span>
+                <span className="block truncate text-[0.9375rem] leading-[1.3] type-section-title text-text-primary">
+                  {title}
+                </span>
+              </span>
+              {phoneActions}
+            </div>
+            {collapsed && (
+              <nav
+                aria-label="On this page"
+                className="rail-scroll absolute inset-x-0 top-full flex overflow-x-auto border-b border-border-divider bg-white px-3"
+              >
+                {phoneSections!.map(({ id, label }) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    aria-current={current === id ? "location" : undefined}
+                    className={cn(
+                      "inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center whitespace-nowrap border-b-[2.5px] px-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                      current === id
+                        ? "type-display border-primary text-primary"
+                        : "type-item-title border-transparent text-text-secondary",
+                    )}
+                    onClick={(event) => {
+                      const target = document.getElementById(id);
+                      if (!target) return;
+                      event.preventDefault();
+                      hold(id);
+                      target.focus({ preventScroll: true });
+                      target.scrollIntoView?.({ block: "start" });
+                    }}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </header>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={back}
+              aria-label={backLabel === "Back" ? "Back" : `Back to ${backLabel}`}
+              className="tap-44 relative flex h-11 items-center gap-2 rounded-full border border-border-default bg-white pl-3 pr-4 text-[13px] type-button text-text-primary transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Icon name="arrowBack" size={16} color="currentColor" />
+              {backLabel}
+            </button>
+            <span className="flex-1" />
+            {(prev || next) && (
+              <span className="flex shrink-0 items-center gap-1">
+                <NeighbourButton item={prev} direction="prev" />
+                <NeighbourButton item={next} direction="next" />
+              </span>
+            )}
+          </div>
+        )}
+        <div
+          className={cn(
+            "mt-5 grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center md:gap-10",
+            hasSections && "max-md:mt-0 max-md:gap-1",
           )}
-        </div>
-        <div className="mt-5 grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center md:gap-10">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-border-divider bg-white md:aspect-[5/4]">
+        >
+          <div
+            ref={hero}
+            className={cn(
+              "relative aspect-[4/3] overflow-hidden rounded-3xl border border-border-divider bg-white md:aspect-[5/4]",
+              hasSections &&
+                "max-md:-mx-5 max-md:-mt-14 max-md:aspect-auto max-md:h-[45dvh] max-md:rounded-none max-md:border-0",
+            )}
+          >
             <AppImage
               src={image}
               alt=""
@@ -134,14 +233,31 @@ export function DetailPage({
               sizes="(min-width: 768px) 45vw, 100vw"
               className="size-full object-cover"
             />
-            {badge && (
+            {hasSections && (
+              <>
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/70 to-transparent md:hidden"
+                />
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 -bottom-px h-6 rounded-t-3xl bg-brand-cream md:hidden"
+                />
+              </>
+            )}
+            {badge && !hasSections && (
               <span className="absolute bottom-4 left-4 rounded-full bg-teal-action px-3 py-1 text-[13px] type-meta uppercase tracking-[0.02em] text-on-selected">
                 {badge}
               </span>
             )}
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-3 gap-y-1.5",
+                hasSections && "max-md:hidden",
+              )}
+            >
               {subtitle && (
                 <p className="min-w-0 truncate text-[13px] type-button leading-5 text-primary">
                   {subtitle}
@@ -165,9 +281,21 @@ export function DetailPage({
               )}
               {fit && <FitBadge fit={fit} />}
             </div>
-            <h1 className="mt-2 text-[28px] type-display leading-9 tracking-[-1.2px] text-brand-navy md:text-[32px] md:leading-10">
+            <h1
+              className={cn(
+                "mt-2 text-[28px] type-display leading-9 tracking-[-1.2px] text-brand-navy md:text-[32px] md:leading-10",
+                hasSections &&
+                  "max-md:mt-0 max-md:text-[26px] max-md:leading-8 max-md:tracking-[-0.84px]",
+              )}
+            >
               {title}
             </h1>
+            {hasSections && (
+              <div className="detail-meta mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-text-secondary md:hidden">
+                {phoneFacts && <span>{phoneFacts}</span>}
+                {fit && <FitBadge fit={fit} />}
+              </div>
+            )}
             {lede && (
               <p className="mt-2 text-[15px] leading-6 type-body text-text-secondary">{lede}</p>
             )}
@@ -176,6 +304,7 @@ export function DetailPage({
                 data-testid="detail-stats"
                 className={cn(
                   "mt-5 grid gap-2.5",
+                  hasSections && "max-md:hidden",
                   stats.length >= 3 ? "grid-cols-3" : "grid-cols-2",
                 )}
               >
@@ -207,7 +336,8 @@ export function DetailPage({
         </div>
         <div
           className={cn(
-            "mt-8 grid gap-8 md:mt-10",
+            "grid gap-8 md:mt-10",
+            hasSections ? "mt-4" : "mt-8",
             aside && "lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10",
           )}
         >
@@ -282,12 +412,25 @@ const SMALL_BTN =
   "tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-onb-meta type-button transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
 /** What to say at the restaurant counter: tick lines off, copy them, or show them full screen. */
-export function CounterScript({ lines, restaurant }: { lines: string[]; restaurant: string }) {
+export function CounterScript({
+  lines,
+  restaurant,
+  orderOpen,
+  onOrderOpen,
+}: {
+  lines: string[];
+  restaurant: string;
+  orderOpen?: boolean;
+  onOrderOpen?: (open: boolean) => void;
+}) {
+  const phone = !useIsDesktop();
   const headingId = useId();
   const viewId = useId();
   const [said, setSaid] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
-  const [viewing, setViewing] = useState(false);
+  const [localViewing, setLocalViewing] = useState(false);
+  const viewing = orderOpen ?? localViewing;
+  const setViewing = onOrderOpen ?? setLocalViewing;
   const toggle = (i: number) =>
     setSaid((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
   const copy = async () => {
@@ -309,127 +452,196 @@ export function CounterScript({ lines, restaurant }: { lines: string[]; restaura
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setViewing(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewing]);
+  }, [viewing, setViewing]);
 
   return (
     <section
       aria-labelledby={headingId}
       data-testid="counter-script"
-      className="panel overflow-hidden"
+      className={phone ? undefined : "panel overflow-hidden"}
     >
-      <header className="bg-navy-50 px-4 py-4 md:px-5">
-        <p className="onb-eyebrow">At {restaurant}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2
-            id={headingId}
-            className="min-w-0 flex-1 text-[18px] leading-6 type-section-title tracking-[-0.6px] text-brand-navy"
-          >
-            What to say at the counter
-          </h2>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setViewing(true)}
-              aria-haspopup="dialog"
-              className={cn(SMALL_BTN, "bg-primary text-white hover:bg-primary-hover")}
-            >
-              <Icon name="expand" size={14} color="currentColor" />
-              Show at the counter
-            </button>
+      {phone ? (
+        <>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h2
+                id={headingId}
+                className="text-[20px] leading-[26px] type-section-title tracking-[-0.5px] text-brand-navy"
+              >
+                How to Order at the Counter:
+              </h2>
+              <p aria-live="polite" className="detail-meta mt-0.5 text-text-secondary">
+                {said.length === 0
+                  ? "Tap a line once you\u2019ve said it"
+                  : said.length === lines.length
+                    ? "All said"
+                    : `${said.length} of ${lines.length} said`}
+              </p>
+            </div>
             <button
               type="button"
               onClick={copy}
-              className={cn(
-                SMALL_BTN,
-                "border border-border-default bg-white text-text-primary hover:bg-brand-warm-gray",
-              )}
+              aria-label={copied ? "Order copied" : "Copy order"}
+              className="flex size-12 shrink-0 items-center justify-center rounded-full text-primary focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <Icon name="copy" size={14} color="var(--color-primary)" />
-              {copied ? "Copied" : "Copy"}
+              <Icon name={copied ? "tick" : "copy"} size={18} color="currentColor" />
             </button>
           </div>
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <div aria-hidden className="flex flex-1 gap-1">
-            {lines.map((l, i) => (
-              <span
-                key={`${i}-${l}`}
-                className={cn(
-                  "h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none",
-                  said.includes(i) ? "bg-primary" : "bg-white",
-                )}
-              />
-            ))}
-          </div>
-          <p
-            aria-live="polite"
-            className="shrink-0 text-[12px] type-meta tabular-nums text-text-secondary"
-          >
-            {said.length === 0
-              ? `${lines.length} lines`
-              : said.length === lines.length
-                ? "All said"
-                : `${said.length} of ${lines.length} said`}
-          </p>
-        </div>
-      </header>
-      <ol className="flex flex-col px-2 py-2 md:px-3">
-        {lines.map((line, i) => {
-          const done = said.includes(i);
-          const { ask, why } = split(line);
-          return (
-            <li key={`${i}-${line}`}>
-              <button
-                type="button"
-                aria-pressed={done}
-                onClick={() => toggle(i)}
-                className="group flex min-h-11 w-full items-start gap-3.5 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-brand-warm-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+          <ol className="mt-1 divide-y divide-border-divider">
+            {lines.map((line, i) => {
+              const done = said.includes(i);
+              const { ask, why } = split(line);
+              return (
+                <li key={`${i}-${line}`}>
+                  <button
+                    type="button"
+                    aria-pressed={done}
+                    onClick={() => toggle(i)}
+                    className="flex min-h-11 w-full items-start gap-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex min-h-6 min-w-6 items-center justify-center rounded-full text-[13px] type-meta leading-none",
+                        done ? "bg-primary text-white" : "bg-navy-soft text-primary",
+                      )}
+                    >
+                      {done ? <Icon name="tick" size={13} color="currentColor" /> : i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "detail-body block",
+                          done ? "text-text-secondary" : "text-brand-navy",
+                        )}
+                      >
+                        {ask}
+                      </span>
+                      {why && <span className="detail-meta block text-text-secondary">{why}</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <>
+          <header className="bg-navy-50 px-4 py-4 md:px-5">
+            <p className="onb-eyebrow">At {restaurant}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2
+                id={headingId}
+                className="min-w-0 flex-1 text-[18px] leading-6 type-section-title tracking-[-0.6px] text-brand-navy"
               >
-                <span
-                  aria-hidden
+                How to Order at the Counter:
+              </h2>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewing(true)}
+                  aria-haspopup="dialog"
+                  className={cn(SMALL_BTN, "bg-primary text-white hover:bg-primary-hover")}
+                >
+                  <Icon name="expand" size={14} color="currentColor" />
+                  Show at the counter
+                </button>
+                <button
+                  type="button"
+                  onClick={copy}
                   className={cn(
-                    "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-onb-meta type-row-figure tabular-nums transition-colors motion-reduce:transition-none",
-                    done
-                      ? "bg-selected text-on-selected"
-                      : "bg-navy-50 text-brand-navy group-hover:bg-white",
+                    SMALL_BTN,
+                    "border border-border-default bg-white text-text-primary hover:bg-brand-warm-gray",
                   )}
                 >
-                  {done ? <Icon name="tick" size={14} color="currentColor" /> : i + 1}
-                </span>
-                <span className="min-w-0 flex-1">
+                  <Icon name="copy" size={14} color="var(--color-primary)" />
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div aria-hidden className="flex flex-1 gap-1">
+                {lines.map((l, i) => (
                   <span
+                    key={`${i}-${l}`}
                     className={cn(
-                      "block text-[15px] leading-6 type-item-title",
-                      done ? "text-text-secondary line-through" : "text-text-primary",
+                      "h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none",
+                      said.includes(i) ? "bg-primary" : "bg-white",
                     )}
+                  />
+                ))}
+              </div>
+              <p
+                aria-live="polite"
+                className="shrink-0 text-[12px] type-meta tabular-nums text-text-secondary"
+              >
+                {said.length === 0
+                  ? `${lines.length} lines`
+                  : said.length === lines.length
+                    ? "All said"
+                    : `${said.length} of ${lines.length} said`}
+              </p>
+            </div>
+          </header>
+          <ol className="flex flex-col px-2 py-2 md:px-3">
+            {lines.map((line, i) => {
+              const done = said.includes(i);
+              const { ask, why } = split(line);
+              return (
+                <li key={`${i}-${line}`}>
+                  <button
+                    type="button"
+                    aria-pressed={done}
+                    onClick={() => toggle(i)}
+                    className="group flex min-h-11 w-full items-start gap-3.5 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-brand-warm-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
                   >
-                    {ask}
-                  </span>
-                  {why && (
-                    <span className="block text-[13px] leading-5 type-meta text-text-secondary">
-                      {why}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-onb-meta type-row-figure tabular-nums transition-colors motion-reduce:transition-none",
+                        done
+                          ? "bg-selected text-on-selected"
+                          : "bg-navy-50 text-brand-navy group-hover:bg-white",
+                      )}
+                    >
+                      {done ? <Icon name="tick" size={14} color="currentColor" /> : i + 1}
                     </span>
-                  )}
-                </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block text-[15px] leading-6 type-item-title",
+                          done ? "text-text-secondary line-through" : "text-text-primary",
+                        )}
+                      >
+                        {ask}
+                      </span>
+                      {why && (
+                        <span className="block text-[13px] leading-5 type-meta text-text-secondary">
+                          {why}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <footer className="flex items-center justify-between gap-3 border-t border-border-divider px-4 py-3 md:px-5">
+            <p className="text-onb-meta type-meta text-text-secondary">
+              Tap a line to tick it off as you say it.
+            </p>
+            {said.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSaid([])}
+                className="tap-44 relative shrink-0 text-onb-meta type-button text-primary"
+              >
+                Start over
               </button>
-            </li>
-          );
-        })}
-      </ol>
-      <footer className="flex items-center justify-between gap-3 border-t border-border-divider px-4 py-3 md:px-5">
-        <p className="text-onb-meta type-meta text-text-secondary">
-          Tap a line to tick it off as you say it.
-        </p>
-        {said.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setSaid([])}
-            className="tap-44 relative shrink-0 text-onb-meta type-button text-primary"
-          >
-            Start over
-          </button>
-        )}
-      </footer>
+            )}
+          </footer>
+        </>
+      )}
       {viewing && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-6"
@@ -450,7 +662,7 @@ export function CounterScript({ lines, restaurant }: { lines: string[]; restaura
                   id={viewId}
                   className="mt-1 text-[24px] leading-8 type-display tracking-[-0.9px] text-brand-navy"
                 >
-                  Your order
+                  Your Order
                 </h2>
               </div>
               <button
@@ -512,12 +724,12 @@ export function WhyItWorks({
   return (
     <section aria-labelledby={id} className="border-t border-border-divider pt-5">
       <h2 id={id} className="text-onb-body type-section-title text-brand-navy">
-        Why it works for you
+        Why It Works for You
       </h2>
       {chips.length > 1 ? (
         <div className="mt-3">
-          <h3 className="eyebrow text-[12px]">The swaps</h3>
-          <ul aria-label="The swaps" className="mt-2 flex flex-wrap gap-2">
+          <h3 className="eyebrow text-[12px]">The Swaps</h3>
+          <ul aria-label="The Swaps" className="mt-2 flex flex-wrap gap-2">
             {chips.map((c) => (
               <li
                 key={c}
@@ -533,7 +745,7 @@ export function WhyItWorks({
       )}
       {build.length > 0 && (
         <div className="mt-5">
-          <h3 className="eyebrow text-[12px]">How it&apos;s built</h3>
+          <h3 className="eyebrow text-[12px]">How It&apos;s Built</h3>
           <ul className="mt-2 flex flex-col gap-2.5">
             {build.map((b) => (
               <li
@@ -554,7 +766,7 @@ export function WhyItWorks({
       )}
       {benefits.length > 0 && (
         <div className="mt-5">
-          <h3 className="eyebrow text-[12px]">What it does for your goal</h3>
+          <h3 className="eyebrow text-[12px]">What It Does for Your Goal</h3>
           <ul className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {benefits.map((b) => (
               <li
@@ -647,8 +859,8 @@ export interface ComparisonOrder {
 /** "How it compares": your order against a baseline order, with calorie and protein bars. */
 export function HowItCompares({
   intro,
-  yourTag = "Your order",
-  baselineTag = "The usual",
+  yourTag = "Your Order",
+  baselineTag = "The Usual",
   yours,
   baseline,
 }: {
@@ -674,7 +886,7 @@ export function HowItCompares({
           id={id}
           className="text-[18px] leading-6 type-section-title tracking-[-0.6px] text-brand-navy"
         >
-          How it compares
+          How It Compares
         </h2>
         <p className="mt-0.5 text-onb-meta type-meta text-text-secondary">{intro}</p>
       </header>
@@ -754,4 +966,61 @@ export function HowItCompares({
       </ul>
     </section>
   );
+}
+
+/** A phone tab's target. */
+export function DetailJumpSection({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div
+      id={id}
+      tabIndex={-1}
+      className="flex scroll-mt-[7.25rem] flex-col gap-3.5 focus:outline-none"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The section under the bar while the page scrolls. A tapped tab holds until the
+ *  person scrolls by hand: the last sections are too short to reach the top. */
+function useSectionInView(ids: string[]) {
+  const key = ids.join("|");
+  const [current, setCurrent] = useState<string>();
+  const held = useRef(false);
+  useEffect(() => {
+    if (!key) return;
+    const list = key.split("|");
+    const release = () => {
+      held.current = false;
+    };
+    const update = () => {
+      if (held.current) return;
+      let active = list[0];
+      for (const id of list) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        if (top !== undefined && top <= 104 + 48) active = id;
+      }
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      if (atEnd) active = list[list.length - 1];
+      setCurrent(active);
+    };
+    update();
+    document.addEventListener("scroll", update, { capture: true, passive: true });
+    for (const type of ["wheel", "touchmove"] as const)
+      document.addEventListener(type, release, { passive: true });
+    return () => {
+      document.removeEventListener("scroll", update, { capture: true });
+      for (const type of ["wheel", "touchmove"] as const)
+        document.removeEventListener(type, release);
+    };
+  }, [key]);
+  return {
+    current: current ?? ids[0],
+    hold: (id: string) => {
+      held.current = true;
+      setCurrent(id);
+    },
+  };
 }

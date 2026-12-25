@@ -44,7 +44,7 @@ import { toast, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const MAX_PHOTO = 12 * 1024 * 1024;
-const STEP_LABELS = ["Recipe", "Ingredients", "Method", "Review"];
+const STEP_LABELS = ["Basics", "Ingredients", "Steps", "Review"];
 const LAST_STEP = STEP_LABELS.length - 1;
 const MAX_STEPS = 30;
 
@@ -97,7 +97,7 @@ export function CustomRecipeEditorScreen() {
       <CenteredShell>
         <StatePanel
           icon="search"
-          title="That recipe isn't here"
+          title="That Recipe Isn't Here"
           body="It may have been deleted. Meals you logged from it are still in your log."
           primary={{ label: "My recipes", to: "/recipes" }}
           secondary={{ label: "Go to Home", to: "/home" }}
@@ -140,6 +140,10 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   );
   const [tried, setTried] = useState(false);
   const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(editing ? LAST_STEP : 0);
+  const [leaving, setLeaving] = useState(false);
+  const [initial] = useState(() => JSON.stringify(draft));
+  const scroller = useRef<HTMLDivElement>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [paste, setPaste] = useState(false);
@@ -221,13 +225,23 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const err = (k: keyof typeof PROBLEM_TEXT) =>
     tried && problems.includes(k) ? PROBLEM_TEXT[k] : undefined;
 
+  const weightError =
+    finished.trim() === "" || Number(finished) > 0 ? undefined : "Enter a positive weight.";
+  const goTo = (n: number) => {
+    setStep(n);
+    setReached((r) => Math.max(r, n));
+    if (scroller.current) scroller.current.scrollTop = 0;
+  };
   const next = () => {
     setTried(true);
-    if (step === 0 && (problems.includes("title") || problems.includes("servings"))) return;
+    if (step === 0 && (problems.includes("title") || problems.includes("servings") || weightError))
+      return;
     if (step === 1 && problems.includes("ingredients")) return;
     setTried(false);
-    setStep((s) => Math.min(LAST_STEP, s + 1));
+    goTo(Math.min(LAST_STEP, step + 1));
   };
+  const leave = () => navigate(-1);
+  const back = () => (JSON.stringify(draft) !== initial ? setLeaving(true) : leave());
 
   const onServings = (v: string) => {
     setServings(v);
@@ -265,6 +279,8 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   };
   const save = () => {
     setTried(true);
+    if (problems.includes("title") || problems.includes("servings") || weightError) return goTo(0);
+    if (problems.includes("ingredients")) return goTo(1);
     if (problems.length > 0 || !requireAccount("Saving recipes")) return;
     const saved = saveCustomRecipe({ ...draft, steps: stepsOf(draft).map((s) => s.trim()) });
     toast.success(editing ? `${saved.title} updated` : `${saved.title} saved`, {
@@ -283,513 +299,637 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
     navigate("/recipes", { replace: true });
   };
 
+  const perServing = nutrition.perServing;
+
   return (
-    <SheetFrame
-      labelledBy={titleId}
-      onClose={() => navigate(-1)}
-      className="max-h-[96dvh] px-0 pb-0 md:max-w-[941px] md:rounded-[20px] md:px-0 md:pb-0"
-    >
-      <header className="sticky top-0 z-20 flex flex-row-reverse items-center justify-between gap-4 bg-white px-5 pb-5 pt-5 md:px-6 md:pt-6">
+    <SheetFrame labelledBy={titleId} onClose={back} fullScreen>
+      <header className="relative flex h-14 shrink-0 items-center justify-center px-2">
         <button
           type="button"
           aria-label="Go back"
-          onClick={() => navigate(-1)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
+          onClick={back}
+          className="absolute left-2 flex size-11 items-center justify-center rounded-full"
         >
-          <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
+          <Icon name="arrowBack" size={22} color="var(--color-text-primary)" />
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="onb-eyebrow">{editing ? "Your recipe" : "New recipe"}</p>
-          <h1
-            id={titleId}
-            className="mt-1 text-[24px] type-display leading-8 tracking-[-1px] text-brand-navy md:text-[28px]"
-          >
-            {editing ? "Edit recipe" : "Create a recipe"}
-          </h1>
-        </div>
+        <h1 id={titleId} className="text-[22px] leading-7 text-brand-navy">
+          {editing ? "Edit Recipe" : "Create a Recipe"}
+        </h1>
       </header>
       <nav
         aria-label="Recipe progress"
-        className="border-y border-border-divider bg-brand-cream px-5 py-4 md:px-6"
+        className="shrink-0 border-b border-border-divider bg-navy-soft px-3 pt-1"
       >
-        <ol className="grid grid-cols-4 gap-2">
+        <ol className="mx-auto grid max-w-xl grid-cols-4">
           {STEP_LABELS.map((label, i) => (
-            <li key={label} aria-current={i === step ? "step" : undefined} className="min-w-0">
-              <span
-                className={cn(
-                  "block h-1.5 rounded-full transition-colors",
-                  i <= step ? "bg-brand-navy" : "bg-border-divider",
-                )}
-              />
-              <span
-                className={cn(
-                  "mt-2 block text-[12px] type-button",
-                  i === step ? "text-brand-navy" : "text-text-secondary",
-                )}
+            <li key={label}>
+              <button
+                type="button"
+                disabled={i > reached}
+                aria-current={i === step ? "step" : undefined}
+                aria-label={`Step ${i + 1} of 4, ${label}`}
+                onClick={() => goTo(i)}
+                className="flex min-h-[52px] w-full flex-col items-stretch justify-center px-1"
               >
-                {i + 1}. {label}
-              </span>
+                <span
+                  className={cn(
+                    "h-1.5 rounded-full motion-safe:transition-colors",
+                    i === step
+                      ? "bg-accent"
+                      : i < step
+                        ? "bg-primary"
+                        : i <= reached
+                          ? "bg-primary/35"
+                          : "bg-border-divider",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "mt-2 text-center text-[13px] leading-[17px]",
+                    i === step
+                      ? "font-bold text-primary"
+                      : i <= reached
+                        ? "type-item-title text-text-primary"
+                        : "type-item-title text-text-secondary",
+                  )}
+                >
+                  {label}
+                </span>
+              </button>
             </li>
           ))}
         </ol>
       </nav>
       <form
         noValidate
-        className="grid gap-5 px-5 pb-5 md:grid-cols-[minmax(0,1fr)_280px] md:px-6 md:pb-6"
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(e) => {
           e.preventDefault();
           if (step < LAST_STEP) next();
           else save();
         }}
       >
-        <div className="flex min-w-0 flex-col gap-4">
-          <section
-            aria-label="Photo"
-            style={{ display: step === 0 ? undefined : "none" }}
-            className="panel order-2 flex flex-col gap-2 overflow-hidden p-3"
-          >
-            <p className="onb-eyebrow">Photo</p>
-            {draft.photo ? (
-              <div className="relative">
-                <AppImage
-                  src={draft.photo}
-                  alt=""
-                  className="h-[124px] w-full rounded-xl object-cover"
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 pb-6 pt-5">
+            {step === 0 && (
+              <>
+                <StepHeading
+                  title="Recipe"
+                  subtitle="Name your recipe and tell us how many servings it makes. Add a photo if you like."
                 />
-                <div className="absolute inset-x-3 bottom-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="tap-44 relative flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-[13px] type-button-secondary text-primary"
-                  >
-                    <Icon name="camera" size={16} color="var(--color-primary)" />
-                    Replace photo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => patch({ photo: null })}
-                    className="tap-44 relative flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-[13px] type-button-secondary text-text-primary"
-                  >
-                    Remove photo
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="flex h-[124px] w-full flex-col items-center justify-center gap-1 rounded-xl bg-brand-warm-gray text-text-secondary"
-              >
-                <Icon name="camera" size={22} color="var(--color-text-secondary)" />
-                <span className="text-onb-body type-item-title text-text-primary">Add a photo</span>
-                <span className="text-onb-meta type-meta">
-                  Optional. It is only for show — it does not fill in ingredients.
-                </span>
-              </button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              aria-label="Choose a recipe photo"
-              tabIndex={-1}
-              onChange={(e) => {
-                void onPhoto(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            {photoError && (
-              <p
-                role="alert"
-                className="flex items-center gap-1.5 px-4 py-2 text-xs type-meta text-error-red"
-              >
-                <Icon name="alert" size={14} color="currentColor" />
-                {photoError}
-              </p>
-            )}
-          </section>
-
-          <section
-            aria-label="Recipe"
-            style={{ display: step === 0 ? undefined : "none" }}
-            className="panel order-1 flex flex-col gap-3 p-5"
-          >
-            <p className="onb-eyebrow">Recipe</p>
-            <p className="text-onb-meta type-meta text-text-secondary">
-              Name it, add a photo, and serving size.
-            </p>
-            <AppTextField
-              label="Recipe name"
-              value={draft.title}
-              onChange={(v) => patch({ title: v })}
-              error={err("title")}
-              placeholder="My everyday breakfast"
-            />
-            <AppTextField
-              label="Servings it makes"
-              type="number"
-              value={servings}
-              onChange={onServings}
-              error={err("servings")}
-              hint="When you log it you choose how many servings you ate."
-            />
-          </section>
-
-          <section
-            aria-labelledby="ingredients-heading"
-            style={{ display: step === 1 ? undefined : "none" }}
-            className="panel order-1 p-4 md:p-5"
-          >
-            <div className="flex items-baseline gap-2">
-              <h2
-                id="ingredients-heading"
-                className="flex-1 whitespace-nowrap text-onb-body type-section-title text-brand-navy"
-              >
-                Ingredients{" "}
-                <span className="type-meta text-text-secondary">({draft.ingredients.length})</span>
-              </h2>
-              <button
-                type="button"
-                aria-expanded={paste}
-                onClick={() => setPaste((v) => !v)}
-                className="tap-44 relative text-[13px] type-button text-primary"
-              >
-                {paste ? "Close paste" : "Paste a recipe"}
-              </button>
-            </div>
-            {paste && (
-              <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-brand-warm-gray p-3">
-                <label
-                  htmlFor="paste-recipe"
-                  className="text-[13px] type-item-title text-text-primary"
-                >
-                  One ingredient per line
-                </label>
-                <textarea
-                  id="paste-recipe"
-                  value={pasteText}
-                  onChange={(e) => setPasteText(e.target.value)}
-                  rows={5}
-                  placeholder={"200 g chicken breast\n2 cups cooked rice\n1 tbsp olive oil\n3 eggs"}
-                  className="w-full rounded-xl border border-border-default bg-white p-3 text-sm leading-5 text-text-primary outline-none focus:border-focus focus:ring-[3px] focus:ring-focus/15"
-                />
-                <p className="text-onb-meta type-meta text-text-secondary">
-                  We read the amounts and match what we can. You check every line before saving.
-                </p>
-                <SecondaryButton
-                  label="Read ingredients"
-                  className="h-11 text-onb-body"
-                  onPress={readIngredients}
-                  disabled={!pasteText.trim()}
-                />
-              </div>
-            )}
-            {err("ingredients") && (
-              <p
-                role="alert"
-                className="mt-3 flex items-center gap-1.5 text-xs type-meta text-error-red"
-              >
-                <Icon name="alert" size={14} color="currentColor" />
-                {err("ingredients")}
-              </p>
-            )}
-            {draft.ingredients.length > 0 && (
-              <ul className="mt-3 flex flex-col divide-y divide-border-divider">
-                {draft.ingredients.map((i) => (
-                  <IngredientRow
-                    key={i.id}
-                    ingredient={i}
-                    needsReview={review.has(i.id)}
-                    defaultOpen={open.has(i.id)}
-                    onChange={setIngredient}
-                    onRemove={() => removeIngredient(i.id)}
+                <section aria-label="Recipe" className="panel flex flex-col gap-4 p-4">
+                  <AppTextField
+                    underline
+                    label="Recipe name"
+                    value={draft.title}
+                    onChange={(v) => patch({ title: v })}
+                    error={err("title")}
+                    placeholder="My everyday breakfast"
                   />
-                ))}
-              </ul>
-            )}
-            {draft.ingredients.length === 0 && (
-              <p className="mt-3 text-onb-meta type-meta text-text-secondary">
-                Search a food below to add it, or paste a whole recipe. Totals update as you go.
-              </p>
-            )}
-            <AddIngredient
-              onAdd={(i, own) => {
-                addIngredients([i]);
-                if (own) setOpen((s) => new Set(s).add(i.id));
-              }}
-            />
-          </section>
-
-          <section
-            aria-labelledby="method-heading"
-            style={{ display: step === 2 ? undefined : "none" }}
-            className="panel order-1 flex flex-col gap-3 p-5"
-          >
-            <div>
-              <h2 id="method-heading" className="text-onb-body type-section-title text-brand-navy">
-                How do you make it?
-              </h2>
-              <p className="mt-1 text-onb-meta type-meta text-text-secondary">
-                Optional. One step per card. Add a time like &ldquo;10 minutes&rdquo; and the cook
-                timer will pick it up.
-              </p>
-            </div>
-            {draft.steps.length === 0 ? (
-              <div className="rounded-2xl bg-navy-soft p-4">
-                <p className="text-onb-body type-item-title text-text-primary">No steps yet</p>
-                <p className="mt-1 text-onb-meta type-meta text-text-secondary">
-                  Skip this if you just want to track the macros. If you add steps, they&apos;ll
-                  show as a timeline on your recipe.
-                </p>
-              </div>
-            ) : (
-              <ol className="flex flex-col gap-3">
-                {draft.steps.map((text, i) => (
-                  <li key={i} className="rounded-2xl border border-border-default bg-white p-3">
-                    <div className="flex items-center gap-2">
+                  <AppTextField
+                    underline
+                    label="Serving size"
+                    type="number"
+                    value={servings}
+                    onChange={onServings}
+                    error={err("servings")}
+                    hint="Choose how many servings you ate when logging."
+                  />
+                  <AppTextField
+                    underline
+                    label="Finished weight in grams (optional)"
+                    type="number"
+                    value={finished}
+                    onChange={onFinished}
+                    error={tried ? weightError : undefined}
+                    hint="Used when logging by weight."
+                  />
+                </section>
+                <section aria-label="Photo" className="panel flex flex-col gap-2 p-3">
+                  {draft.photo ? (
+                    <AppImage
+                      src={draft.photo}
+                      alt=""
+                      className="h-[180px] w-full rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="flex items-center gap-3.5">
                       <span
                         aria-hidden
-                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy-soft text-[12px] type-row-figure text-brand-navy"
+                        className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-navy-soft"
                       >
-                        {i + 1}
+                        <Icon name="image" size={26} color="var(--color-primary)" />
                       </span>
-                      <span className="flex-1 text-[13px] type-item-title text-text-primary">
-                        Step {i + 1}
+                      <span>
+                        <span className="block text-sm type-section-title text-text-primary">
+                          Cover photo
+                        </span>
+                        <span className="block text-[13px] type-meta text-text-secondary">
+                          Optional. Makes it easy to spot.
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        aria-label={`Move step ${i + 1} up`}
-                        disabled={i === 0}
-                        onClick={() => moveStep(i, -1)}
-                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
-                      >
-                        <Icon name="arrowUpSmall" size={16} color="currentColor" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Move step ${i + 1} down`}
-                        disabled={i === draft.steps.length - 1}
-                        onClick={() => moveStep(i, 1)}
-                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
-                      >
-                        <Icon name="arrowDownSmall" size={16} color="currentColor" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Remove step ${i + 1}`}
-                        onClick={() => removeStep(i)}
-                        className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary"
-                      >
-                        <Icon name="trash" size={16} color="currentColor" />
-                      </button>
                     </div>
-                    <textarea
-                      aria-label={`Step ${i + 1}`}
-                      value={text}
-                      rows={2}
-                      maxLength={500}
-                      placeholder="e.g. Bake at 400°F for 12 minutes."
-                      onChange={(e) => setStepText(i, e.target.value)}
-                      className="mt-2 w-full rounded-xl border border-border-default bg-white p-3 text-sm leading-5 text-text-primary outline-none focus:border-focus focus:ring-[3px] focus:ring-focus/15"
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-            {draft.steps.length < MAX_STEPS && (
-              <SecondaryButton
-                label={draft.steps.length === 0 ? "Add the first step" : "Add a step"}
-                className="h-11 text-onb-body"
-                onPress={addStep}
-              />
-            )}
-          </section>
-
-          <section
-            aria-label="Nutrition"
-            style={{ display: step === 3 ? undefined : "none" }}
-            className="panel order-1 flex flex-col gap-4 p-5"
-          >
-            <p className="onb-eyebrow">Nutrition</p>
-            <NutritionLine {...nutrition.perServing} label="Nutrition per serving" />
-            <p className="text-onb-meta type-meta text-text-secondary">
-              Whole recipe: {nutrition.total.calories.toLocaleString("en-US")} kcal ·{" "}
-              {nutrition.total.protein}g protein · {nutrition.total.carbs}g carbs ·{" "}
-              {nutrition.total.fat}g fat
-            </p>
-            {nutrition.incomplete > 0 && (
-              <Notice>
-                {nutrition.incomplete}{" "}
-                {nutrition.incomplete === 1 ? "ingredient has" : "ingredients have"} no nutrition
-                yet, so the totals leave {nutrition.incomplete === 1 ? "it" : "them"} out. You can
-                still save.
-              </Notice>
-            )}
-            <div className="flex flex-col gap-2 rounded-xl bg-navy-soft p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-onb-meta type-meta text-text-secondary">
-                  Look up each ingredient in the nutrition database (USDA and Open Food Facts).
-                </p>
-                <SecondaryButton
-                  label={calcBusy ? "Calculating…" : calc ? "Recalculate" : "Calculate nutrition"}
-                  onPress={() => void calculate()}
-                />
-              </div>
-              {calcError && (
-                <p role="alert" className="text-onb-meta type-meta text-error-ink">
-                  {calcError}
-                </p>
-              )}
-              {calcNotCounted.length > 0 && (
-                <p className="text-onb-meta type-button text-accent-ink">
-                  Not counted: {calcNotCounted.join(", ")}
-                </p>
-              )}
-              {calcEstimated && (
-                <p className="text-onb-meta type-meta text-text-secondary">
-                  Some amounts estimated.
-                </p>
-              )}
-              {aiNames.length > 0 && (
-                <p className="text-onb-meta type-meta text-text-secondary">
-                  AI estimated — verify: {aiNames.join(", ")}.
-                </p>
-              )}
-              {calc?.warnings.map((w) => (
-                <p key={w} className="text-onb-meta type-meta text-text-secondary">
-                  {w}
-                </p>
-              ))}
-              {calc?.ingredients.map((row, idx) =>
-                row.warnings?.map((w) => (
-                  <p key={`${idx}-${w}`} className="text-onb-meta type-meta text-text-secondary">
-                    {row.input.name ?? row.input.text}: {w}
-                  </p>
-                )),
-              )}
-              {calcRequired.map((a) => (
-                <p key={a.source} className="text-onb-meta type-meta text-text-secondary">
-                  {a.text}
-                  {a.url && (
-                    <>
-                      {" "}
-                      <a href={a.url} target="_blank" rel="noreferrer" className="underline">
-                        {a.name}
-                      </a>
-                    </>
                   )}
-                </p>
-              ))}
-            </div>
-            <p className="text-onb-meta type-meta text-text-secondary">
-              These are estimates. Check labels if you need exact figures, and follow your care
-              team&apos;s guidance.
-            </p>
-            <div className="border-t border-border-divider pt-3">
-              <AppTextField
-                label="Finished weight (g)"
-                type="number"
-                value={finished}
-                onChange={onFinished}
-                hint={
-                  nutrition.totalGrams === null
-                    ? "Optional. Add it to log this recipe by grams."
-                    : nutrition.gramsFromFinished
-                      ? `Logging by grams uses ${Math.round(nutrition.totalGrams)} g for the whole dish.`
-                      : `Optional. Without it, grams logging uses the raw ingredients (${Math.round(nutrition.totalGrams)} g). Weigh the cooked dish for a closer figure.`
-                }
-              />
-            </div>
-          </section>
+                  <SecondaryButton
+                    label={draft.photo ? "Replace photo" : "Add a photo (optional)"}
+                    className="h-11 text-onb-body"
+                    onPress={() => fileRef.current?.click()}
+                  />
+                  {draft.photo && (
+                    <button
+                      type="button"
+                      className="min-h-11 self-center text-sm type-button text-primary"
+                      onClick={() => patch({ photo: null })}
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    aria-label="Choose a recipe photo"
+                    tabIndex={-1}
+                    onChange={(e) => {
+                      void onPhoto(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  {photoError && (
+                    <p
+                      role="alert"
+                      className="flex items-center gap-1.5 text-xs type-meta text-error-red"
+                    >
+                      <Icon name="alert" size={14} color="currentColor" />
+                      {photoError}
+                    </p>
+                  )}
+                </section>
+              </>
+            )}
 
-          <div className="order-4 flex flex-wrap gap-3 border-t border-border-divider pt-4">
-            {step > 0 && (
-              <SecondaryButton
-                label="Previous"
-                onPress={() => {
-                  setTried(false);
-                  setStep((s) => s - 1);
-                }}
-                className="h-12 flex-1"
-              />
-            )}
-            <PrimaryButton
-              type="submit"
-              label={step < LAST_STEP ? "Continue" : editing ? "Save changes" : "Save recipe"}
-              className="h-12 flex-1"
-            />
-            {editing && !confirmDelete && (
-              <SecondaryButton
-                label="Delete recipe"
-                onPress={() => setConfirmDelete(true)}
-                className="basis-full"
-              />
-            )}
-            {editing && confirmDelete && (
-              <div
-                role="alertdialog"
-                aria-label="Delete this recipe?"
-                className="panel flex flex-col gap-3 p-4"
-              >
-                <p className="text-onb-body text-text-primary">
-                  Delete “{existing?.title}”? Meals you already logged from it stay in your log
-                  exactly as they are.
-                </p>
-                <div className="flex gap-3">
-                  <SecondaryButton label="Keep it" onPress={() => setConfirmDelete(false)} />
-                  <PrimaryButton label="Delete" onPress={remove} />
+            {step === 1 && (
+              <>
+                <StepHeading
+                  eyebrow="Step 2 of 4"
+                  title="Ingredients"
+                  subtitle="Search for ingredients or paste a list. Check the amount for each ingredient."
+                />
+                <div
+                  role="group"
+                  aria-label="Per serving so far"
+                  className="flex items-center gap-3 rounded-2xl bg-navy-soft p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="onb-eyebrow">Per serving so far</p>
+                    <p className="mt-1 text-[22px] leading-7 type-section-title text-brand-navy">
+                      {draft.ingredients.length === 0
+                        ? "Add a food to start"
+                        : `${perServing.calories}kcal`}
+                    </p>
+                  </div>
+                  {draft.ingredients.length > 0 && (
+                    <p className="text-right text-[13px] type-meta text-text-secondary">
+                      P {perServing.protein}g · C {perServing.carbs}g · F {perServing.fat}g
+                    </p>
+                  )}
                 </div>
-              </div>
+                <section aria-labelledby="ingredients-heading" className="panel p-4 md:p-5">
+                  <div className="flex items-baseline gap-2">
+                    <h2
+                      id="ingredients-heading"
+                      className="flex-1 whitespace-nowrap text-onb-body type-section-title text-brand-navy"
+                    >
+                      Ingredients{" "}
+                      <span className="type-meta text-text-secondary">
+                        ({draft.ingredients.length})
+                      </span>
+                    </h2>
+                    <button
+                      type="button"
+                      aria-expanded={paste}
+                      onClick={() => setPaste((v) => !v)}
+                      className="tap-44 relative text-[13px] type-button text-primary"
+                    >
+                      {paste ? "Close paste" : "Paste a recipe"}
+                    </button>
+                  </div>
+                  {paste && (
+                    <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-brand-warm-gray p-3">
+                      <label
+                        htmlFor="paste-recipe"
+                        className="text-[13px] type-item-title text-text-primary"
+                      >
+                        One ingredient per line
+                      </label>
+                      <textarea
+                        id="paste-recipe"
+                        value={pasteText}
+                        onChange={(e) => setPasteText(e.target.value)}
+                        rows={5}
+                        placeholder={
+                          "200 g chicken breast\n2 cups cooked rice\n1 tbsp olive oil\n3 eggs"
+                        }
+                        className="w-full rounded-xl border border-border-default bg-white p-3 text-sm leading-5 text-text-primary outline-none focus:border-focus focus:ring-[3px] focus:ring-focus/15"
+                      />
+                      <p className="text-onb-meta type-meta text-text-secondary">
+                        We read the amounts and match what we can. You check every line before
+                        saving.
+                      </p>
+                      <SecondaryButton
+                        label="Read ingredients"
+                        className="h-11 text-onb-body"
+                        onPress={readIngredients}
+                        disabled={!pasteText.trim()}
+                      />
+                    </div>
+                  )}
+                  {err("ingredients") && (
+                    <p
+                      role="alert"
+                      className="mt-3 flex items-center gap-1.5 text-xs type-meta text-error-red"
+                    >
+                      <Icon name="alert" size={14} color="currentColor" />
+                      {err("ingredients")}
+                    </p>
+                  )}
+                  {draft.ingredients.length > 0 && (
+                    <ul className="mt-3 flex flex-col divide-y divide-border-divider">
+                      {draft.ingredients.map((i) => (
+                        <IngredientRow
+                          key={i.id}
+                          ingredient={i}
+                          needsReview={review.has(i.id)}
+                          defaultOpen={open.has(i.id)}
+                          onChange={setIngredient}
+                          onRemove={() => removeIngredient(i.id)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                  {draft.ingredients.length === 0 && (
+                    <p className="mt-3 text-onb-meta type-meta text-text-secondary">
+                      Search a food below to add it, or paste a whole recipe. Totals update as you
+                      go.
+                    </p>
+                  )}
+                  <AddIngredient
+                    onAdd={(i, own) => {
+                      addIngredients([i]);
+                      if (own) setOpen((s) => new Set(s).add(i.id));
+                    }}
+                  />
+                </section>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <StepHeading
+                  eyebrow="Step 3 of 4"
+                  title="Add Cooking Steps"
+                  subtitle="Optional. One step per card. Add a time like “10 minutes” and the cook timer will pick it up."
+                />
+                <section aria-label="Cooking steps" className="flex flex-col gap-3">
+                  {draft.steps.length === 0 ? (
+                    <div className="rounded-2xl bg-navy-soft p-4">
+                      <p className="text-onb-body type-item-title text-text-primary">
+                        No Steps Yet
+                      </p>
+                      <p className="mt-1 text-onb-meta type-meta text-text-secondary">
+                        Skip this if you just want to track the macros. If you add steps,
+                        they&apos;ll show as a timeline on your recipe.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="flex flex-col gap-3">
+                      {draft.steps.map((text, i) => (
+                        <li
+                          key={i}
+                          className="rounded-2xl border border-border-default bg-white p-3"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              aria-hidden
+                              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy-soft text-[12px] type-row-figure text-brand-navy"
+                            >
+                              {i + 1}
+                            </span>
+                            <span className="flex-1 text-[13px] type-item-title text-text-primary">
+                              Step {i + 1}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Move step ${i + 1} up`}
+                              disabled={i === 0}
+                              onClick={() => moveStep(i, -1)}
+                              className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
+                            >
+                              <Icon name="arrowUpSmall" size={16} color="currentColor" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move step ${i + 1} down`}
+                              disabled={i === draft.steps.length - 1}
+                              onClick={() => moveStep(i, 1)}
+                              className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary disabled:opacity-30"
+                            >
+                              <Icon name="arrowDownSmall" size={16} color="currentColor" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove step ${i + 1}`}
+                              onClick={() => removeStep(i)}
+                              className="tap-44 relative flex size-9 items-center justify-center rounded-full text-text-secondary"
+                            >
+                              <Icon name="trash" size={16} color="currentColor" />
+                            </button>
+                          </div>
+                          <textarea
+                            aria-label={`Step ${i + 1}`}
+                            value={text}
+                            rows={2}
+                            maxLength={500}
+                            placeholder="e.g. Bake at 400°F for 12 minutes."
+                            onChange={(e) => setStepText(i, e.target.value)}
+                            className="mt-2 w-full rounded-xl border border-border-default bg-white p-3 text-sm leading-5 text-text-primary outline-none focus:border-focus focus:ring-[3px] focus:ring-focus/15"
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {draft.steps.length < MAX_STEPS && (
+                    <SecondaryButton
+                      label={draft.steps.length === 0 ? "Add the first step" : "Add a step"}
+                      className="h-11 text-onb-body"
+                      onPress={addStep}
+                    />
+                  )}
+                </section>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <StepHeading
+                  eyebrow="Step 4 of 4"
+                  title="Review and Save"
+                  subtitle="Review the ingredients, serving size, and nutrition before saving."
+                />
+                <ReviewCard title="Recipe" onEdit={() => goTo(0)}>
+                  <div className="flex items-start gap-3.5">
+                    {draft.photo && (
+                      <AppImage
+                        src={draft.photo}
+                        alt=""
+                        className="size-16 shrink-0 rounded-xl object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="break-words text-lg leading-6 type-section-title text-brand-navy">
+                        {draft.title.trim()}
+                      </p>
+                      <p className="mt-1 text-[13px] type-meta text-text-secondary">
+                        {draft.servings} {draft.servings === 1 ? "serving" : "servings"}
+                        {draft.finishedGrams ? ` · ${draft.finishedGrams}g finished` : ""}
+                      </p>
+                    </div>
+                  </div>
+                </ReviewCard>
+                <section aria-label="Nutrition" className="panel flex flex-col gap-3 p-4">
+                  <NutritionLine {...perServing} label="Nutrition per Serving" />
+                  <p className="text-onb-meta type-meta text-text-secondary">
+                    Whole recipe: {nutrition.total.calories.toLocaleString("en-US")} kcal ·{" "}
+                    {nutrition.total.protein}g protein · {nutrition.total.carbs}g carbs ·{" "}
+                    {nutrition.total.fat}g fat
+                  </p>
+                  {nutrition.incomplete > 0 && (
+                    <Notice>
+                      {nutrition.incomplete}{" "}
+                      {nutrition.incomplete === 1 ? "ingredient has" : "ingredients have"} no
+                      nutrition yet, so the totals leave{" "}
+                      {nutrition.incomplete === 1 ? "it" : "them"} out. You can still save.
+                    </Notice>
+                  )}
+                  <div className="flex flex-col gap-2 rounded-xl bg-navy-soft p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-onb-meta type-meta text-text-secondary">
+                        Look up each ingredient in the nutrition database (USDA and Open Food
+                        Facts).
+                      </p>
+                      <SecondaryButton
+                        label={
+                          calcBusy ? "Calculating…" : calc ? "Recalculate" : "Calculate nutrition"
+                        }
+                        onPress={() => void calculate()}
+                      />
+                    </div>
+                    {calcError && (
+                      <p role="alert" className="text-onb-meta type-meta text-error-ink">
+                        {calcError}
+                      </p>
+                    )}
+                    {calcNotCounted.length > 0 && (
+                      <p className="text-onb-meta type-button text-accent-ink">
+                        Not counted: {calcNotCounted.join(", ")}
+                      </p>
+                    )}
+                    {calcEstimated && (
+                      <p className="text-onb-meta type-meta text-text-secondary">
+                        Some amounts estimated.
+                      </p>
+                    )}
+                    {aiNames.length > 0 && (
+                      <p className="text-onb-meta type-meta text-text-secondary">
+                        AI estimated — verify: {aiNames.join(", ")}.
+                      </p>
+                    )}
+                    {calc?.warnings.map((w) => (
+                      <p key={w} className="text-onb-meta type-meta text-text-secondary">
+                        {w}
+                      </p>
+                    ))}
+                    {calc?.ingredients.map((row, idx) =>
+                      row.warnings?.map((w) => (
+                        <p
+                          key={`${idx}-${w}`}
+                          className="text-onb-meta type-meta text-text-secondary"
+                        >
+                          {row.input.name ?? row.input.text}: {w}
+                        </p>
+                      )),
+                    )}
+                    {calcRequired.map((a) => (
+                      <p key={a.source} className="text-onb-meta type-meta text-text-secondary">
+                        {a.text}
+                        {a.url && (
+                          <>
+                            {" "}
+                            <a href={a.url} target="_blank" rel="noreferrer" className="underline">
+                              {a.name}
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="text-onb-meta type-meta text-text-secondary">
+                    These are estimates. Check labels if you need exact figures, and follow your
+                    care team&apos;s guidance.
+                  </p>
+                </section>
+                <ReviewCard
+                  title={`Ingredients (${draft.ingredients.length})`}
+                  onEdit={() => goTo(1)}
+                >
+                  <ul>
+                    {draft.ingredients.map((i) => (
+                      <li
+                        key={i.id}
+                        className="py-[3px] text-base leading-[21px] text-text-primary"
+                      >
+                        {i.quantity === null ? "" : `${i.quantity} ${UNIT_LABEL[i.unit]} · `}
+                        {i.name}
+                      </li>
+                    ))}
+                  </ul>
+                </ReviewCard>
+                <ReviewCard
+                  title={stepsOf(draft).length ? `Method (${stepsOf(draft).length})` : "Method"}
+                  onEdit={() => goTo(2)}
+                  editLabel={stepsOf(draft).length ? "Edit" : "Add steps"}
+                >
+                  {stepsOf(draft).length === 0 ? (
+                    <p className="text-[13px] type-meta text-text-secondary">
+                      No steps added. This is optional.
+                    </p>
+                  ) : (
+                    <ol>
+                      {stepsOf(draft).map((text, i) => (
+                        <li
+                          key={i}
+                          className="line-clamp-2 py-[3px] text-base leading-[21px] text-text-primary"
+                        >
+                          {i + 1}. {text}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </ReviewCard>
+                {editing && !confirmDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="min-h-11 self-center text-sm type-button text-primary"
+                  >
+                    Delete recipe
+                  </button>
+                )}
+                {editing && confirmDelete && (
+                  <div
+                    role="alertdialog"
+                    aria-label="Delete This Recipe?"
+                    className="panel flex flex-col gap-3 p-4"
+                  >
+                    <p className="text-onb-body text-text-primary">
+                      Delete “{existing?.title}”? Meals you already logged from it stay in your log
+                      exactly as they are.
+                    </p>
+                    <div className="flex gap-3">
+                      <SecondaryButton label="Keep it" onPress={() => setConfirmDelete(false)} />
+                      <PrimaryButton label="Delete" onPress={remove} />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
-
-        <aside
-          aria-label="Live recipe preview"
-          className="panel h-fit overflow-hidden p-0 md:sticky md:top-3"
-        >
-          {draft.photo ? (
-            <AppImage src={draft.photo} alt="" className="h-36 w-full object-cover" />
+        <div className="shrink-0 border-t border-border-divider bg-white px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          {leaving ? (
+            <div role="alertdialog" aria-label="Leave Without Saving?" className="mx-auto max-w-xl">
+              <p className="text-sm text-text-primary">
+                Leave without saving? What you added to this recipe will be lost.
+              </p>
+              <div className="mt-3 flex gap-3">
+                <SecondaryButton
+                  label="Keep editing"
+                  onPress={() => setLeaving(false)}
+                  className="flex-1"
+                />
+                <PrimaryButton label="Discard" onPress={leave} className="flex-1" />
+              </div>
+            </div>
           ) : (
-            <div className="flex h-36 items-center justify-center bg-brand-warm-gray">
-              <Icon name="chefHat" size={38} color="var(--color-brand-navy)" />
+            <div className="mx-auto flex max-w-xl gap-3">
+              {step > 0 && (
+                <SecondaryButton
+                  label="Back"
+                  onPress={() => {
+                    setTried(false);
+                    goTo(step - 1);
+                  }}
+                  className="h-14 flex-[2]"
+                />
+              )}
+              <PrimaryButton
+                type="submit"
+                label={step < LAST_STEP ? "Continue" : editing ? "Save changes" : "Save recipe"}
+                className="h-14 flex-[3]"
+              />
             </div>
           )}
-          <div className="p-4">
-            <p className="onb-eyebrow">Your recipe preview</p>
-            <h2 className="mt-2 break-words text-xl type-section-title text-brand-navy">
-              {draft.title.trim() || "Your recipe name"}
-            </h2>
-            <p className="mt-1 text-[13px] type-meta text-text-secondary">
-              {draft.servings > 0
-                ? `${draft.servings} ${draft.servings === 1 ? "serving" : "servings"}`
-                : "Add servings"}{" "}
-              · {draft.ingredients.length}{" "}
-              {draft.ingredients.length === 1 ? "ingredient" : "ingredients"}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border-divider pt-4">
-              {[
-                ["Calories", `${nutrition.perServing.calories} kcal`],
-                ["Protein", `${nutrition.perServing.protein} g`],
-                ["Carbs", `${nutrition.perServing.carbs} g`],
-                ["Fat", `${nutrition.perServing.fat} g`],
-              ].map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-navy-soft p-2.5">
-                  <p className="text-[12px] type-meta text-text-secondary">{k}</p>
-                  <p className="mt-1 text-[15px] type-section-title tabular-nums text-brand-navy">
-                    {v}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs type-meta text-text-secondary">
-              Per serving · Updates as you add ingredients
-            </p>
-          </div>
-        </aside>
+        </div>
       </form>
     </SheetFrame>
+  );
+}
+
+function StepHeading({
+  eyebrow,
+  title,
+  subtitle,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div>
+      {eyebrow && <p className="onb-eyebrow mb-2">{eyebrow}</p>}
+      <h2 className="text-2xl leading-8 type-display text-brand-navy">{title}</h2>
+      <p className="mt-1 text-sm leading-[19px] text-text-primary">{subtitle}</p>
+    </div>
+  );
+}
+
+function ReviewCard({
+  title,
+  onEdit,
+  editLabel = "Edit",
+  children,
+}: {
+  title: string;
+  onEdit: () => void;
+  editLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="panel pb-4 pl-4 pr-2 pt-1.5">
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 text-sm type-section-title text-text-primary">{title}</h3>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`${editLabel} ${title}`}
+          className="min-h-11 px-3 text-sm type-button text-primary"
+        >
+          {editLabel}
+        </button>
+      </div>
+      <div className="pr-2">{children}</div>
+    </section>
   );
 }
 
@@ -985,7 +1125,11 @@ function AddIngredient({ onAdd }: { onAdd: (i: RecipeIngredient, own?: boolean) 
             <li key={food.id} className="border-b border-border-divider last:border-b-0">
               <button
                 type="button"
-                onClick={() => add(newIngredient(food, food.name))}
+                onClick={() => {
+                  const picked = newIngredient(food, food.name);
+                  // A starting amount, so the totals mean something straight away.
+                  add({ ...picked, quantity: picked.unit === "piece" ? 1 : 100 });
+                }}
                 className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-brand-warm-gray"
               >
                 <span className="min-w-0 flex-1 truncate text-onb-body text-text-primary">

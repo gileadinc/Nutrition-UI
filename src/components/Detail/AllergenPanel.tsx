@@ -33,7 +33,8 @@ export function AllergenPanel({
   const contains = allergens?.contains ?? [];
   const mayContain = (allergens?.mayContain ?? []).filter((k) => !contains.includes(k));
   const listed = [...contains, ...mayContain];
-  const mine = status !== "unknown" && listed.some((k) => userAllergies.includes(ALLERGENS[k]?.profile));
+  const mine =
+    status !== "unknown" && listed.some((k) => userAllergies.includes(ALLERGENS[k]?.profile));
 
   let title: string;
   let lines: string[];
@@ -45,7 +46,8 @@ export function AllergenPanel({
     title = `May contain ${names(listed)}`;
     lines = ["Not verified. Check the label or ask before you eat it."];
   } else {
-    title = status === "needs_review" ? "Allergens not verified" : "Allergen information not available";
+    title =
+      status === "needs_review" ? "Allergens not verified" : "Allergen information not available";
     lines = ["Don’t assume it is allergen-free. Check the label or ask before you eat it."];
   }
 

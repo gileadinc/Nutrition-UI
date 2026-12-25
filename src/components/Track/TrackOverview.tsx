@@ -369,7 +369,7 @@ function CaloriesByMeal({
   }));
   return (
     <WidgetCard
-      title="Calories by meal"
+      title="Calories by Meal"
       icon="fire"
       color="var(--color-accent-graphic)"
       subtitle="Today’s intake by meal"

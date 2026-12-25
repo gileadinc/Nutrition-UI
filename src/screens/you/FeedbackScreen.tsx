@@ -6,18 +6,70 @@ import { Icon } from "@/components/Icon";
 import { PrimaryButton } from "@/components/Button";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { SUPPORT_EMAIL } from "@/screens/public/PublicPageFrame";
+import { feedbackApi, getErrorMessage, type FeedbackCategory } from "@/lib/api";
+import { useSession } from "@/lib/auth/useSession";
+import { useApiResource } from "@/lib/hooks";
 
 const CATEGORIES = [
   { value: "idea", label: "An idea" },
-  { value: "problem", label: "A problem" },
-  { value: "general", label: "General" },
-] as const;
+  { value: "bug", label: "A problem" },
+  { value: "other", label: "General" },
+] as const satisfies readonly { value: FeedbackCategory; label: string }[];
 type Category = (typeof CATEGORIES)[number]["value"];
 const LIMIT = 2000;
 
+/** The person's feedback that the team may still contact them about, with a way to take that back. */
+function ContactPermissions() {
+  const res = useApiResource(() => feedbackApi.listMine(), []);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const allowed = (res.data ?? []).filter((f) => f.followUp.consent);
+  if (!allowed.length) return null;
+
+  async function withdraw(id: string) {
+    setBusy(id);
+    setError("");
+    try {
+      await feedbackApi.withdrawConsent(id);
+      res.refetch();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+    setBusy("");
+  }
+
+  return (
+    <section aria-labelledby="contact-permissions" className="panel mt-5 p-4 md:p-6">
+      <h2 id="contact-permissions" className="text-sm type-section-title text-brand-navy">
+        Feedback we may contact you about
+      </h2>
+      <ul className="mt-2 divide-y divide-border-divider">
+        {allowed.map((f) => (
+          <li key={f.feedbackId} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 truncate text-sm type-meta text-text-primary">{f.message}</span>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void withdraw(f.feedbackId)}
+              className="min-h-11 shrink-0 text-sm type-button-secondary text-brand-navy underline disabled:opacity-50"
+            >
+              Don’t contact me
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="mt-1 text-sm type-meta text-accent-ink">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
- * `/you/feedback` (forkthis-web `FeedbackScreen`). There is no feedback endpoint, so sending opens
- * the person's email app addressed to support with the note filled in; nothing is stored here.
+ * `/you/feedback` (forkthis-web `FeedbackScreen`). Signed in, the note goes to the feedback API.
+ * The API needs a sign-in, so a guest's note opens their email app addressed to support instead.
  */
 export function FeedbackScreen() {
   const id = useId();
@@ -25,10 +77,15 @@ export function FeedbackScreen() {
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<{ category?: string; message?: string }>({});
   const [sent, setSent] = useState(false);
+  const signedIn = Boolean(useSession().accessToken);
+  const [consent, setConsent] = useState(false);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
   const firstCategory = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const invalid = {
       category: category ? undefined : "Choose what your feedback is about.",
@@ -37,6 +94,24 @@ export function FeedbackScreen() {
     setErrors(invalid);
     if (invalid.category) return firstCategory.current?.focus();
     if (invalid.message) return messageRef.current?.focus();
+    if (signedIn && category) {
+      setBusy(true);
+      setFailure("");
+      try {
+        await feedbackApi.send({
+          message: message.trim(),
+          category,
+          screen: "feedback",
+          followUpConsent: consent,
+          ...(consent && email.trim() ? { contactEmail: email.trim() } : {}),
+        });
+        setSent(true);
+      } catch (err) {
+        setFailure(getErrorMessage(err));
+      }
+      setBusy(false);
+      return;
+    }
     const label = CATEGORIES.find((c) => c.value === category)?.label ?? "General";
     const href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
       `ForkThis feedback: ${label}`,
@@ -46,8 +121,8 @@ export function FeedbackScreen() {
   };
 
   return (
-    <ProfileLayout title="Give feedback" subtitle="Help us improve ForkThis!">
-      <section aria-label="About feedback" className="panel mb-5 flex items-start gap-3 p-4 md:p-5">
+    <ProfileLayout title="Give Feedback" subtitle="Help us improve ForkThis!">
+      <section aria-label="About Feedback" className="panel mb-5 flex items-start gap-3 p-4 md:p-5">
         <span
           aria-hidden
           className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy-soft text-brand-navy"
@@ -55,17 +130,22 @@ export function FeedbackScreen() {
           <Icon name="shareMessage" size={22} color="currentColor" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-base type-section-title text-brand-navy">Your experience matters</h2>
+          <h2 className="text-base type-section-title text-brand-navy">Your Experience Matters</h2>
           <p className="mt-1 text-sm type-meta leading-5 text-text-secondary">
-            Tell us what works, what could be better, or what went wrong. Sending opens your email
-            app with your note addressed to{" "}
-            <span className="type-item-title text-brand-navy">{SUPPORT_EMAIL}</span>.
+            Tell us what works, what could be better, or what went wrong.
+            {!signedIn && (
+              <>
+                {" "}
+                Sending opens your email app with your note addressed to{" "}
+                <span className="type-item-title text-brand-navy">{SUPPORT_EMAIL}</span>.
+              </>
+            )}
           </p>
         </div>
       </section>
 
       {sent ? (
-        <section aria-label="Feedback ready to send" className="panel p-5 md:p-7">
+        <section aria-label={signedIn ? "Feedback sent" : "Feedback ready to send"} className="panel p-5 md:p-7">
           <span
             aria-hidden
             className="flex size-12 items-center justify-center rounded-full bg-navy-soft text-brand-navy"
@@ -76,8 +156,11 @@ export function FeedbackScreen() {
             Thank you
           </h2>
           <p className="mt-2 text-sm type-meta leading-5 text-text-secondary">
-            Your email app should have opened with your note. Send it from there and it reaches the
-            team.
+            {signedIn
+              ? consent
+                ? "Your feedback was sent. The team may contact you about it."
+                : "Your feedback was sent to the team."
+              : "Your email app should have opened with your note. Send it from there and it reaches the team."}
           </p>
           <PrimaryButton
             label="Write another"
@@ -86,6 +169,8 @@ export function FeedbackScreen() {
               setSent(false);
               setCategory(null);
               setMessage("");
+              setConsent(false);
+              setEmail("");
             }}
           />
         </section>
@@ -164,9 +249,34 @@ export function FeedbackScreen() {
               </p>
             )}
           </div>
-          <PrimaryButton type="submit" label="Send feedback" className="mt-5" />
+          {signedIn && (
+            <div className="mt-4">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm type-meta text-text-primary">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-brand-navy" />
+                You can contact me about this feedback.
+              </label>
+              {consent && (
+                <label className="mt-2 block text-xs type-meta text-text-secondary">
+                  Contact email (leave blank to use your account email)
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:outline-2 focus:outline-offset-2 focus:outline-focus"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          {failure && (
+            <p role="alert" className="mt-3 text-sm type-meta text-accent-ink">
+              {failure}
+            </p>
+          )}
+          <PrimaryButton type="submit" label={busy ? "Sending…" : "Send feedback"} disabled={busy} className="mt-5" />
         </form>
       )}
+      {signedIn && <ContactPermissions key={String(sent)} />}
     </ProfileLayout>
   );
 }

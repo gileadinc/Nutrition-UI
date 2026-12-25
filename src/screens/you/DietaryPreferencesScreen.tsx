@@ -113,7 +113,7 @@ export function DietaryPreferencesScreen() {
   const { profile, update } = useProfile();
   const requireAccount = useRequireAccount();
   const save = async (patch: { dietaryPreferences?: string[]; allergies?: string[] }) => {
-    if (!requireAccount("Food preferences")) return;
+    if (!requireAccount("Food Preferences")) return;
     try {
       await update(patch);
     } catch (err) {
@@ -124,7 +124,7 @@ export function DietaryPreferencesScreen() {
   const allergies = profile?.allergies ?? [];
   return (
     <ProfileLayout
-      title="Food preferences"
+      title="Food Preferences"
       subtitle="Saved as you tap. Recipes and Fast Hacks that conflict with these are hidden."
     >
       <FormSection

@@ -467,7 +467,7 @@ export function useImageStudio({
   );
 
   const runChat = useCallback(
-    async (message: string, base: number | null = branchFrom, sourceStagingKey?: string) => {
+    async (message: string, base: number | null = branchFrom, source?: { key?: string; optionId: string }) => {
       if (!dish) return;
       const token = run.current;
       setChatBusy(true);
@@ -493,7 +493,7 @@ export function useImageStudio({
           ...(forRestaurant && { restaurantKey }),
           ...(forRestaurant && settings.saveRestaurant && { saveToRestaurantLibrary: true }),
           ...reference,
-          ...(sourceStagingKey && { sourceStagingKey }),
+          ...(source?.key && { sourceStagingKey: source.key }),
         };
         const res: ChatResult = await adminImagesApi.chat(body);
         if (token !== run.current) return;
@@ -523,6 +523,7 @@ export function useImageStudio({
           // A reply with no image is the studio asking something back, not a failure.
           options: !src && reply ? [] : [option],
           chat: { sessionId: res.sessionId, turnIndex: res.turnIndex },
+          ...(source && { sourceOptionId: source.optionId }),
         };
         setTurns((prev) => [...prev, turn]);
         if (src) setSelectedId(option.id);
@@ -542,6 +543,34 @@ export function useImageStudio({
     [dish, branchFrom, settings, modelKey, restaurantKey, referenceFor],
   );
 
+  /* ---------- changing the selected image ---------- */
+
+  /** True when the change was sent; false leaves the words where they are, with the reason in `error`. */
+  const refine = useCallback(
+    (instruction: string): boolean => {
+      if (!selected || generating) return false;
+      setError(null);
+      if (selectedTurn?.kind === "chat" || settings.mode === "chat") {
+        if (!dish) {
+          setError("Conversation mode edits a saved dish’s image. Choose the dish first.");
+          return false;
+        }
+        // The server only knows images from the live conversation; anything else has to be named.
+        const known = !!selectedTurn?.chat && chatSession.current?.entityId === dish.entityId;
+        void runChat(instruction, selectedTurn?.chat?.turnIndex ?? null, { optionId: selected.id, ...(!known && { key: stagingKeyOf(selected) }) });
+        return true;
+      }
+      const constraint = selected.needsWhiteEdge ? editConstraintMessage(instruction) : undefined;
+      if (constraint) {
+        setError(constraint);
+        return false;
+      }
+      runEdit(instruction);
+      return true;
+    },
+    [selected, selectedTurn, generating, settings.mode, dish, runChat, runEdit],
+  );
+
   /* ---------- the composer's submit ---------- */
 
   const submit = useCallback(() => {
@@ -550,17 +579,7 @@ export function useImageStudio({
     setError(null);
 
     if (editing && selected) {
-      if (!answer) return;
-      if (selectedTurn?.kind === "chat" || settings.mode === "chat") {
-        // An image from another mode isn't part of the conversation, so name it as the one to change.
-        void runChat(answer, selectedTurn?.chat?.turnIndex ?? null, selectedTurn?.chat ? undefined : stagingKeyOf(selected));
-        setText("");
-        return;
-      }
-      const constraint = selected.needsWhiteEdge ? editConstraintMessage(answer) : undefined;
-      if (constraint) return setError(constraint);
-      setText("");
-      runEdit(answer);
+      if (answer && refine(answer)) setText("");
       return;
     }
 
@@ -611,7 +630,7 @@ export function useImageStudio({
     setBriefing([]);
     setText("");
     runBrief(resolved.brief, original, messages);
-  }, [text, generating, editing, selected, selectedTurn, settings.mode, dish, kind, restaurantName, restaurant, clarification, briefing, runChat, runEdit, runStudioRules, runCustom, runBrief]);
+  }, [text, generating, editing, selected, settings.mode, dish, kind, restaurantName, restaurant, clarification, briefing, refine, runChat, runStudioRules, runCustom, runBrief]);
 
   /* ---------- keeping and using an image ---------- */
 
@@ -721,6 +740,7 @@ export function useImageStudio({
     branchFrom,
     setBranchFrom,
     submit,
+    refine,
     retry,
     stopWaiting,
     reset,

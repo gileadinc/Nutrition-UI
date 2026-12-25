@@ -209,7 +209,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   "Goal focus": "target",
   Nutrition: "fire",
   "Diet & goals": "leaf",
-  "Nutrition & shopping": "shoppingCart",
+  "Nutrition & Shopping": "shoppingCart",
 };
 
 /** Collapsible card section inside the filter sheet / sidebar. */
@@ -455,13 +455,13 @@ export function QuickPicks({
 }) {
   return (
     <fieldset className="pt-5">
-      <legend className="sr-only">Quick picks</legend>
+      <legend className="sr-only">Quick Picks</legend>
       <p
         aria-hidden
         className="flex items-center gap-1.5 text-[12px] uppercase tracking-[0.08em] type-item-title text-text-secondary"
       >
         <Icon name="bolt" size={13} color="currentColor" />
-        Quick picks
+        Quick Picks
       </p>
       <div aria-label="Quick filters" className="mt-2.5 flex flex-wrap gap-2">
         {options.map((o) => (
@@ -791,6 +791,40 @@ export function ListingToolbar({
         </p>
       )}
     </header>
+  );
+}
+
+export interface QuickFilter {
+  label: string;
+  selected: boolean;
+  /** How many results switching it on would leave; at zero it can't be switched on. */
+  count: number;
+  onToggle: () => void;
+}
+
+/** The common filters, one tap away under the meal rail (forkthis-web `QuickCatalogueFilters`). */
+export function QuickFilters({ options }: { options: QuickFilter[] }) {
+  return (
+    <div role="group" aria-label="Common filters" className="mb-3 grid min-w-0 grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
+      {options.map(({ label, selected, count, onToggle }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={selected}
+          disabled={!selected && count === 0}
+          onClick={onToggle}
+          className={cn(
+            "flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[13px] type-button transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:justify-start",
+            selected
+              ? "border-brand-navy bg-navy-soft text-brand-navy ring-1 ring-brand-navy"
+              : "border-border-default bg-white text-brand-navy hover:border-brand-navy hover:bg-navy-soft disabled:cursor-not-allowed disabled:border-border-divider disabled:bg-white disabled:opacity-65",
+          )}
+        >
+          {selected && <Icon name="tick" size={14} color="currentColor" />}
+          <span className="min-w-0 break-words text-center">{label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

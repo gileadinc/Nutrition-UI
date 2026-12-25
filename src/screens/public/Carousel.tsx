@@ -117,7 +117,7 @@ function PhoneIntro() {
 
       <section aria-labelledby="next-two-minutes" className="page-settle mt-3.5 px-5">
         <div className="p-3">
-          <h2 id="next-two-minutes" className="text-sm font-semibold leading-5 tracking-[-0.15px] text-text-primary">Your next two minutes</h2>
+          <h2 id="next-two-minutes" className="text-sm font-semibold leading-5 tracking-[-0.15px] text-text-primary">Your Next Two Minutes</h2>
           <ul className="mt-3 flex gap-1.5">
             {STEPS.map((step) => {
               const [number, label] = step.split(' · ')
@@ -202,7 +202,7 @@ function DesktopIntro() {
         </header>
 
         <section aria-labelledby="next-two-minutes">
-          <h2 id="next-two-minutes" className="text-xs leading-4 text-text-primary">Your next two minutes</h2>
+          <h2 id="next-two-minutes" className="text-xs leading-4 text-text-primary">Your Next Two Minutes</h2>
           <ul className="mt-[22px] flex flex-wrap gap-x-[13px] gap-y-1 text-xs leading-4">
             {DESKTOP_STEPS.map(([number, label]) => (
               <li key={number} className="flex gap-2.5">

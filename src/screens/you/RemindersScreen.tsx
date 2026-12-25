@@ -35,7 +35,7 @@ function RemindersPanel() {
   return (
     <section className="panel p-4" aria-label="In-app reminder preferences">
       <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
-        In-app reminders
+        In-App Reminders
       </h2>
       <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
         Choose which reminders and tracking updates appear in ForkThis.

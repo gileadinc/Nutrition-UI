@@ -12,7 +12,6 @@ import {
   MeloIconButton,
   TypingIndicator,
   UserBubble,
-  VoiceSettings,
 } from "@/components/Melo";
 import { Link, useBack, useNavigate, useParams, useSearchParams } from "@/lib/nav";
 import { MELO_COPY } from "@/content";
@@ -93,7 +92,6 @@ export function AssistantScreen() {
           className="border-b border-border-divider px-3 py-2 md:px-6 md:py-4 md:[&>button:first-child]:hidden"
           actions={
             <>
-              <VoiceSettings />
               <MeloIconButton
                 label="History"
                 icon="history"

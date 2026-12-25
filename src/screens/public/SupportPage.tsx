@@ -49,7 +49,7 @@ export function SupportPage() {
 
         <section aria-labelledby="faq">
           <h2 id="faq" className={H2}>
-            Common questions
+            Common Questions
           </h2>
           <ul className="mt-4 divide-y divide-border-divider overflow-hidden rounded-2xl border border-border-default">
             {HELP.faq.map((f) => (

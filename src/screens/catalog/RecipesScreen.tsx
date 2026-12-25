@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
+  QuickFilters,
   CategoryPills,
   CenteredShell,
   ChipGroup,
@@ -211,7 +212,7 @@ export function RecipesScreen() {
         />
       </FilterSection>
       <FilterSection
-        title="Sort by"
+        title="Sort By"
         summary={SORTS.find((o) => o.value === sort)?.label ?? SORTS[0].label}
         active={sort !== SORTS[0].value}
       >
@@ -271,7 +272,7 @@ export function RecipesScreen() {
         ]}
       />
       <FilterSection
-        title="Diet & goals"
+        title="Diet & Goals"
         summary={summary([dietSelected.join(", ")])}
         active={dietSelected.length > 0}
         defaultOpen
@@ -284,7 +285,7 @@ export function RecipesScreen() {
         />
       </FilterSection>
       <FilterSection
-        title="Nutrition & shopping"
+        title="Nutrition & Shopping"
         summary={summary([
           cur.minProtein > 0 && `${cur.minProtein}g+ protein`,
           cur.maxCalories < DEF.maxCalories && `Under ${cur.maxCalories} kcal`,
@@ -298,7 +299,7 @@ export function RecipesScreen() {
       >
         <RangeSlider
           id={`${p}recipe-protein`}
-          label="Protein floor"
+          label="Protein Floor"
           min={0}
           max={50}
           step={5}
@@ -308,7 +309,7 @@ export function RecipesScreen() {
         />
         <RangeSlider
           id={`${p}recipe-calories`}
-          label="Calorie ceiling"
+          label="Calorie Ceiling"
           min={200}
           max={DEF.maxCalories}
           step={50}
@@ -318,7 +319,7 @@ export function RecipesScreen() {
         />
         <RangeSlider
           id={`${p}max-ingredients`}
-          label="Shopping load"
+          label="Shopping Load"
           min={3}
           max={DEF.maxIngredients}
           step={1}
@@ -389,6 +390,16 @@ export function RecipesScreen() {
         selected={cur.category as MealCategory | null}
         onSelect={(c) => f.set("meal", c)}
         countFor={(c) => countWith({ category: c })}
+      />
+      <QuickFilters
+        options={[
+          ...(budget.personalised
+            ? [{ label: "Fits what's left", selected: cur.fitsToday, count: countWith({ fitsToday: true }), onToggle: () => f.set("fits", cur.fitsToday ? null : "1") }]
+            : []),
+          { label: "500kcal or less", selected: cur.maxCalories === 500, count: countWith({ maxCalories: 500 }), onToggle: () => f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories) },
+          { label: "30g+ protein", selected: cur.minProtein === 30, count: countWith({ minProtein: 30 }), onToggle: () => f.setNumber("protein", cur.minProtein === 30 ? DEF.minProtein : 30, DEF.minProtein) },
+          { label: "Quick & easy", selected: cur.tags.includes(RECIPE_FILTER.quickEasy), count: countWith({ tags: [...cur.tags, RECIPE_FILTER.quickEasy] }), onToggle: () => f.toggle("tag", RECIPE_FILTER.quickEasy) },
+        ]}
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">

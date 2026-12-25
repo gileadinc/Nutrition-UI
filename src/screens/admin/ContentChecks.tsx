@@ -38,7 +38,7 @@ function Numbers({ report, label }: { report: Report; label: string }) {
 }
 
 /** "Preview" runs the job without saving; saving is offered only after a preview, and asks first. */
-function Job({ name, run, onSaved }: { name: string; run: (dryRun: boolean) => Promise<Report>; onSaved: () => void }) {
+function Job({ name, run, onSaved, previewOnly }: { name: string; run: (dryRun: boolean) => Promise<Report>; onSaved: () => void; previewOnly?: boolean }) {
   const [preview, setPreview] = useState<Report | null>(null);
   const [busy, setBusy] = useState<"" | "preview" | "save">("");
   const [confirming, setConfirming] = useState(false);
@@ -67,9 +67,11 @@ function Job({ name, run, onSaved }: { name: string; run: (dryRun: boolean) => P
         <Button variant="secondary" size="sm" loading={busy === "preview"} disabled={!!busy} onClick={() => void go(true)}>
           Preview {name.toLowerCase()}
         </Button>
-        <Button size="sm" disabled={!preview || !!busy} onClick={() => setConfirming(true)}>
-          Run {name.toLowerCase()}
-        </Button>
+        {!previewOnly && (
+          <Button size="sm" disabled={!preview || !!busy} onClick={() => setConfirming(true)}>
+            Run {name.toLowerCase()}
+          </Button>
+        )}
       </div>
       {preview && (
         <div className="rounded-xl bg-[var(--admin-icon-well)] p-3">
@@ -350,7 +352,13 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
   async function write() {
     setBusy("write");
     try {
-      await adminChecksApi.generateRecipeSteps([recipe.id]);
+      const item = (await adminChecksApi.generateRecipeSteps([recipe.id]))?.items?.[0];
+      // A 200 can still mean nothing was written; the note says why.
+      if (item && item.result !== "updated") {
+        toast.error(item.notes || (item.result === "insufficient_data" ? "The recipe doesn’t hold enough to write steps. Type them here." : "No steps were written."));
+        setBusy("");
+        return;
+      }
       onRewritten();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -484,7 +492,10 @@ export function ContentChecks() {
         ) : (
           <Loading />
         )}
-        <Job name="Backfill" run={adminChecksApi.backfill} onSaved={reload} />
+        <div>
+          <p className="mb-2 text-xs text-text-secondary">The backfill preview shows what reading the ingredients would flag. The backend team runs the real one.</p>
+          <Job name="Backfill" run={adminChecksApi.backfill} onSaved={reload} previewOnly />
+        </div>
         <div className="border-t border-border-divider pt-3">
           <div className="mb-2 flex gap-2">
             <Chip on={kind === "recipes"} onClick={() => setKind("recipes")}>
