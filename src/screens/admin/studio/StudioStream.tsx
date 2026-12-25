@@ -153,7 +153,7 @@ function TurnView({ turn, index, studio }: { turn: StudioTurn; index: number; st
             {turn.reply}
           </p>
         )}
-        <ul className={cn("grid gap-3", sheet ? "grid-cols-2 xl:grid-cols-4" : "max-w-xs grid-cols-1")} aria-label={sheet ? "Four options" : "Result"}>
+        {turn.options.length > 0 && <ul className={cn("grid gap-3", sheet ? "grid-cols-2 xl:grid-cols-4" : "max-w-xs grid-cols-1")} aria-label={sheet ? "Four options" : "Result"}>
           {turn.options.map((o) => (
             <Tile
               key={o.id}
@@ -166,7 +166,7 @@ function TurnView({ turn, index, studio }: { turn: StudioTurn; index: number; st
               onEdit={() => select(o.id, true)}
             />
           ))}
-        </ul>
+        </ul>}
         {turn.chat && turn.options[0]?.state === "ready" && (
           <p className="text-[11px] text-text-secondary">
             Turn {turn.chat.turnIndex + 1}

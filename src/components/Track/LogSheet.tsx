@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "@/components/Icon";
+import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
 import { Segmented } from "@/components/Segmented";
@@ -109,27 +110,6 @@ const FLOWS: Flow[] = [
   { key: "feelings", label: "How you feel", group: "Sleep & feelings", icon: "faceSmile" },
   { key: "medication", label: "Medication", group: "Medication", icon: "medication" },
 ];
-
-const SECTIONS: { label: string; keys: LogTab[] }[] = [
-  { label: "Food & drink", keys: ["meal", "water"] },
-  { label: "Move", keys: ["activity", "steps"] },
-  { label: "Body", keys: ["weight", "body"] },
-  { label: "Sleep & feelings", keys: ["sleep", "feelings"] },
-  { label: "Medication", keys: ["medication"] },
-];
-
-const TONE: Partial<Record<LogTab, { bg: string; ink: string }>> = {
-  meal: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  macros: { bg: "var(--color-plan-calories)", ink: "var(--color-brand-navy)" },
-  water: { bg: "var(--color-track-water-fill)", ink: "var(--color-water)" },
-  activity: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
-  steps: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  weight: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  body: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
-  sleep: { bg: "var(--color-brand-warm-gray)", ink: "var(--color-brand-navy)" },
-  feelings: { bg: "var(--color-plan-fat)", ink: "var(--color-accent-ink)" },
-  medication: { bg: "var(--color-orange-200)", ink: "var(--color-accent-ink)" },
-};
 
 const OZ_ML = 29.5735;
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -285,9 +265,9 @@ function LogSheet({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] type-meta text-text-secondary">
-            {flow === "home" ? "Log today" : meta?.group}
-          </p>
+          {flow !== "home" && (
+            <p className="text-[12px] type-meta text-text-secondary">{meta?.group}</p>
+          )}
           <h2
             id={id}
             className="truncate text-xl type-section-title leading-6 tracking-[-0.9px] text-brand-navy"
@@ -350,44 +330,6 @@ function LogSheet({
 
 /* ------------------------------------------------------------------- home */
 
-function Ring({ progress, done }: { progress: number | null; done: boolean }) {
-  if (done)
-    return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-positive">
-        <Icon name="tick" size={16} color="var(--color-positive-ink)" />
-      </span>
-    );
-  if (progress === null)
-    return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border-divider">
-        <Icon name="chevronRight" size={15} color="var(--color-text-secondary)" />
-      </span>
-    );
-  const pct = Math.round(progress * 100);
-  const r = 14;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="relative flex size-9 shrink-0 items-center justify-center">
-      <svg viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--color-navy-100)" strokeWidth="3" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          stroke="var(--color-brand-navy)"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={`${c * progress} ${c}`}
-        />
-      </svg>
-      <span className="relative text-[10px] type-row-figure tabular-nums text-brand-navy">
-        {pct}
-      </span>
-    </span>
-  );
-}
-
 function useStatus() {
   const { days } = useTrackDays(1);
   const day = days[days.length - 1];
@@ -397,126 +339,181 @@ function useStatus() {
   const water = day ? dayWaterOz(day) : 0;
   const waterGoal = day?.waterGoalOz ?? 64;
   const eaten = day ? dayCalories(day) : 0;
-  const goal = day?.calorieGoal ?? 2100;
   const meals = day?.meals.length ?? 0;
-  const min = (a: number, b: number) => (b > 0 ? Math.min(1, a / b) : null);
-  const line: Record<string, { line: string; progress: number | null; done?: boolean }> = {
-    meal: {
-      line: meals === 0 ? "Nothing yet" : `${meals} logged · ${fmt(eaten)} kcal`,
-      progress: meals === 0 ? null : min(eaten, goal),
-    },
-    water: { line: `${fmt(water)} of ${fmt(waterGoal)} oz`, progress: min(water, waterGoal) },
+  const line: Record<string, { line: string }> = {
+    meal: { line: meals === 0 ? "Nothing yet" : `${meals} logged · ${fmt(eaten)} kcal` },
+    water: { line: water === 0 ? "Nothing yet" : `${fmt(water)} of ${fmt(waterGoal)} oz` },
     activity: {
       line: activity.todayMinutes === 0 ? "Nothing yet" : `${activity.todayMinutes} min today`,
-      progress:
-        activity.todayMinutes === 0 ? null : min(activity.todayMinutes, ACTIVE_MINUTES_GOAL),
-      done: activity.todayMinutes >= ACTIVE_MINUTES_GOAL,
     },
-    steps: {
-      line: body.today.steps ? `${fmt(body.today.steps)} steps` : "Not logged",
-      progress: body.today.steps ? min(body.today.steps, 8000) : null,
-    },
-    weight: {
-      line: weight.todayReading ? "Weighed today" : "Not weighed",
-      progress: null,
-      done: !!weight.todayReading,
-    },
-    body: {
-      line: body.today.measurements ? "Measured today" : "Optional",
-      progress: null,
-      done: !!body.today.measurements,
-    },
-    sleep: {
-      line: body.today.sleepHours ? `${body.today.sleepHours} h` : "Not logged",
-      progress: null,
-      done: !!body.today.sleepHours,
-    },
-    feelings: {
-      line: body.today.feeling ? "Checked in" : "Not checked in",
-      progress: null,
-      done: !!body.today.feeling,
-    },
-    medication: { line: "Open schedule", progress: null },
+    steps: { line: body.today.steps ? `${fmt(body.today.steps)} steps` : "Not logged" },
+    weight: { line: weight.todayReading ? "Weighed today" : "Not weighed" },
+    body: { line: body.today.measurements ? "Measured today" : "Optional" },
+    sleep: { line: body.today.sleepHours ? `${body.today.sleepHours} h` : "Not logged" },
+    feelings: { line: body.today.feeling ? "Checked in" : "Not checked in" },
+    medication: { line: "Open schedule" },
   };
-  return { line, water, waterGoal };
+  return line;
+}
+
+/** The launcher's three picture tiles, in the design's order. */
+const MAIN_TILES: { key: LogTab; title: string; art: string; tone: string }[] = [
+  { key: "meal", title: "Food", art: "/brand/log-modal-food.svg", tone: "bg-[#FFF0E3]" },
+  { key: "water", title: "Water", art: "/brand/log-modal-water.svg", tone: "bg-[#E7F4FF]" },
+  { key: "activity", title: "Activity", art: "/brand/log-modal-activity.svg", tone: "bg-[#E3F6F1]" },
+];
+const MORE_TILES: LogTab[] = [
+  "macros",
+  "steps",
+  "weight",
+  "body",
+  "sleep",
+  "feelings",
+  "medication",
+];
+/** Status lines that only say nothing is there yet; a tile leaves them out. */
+const EMPTY_LINES = [
+  "Nothing yet",
+  "Not logged",
+  "Not weighed",
+  "Optional",
+  "Not checked in",
+  "Open schedule",
+];
+const MORE_TILE =
+  "flex min-h-16 w-full min-w-0 items-center gap-2 rounded-2xl border border-border-divider bg-white px-3 py-3 text-left text-brand-navy transition-colors hover:bg-brand-warm-gray focus-visible:outline-2 focus-visible:outline-focus";
+
+function QuickAmounts({
+  label,
+  unit,
+  amounts,
+  color,
+  onAdd,
+}: {
+  label: string;
+  unit: string;
+  amounts: number[];
+  color: string;
+  onAdd: (amount: number) => void;
+}) {
+  return (
+    <div>
+      <p className="mb-1 px-3 text-sm type-button text-brand-navy">{label}</p>
+      <div role="group" aria-label={`Quick add ${label.toLowerCase()}`} className="grid grid-cols-3 gap-1.5 px-2.5 pb-2.5">
+        {amounts.map((amount) => (
+          <button
+            key={amount}
+            type="button"
+            onClick={() => onAdd(amount)}
+            aria-label={`Add ${amount} ${unit}`}
+            style={{ backgroundColor: `color-mix(in srgb, ${color} 7%, white)`, color }}
+            className="flex h-11 flex-col items-center justify-center rounded-[10px] py-1 leading-tight transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <span className="text-[13px] type-button tabular-nums">+{amount}</span>
+            <span className="text-[11px] type-meta">{unit}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function HomePanel({ onPick }: { onPick: (t: LogTab) => void }) {
-  const { line, water, waterGoal } = useStatus();
-  const left = Math.max(0, waterGoal - water);
+  const line = useStatus();
+  const requireAccount = useRequireAccount();
+  const { addWater, remove } = useTrackingActions();
+  const activity = useActivity();
+  const subtitle = (k: LogTab) => {
+    const text = line[k]?.line;
+    return text && !EMPTY_LINES.includes(text) ? text : null;
+  };
+  const describe = (title: string, k: LogTab) => (line[k] ? `${title}. ${line[k].line}` : title);
+
+  const quickWater = async (oz: number) => {
+    if (!requireAccount("Tracking")) return;
+    try {
+      const entry = await addWater(Math.round(oz * OZ_ML));
+      toast.success(`+${oz} oz water`, {
+        action: { label: "Undo", run: () => void remove(entry.entryId) },
+      });
+    } catch {
+      toast.error("That did not log", { body: "Nothing was added. Please try again." });
+    }
+  };
+
+  const quickWalk = (minutes: number) => {
+    if (!requireAccount("Tracking")) return;
+    const entry = activity.add({ name: "Walking", minutes, calories: Math.round(minutes * 5.6) });
+    toast.success(`${minutes} min walking`, {
+      action: { label: "Undo", run: () => activity.remove(entry.id) },
+    });
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      {left > 0 && (
-        <section aria-label="Next up">
-          <h3 className="eyebrow text-[12px]">Next up</h3>
-          <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+    <div data-testid="log-bento" className="flex flex-col gap-5">
+      <div className="space-y-2.5">
+        <div role="group" aria-label="Main logging actions" className="grid grid-cols-3 gap-2">
+          {MAIN_TILES.map((t) => (
             <button
+              key={t.key}
               type="button"
-              onClick={() => onPick("water")}
-              className="tap-44 group relative flex items-center gap-3 rounded-2xl bg-navy-50 p-3 text-left transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              onClick={() => onPick(t.key)}
+              aria-label={describe(t.title, t.key)}
+              className={cn(
+                "flex min-h-28 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl px-1 py-4 text-center text-brand-navy transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus",
+                t.tone,
+              )}
             >
-              <span
-                aria-hidden
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                style={{ backgroundColor: TONE.water!.bg, color: TONE.water!.ink }}
-              >
-                <Icon name="droplet" size={19} color="currentColor" />
+              <AppImage src={t.art} alt="" className="size-12 shrink-0 object-contain md:size-14" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="text-base type-section-title">{t.title}</span>
+                {subtitle(t.key) && (
+                  <span className="mt-1 block text-xs type-meta text-text-secondary">{subtitle(t.key)}</span>
+                )}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] leading-5 type-item-title text-text-primary">
-                  Add some water
-                </span>
-                <span className="block truncate text-[12px] type-meta text-text-secondary">
-                  {Math.min(8, left)} oz to your goal
-                </span>
-              </span>
-              <Icon name="chevronRight" size={15} color="var(--color-text-secondary)" />
             </button>
-          </div>
-        </section>
-      )}
-      {SECTIONS.map((s) => (
-        <section key={s.label} aria-label={s.label}>
-          <h3 className="eyebrow text-[12px]">{s.label}</h3>
-          <ul className="mt-2 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {s.keys.map((k) => {
-              const f = FLOWS.find((x) => x.key === k)!;
-              const st = line[k];
-              const tone = TONE[k] ?? TONE.activity!;
-              return (
-                <li key={k}>
-                  <button
-                    type="button"
-                    onClick={() => onPick(k)}
-                    aria-label={`${f.label}. ${st.line}`}
-                    className="tap-44 group relative flex w-full items-center gap-3.5 rounded-2xl border border-border-divider bg-white p-3 text-left transition-colors hover:border-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
-                    <span
-                      aria-hidden
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: tone.bg, color: tone.ink }}
-                    >
-                      <Icon name={f.icon} size={21} color="currentColor" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] leading-5 type-item-title text-text-primary">
-                        {f.label}
-                      </span>
-                      <span className="block truncate text-[13px] type-meta text-text-secondary">
-                        {st.line}
-                      </span>
-                    </span>
-                    <Ring progress={st.progress} done={!!st.done} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-      <p className="pb-1 text-center text-[12px] type-meta text-text-secondary">
-        Everything you log shows up in Track straight away.
-      </p>
+          ))}
+        </div>
+        <details className="rounded-2xl border border-border-divider bg-white">
+          <summary className="cursor-pointer px-4 py-3 text-sm type-button text-brand-navy">
+            Quick add amounts
+          </summary>
+          <QuickAmounts label="Water" unit="oz" amounts={[8, 24, 40]} color="var(--color-water)" onAdd={(oz) => void quickWater(oz)} />
+          <QuickAmounts label="Walking" unit="min" amounts={[10, 20, 30]} color="var(--color-brand-navy)" onAdd={quickWalk} />
+        </details>
+      </div>
+      <section aria-labelledby="more-log-title">
+        <h3 id="more-log-title" className="mb-2 text-sm type-section-title text-brand-navy">
+          More to log
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          {MORE_TILES.map((k) => {
+            const f = FLOWS.find((x) => x.key === k)!;
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => onPick(k)}
+                aria-label={describe(f.label, k)}
+                className={cn(MORE_TILE, k === "medication" && "col-span-2")}
+              >
+                <Icon
+                  name={k === "macros" ? "pencilEdit" : f.icon}
+                  size={20}
+                  color={k === "medication" ? "var(--color-accent-ink)" : "var(--color-brand-navy)"}
+                  className="shrink-0"
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="block text-sm type-button text-text-primary">{f.label}</span>
+                  {subtitle(k) && (
+                    <span className="block text-xs type-meta text-text-secondary">{subtitle(k)}</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AppImage } from "@/components/AppImage";
 import { PrimaryButton, SocialButton } from "@/components/Button";
 import { OnboardingDesktopFrame } from "@/components/Onboarding";
 import { Logo } from "@/components/Shell/Logo";
@@ -16,10 +17,46 @@ import { useSocialSignIn } from "./useSocialSignIn";
 export const safeNext = (v: string | null) =>
   v && v.startsWith("/") && !v.startsWith("//") ? v : null;
 
+/** The bowl above the form on phones, sized to the room the form leaves. */
 function LoginFrame({ children }: { children: ReactNode }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const update = () => {
+      if (!content.current || !stage.current || window.innerWidth >= 768) return setHeight(0);
+      const available =
+        content.current.getBoundingClientRect().top - stage.current.getBoundingClientRect().top - 12;
+      setHeight(Math.max(106, Math.floor(Math.min(available, window.innerHeight * 0.34, 300))));
+    };
+    update();
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (content.current) resize?.observe(content.current);
+    window.addEventListener("resize", update);
+    return () => {
+      resize?.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
   return (
-    <OnboardingDesktopFrame image="/img/figma-2026-11/auth/login">
-      {children}
+    <OnboardingDesktopFrame
+      image="/img/figma-2026-11/auth/login"
+      mobileArtwork={
+        <div ref={stage} className="absolute inset-x-0 top-0 overflow-hidden" style={{ height }}>
+          {height > 0 && (
+            <AppImage
+              src="/img/auth/login-shrimp-bowl"
+              alt=""
+              priority
+              sizes="(max-width: 360px) 145vw, 558px"
+              className="absolute right-0 top-0 h-auto max-w-none object-contain drop-shadow-[0_8px_12px_rgba(27,58,107,0.12)]"
+              style={{ width: `min(145vw, ${height * 1.86}px)`, transform: "translate(24%, -40.6%)" }}
+            />
+          )}
+        </div>
+      }
+    >
+      <div ref={content}>{children}</div>
     </OnboardingDesktopFrame>
   );
 }

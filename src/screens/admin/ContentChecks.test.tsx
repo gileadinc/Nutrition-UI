@@ -42,6 +42,23 @@ describe("recipe steps review", () => {
     expect(verify).toHaveBeenCalledWith("recipes", "h1", expect.objectContaining({ status: "verified", contains: ["milk"] }));
   });
 
+  it("undoes one recipe's AI steps only after confirming", async () => {
+    const undo = vi.spyOn(adminChecksApi, "undoRecipeSteps").mockResolvedValue({});
+    const { user, dialog } = await open();
+    await user.click(await dialog.findByRole("button", { name: "Undo AI steps" }));
+    expect(undo).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Undo steps" }));
+    expect(undo).toHaveBeenCalledWith({ ids: ["r1"], dryRun: false });
+  });
+
+  it("previews the bulk undo without saving", async () => {
+    const undo = vi.spyOn(adminChecksApi, "undoRecipeSteps").mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<ContentChecks />);
+    await user.click(screen.getByRole("button", { name: "Preview undo" }));
+    expect(undo).toHaveBeenCalledWith({ dryRun: true });
+  });
+
   it("sends the steps when they were edited", async () => {
     const update = vi.spyOn(adminApi, "update").mockResolvedValue(recipe as never);
     const { user, dialog } = await open();

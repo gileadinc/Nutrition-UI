@@ -1,26 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CalendarDays,
-  Check,
-  CircleCheck,
-  Droplet,
-  Dumbbell,
-  Flame,
-  Footprints,
-  Leaf,
-  Mail,
-  Minus,
-  Plus,
-  Share2,
-  Shield,
-  SquarePen,
-  Syringe,
-  type LucideIcon,
-} from "lucide-react";
+import { Icon, type IconName } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
 import { Logo } from "@/components/Logo";
 import { SplitFrame } from "@/components/SplitFrame";
@@ -94,7 +76,7 @@ function load(): { answers: QuizAnswers; position: Position } | null {
 function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className={styles.back} onClick={onClick} aria-label="Back">
-      <ArrowLeft size={20} />
+      <Icon name="arrowBack" size={20} />
     </button>
   );
 }
@@ -363,13 +345,13 @@ function ExampleHint({ centered = false, onPress }: { centered?: boolean; onPres
   if (onPress) {
     return (
       <button type="button" className={styles.exampleButton} onClick={onPress}>
-        <SquarePen size={16} aria-hidden="true" /> Example — tap to enter yours
+        <Icon name="pencilEdit" size={16} aria-hidden="true" /> Example — tap to enter yours
       </button>
     );
   }
   return (
     <p className={cn(styles.exampleHint, centered && styles.exampleCentered)}>
-      <SquarePen size={16} aria-hidden="true" /> Example — tap to enter yours
+      <Icon name="pencilEdit" size={16} aria-hidden="true" /> Example — tap to enter yours
     </p>
   );
 }
@@ -434,7 +416,7 @@ function DobStep({ answers, patch, age }: StepProps & { age: number | null }) {
       {!filled && <ExampleHint />}
       {age !== null && age >= 13 ? (
         <p className={styles.agePill} role="status">
-          <CircleCheck size={18} aria-hidden="true" /> {age} years old
+          <Icon name="checkCircle" size={18} aria-hidden="true" /> {age} years old
         </p>
       ) : filled ? (
         <p className={styles.error} role="alert">
@@ -444,7 +426,7 @@ function DobStep({ answers, patch, age }: StepProps & { age: number | null }) {
         </p>
       ) : null}
       <p className={styles.note}>
-        <Shield size={16} aria-hidden="true" /> Private to you. Your date of birth is never shown on
+        <Icon name="shield" size={16} aria-hidden="true" /> Private to you. Your date of birth is never shown on
         your profile.
       </p>
     </>
@@ -504,10 +486,10 @@ function Stepper({
   return (
     <div className={styles.stepper}>
       <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
-        <Minus size={24} />
+        <Icon name="minusSign" size={24} />
       </button>
       <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
-        <Plus size={24} />
+        <Icon name="plusSign" size={24} />
       </button>
     </div>
   );
@@ -532,7 +514,7 @@ function UnitToggle({
           className={cn(metric === m && styles.unitOn)}
           onClick={() => onChange(m)}
         >
-          {metric === m && <Check size={14} aria-hidden="true" />}
+          {metric === m && <Icon name="tick" size={14} aria-hidden="true" />}
           {labels[m ? 1 : 0]}
         </button>
       ))}
@@ -808,22 +790,27 @@ function WeightStep({ answers, patch }: StepProps) {
 
 type ShownActivity = (typeof ACTIVITY_ORDER)[number];
 
-/** A lucide icon, or a local one drawn to the same grid (e.g. SyringeCheck). */
-type OptionIcon = LucideIcon | typeof SyringeCheck;
+/** A shared icon, or a local one drawn to the same grid (e.g. SyringeCheck). */
+type OptionIcon = ComponentType<{ size?: number }>;
+
+const glyph = (name: IconName): OptionIcon =>
+  function Glyph({ size }) {
+    return <Icon name={name} size={size} />;
+  };
 
 const ACTIVITY_ICON: Record<ShownActivity, OptionIcon> = {
   veryActive: RunnerIcon,
-  moderatelyActive: Dumbbell,
-  lightlyActive: Footprints,
+  moderatelyActive: glyph("dumbbell"),
+  lightlyActive: glyph("walking"),
   mostlyInactive: DeskIcon,
 };
 
 const HEALTH_ICON: Record<HealthKey, OptionIcon> = {
-  plastic: CalendarDays,
+  plastic: glyph("calendar"),
   bariatric: SyringeCheck,
-  glp1: Syringe,
-  peptide: Share2,
-  none: Leaf,
+  glp1: glyph("injection"),
+  peptide: glyph("share"),
+  none: glyph("leaf"),
 };
 
 function ActivityStep({ answers, patch }: StepProps) {
@@ -873,7 +860,7 @@ function HealthStep({ answers, patch }: StepProps) {
         ))}
       </div>
       <p className={styles.note}>
-        <Shield size={16} aria-hidden="true" />
+        <Icon name="shield" size={16} aria-hidden="true" />
         <span>
           Private to you, and you can change it later. Choose{" "}
           <em className={styles.noteOption}>None of the above</em> and the app keeps
@@ -886,7 +873,7 @@ function HealthStep({ answers, patch }: StepProps) {
 
 function Option({
   selected,
-  Icon,
+  Icon: Art,
   title,
   subtitle,
   onSelect,
@@ -909,14 +896,14 @@ function Option({
       onClick={onSelect}
     >
       <span className={styles.iconTile} aria-hidden="true">
-        <Icon size={24} />
+        <Art size={24} />
       </span>
       <span className={styles.optionText}>
         <span className={styles.optionTitle}>{title}</span>
         {subtitle && <span className={styles.optionSub}>{subtitle}</span>}
       </span>
       <span className={cn(styles.radio, multi && styles.checkbox)} aria-hidden="true">
-        {selected && <Check size={14} />}
+        {selected && <Icon name="tick" size={14} />}
       </span>
     </button>
   );
@@ -947,7 +934,7 @@ function Analyzing({ onSkip }: { onSkip: () => void }) {
       <ul className={styles.checks}>
         {ANALYZING_STEPS.map((s, i) => (
           <li key={s} className={cn(i < done && styles.checkOn)}>
-            <span aria-hidden="true">{i < done && <Check size={16} />}</span>
+            <span aria-hidden="true">{i < done && <Icon name="tick" size={16} />}</span>
             {s}
           </li>
         ))}
@@ -1093,7 +1080,7 @@ function Review({
           <dl className={styles.planFigures}>
             <div>
               <span className={styles.planIcon} aria-hidden="true">
-                <Flame size={16} />
+                <Icon name="fire" size={16} />
               </span>
               <dt>Calories</dt>
               <dd>
@@ -1102,7 +1089,7 @@ function Review({
             </div>
             <div>
               <span className={styles.planIcon} aria-hidden="true">
-                <Dumbbell size={16} />
+                <Icon name="dumbbell" size={16} />
               </span>
               <dt>Protein</dt>
               <dd>
@@ -1111,7 +1098,7 @@ function Review({
             </div>
             <div>
               <span className={styles.planIcon} aria-hidden="true">
-                <Droplet size={16} />
+                <Icon name="droplet" size={16} />
               </span>
               <dt>Water</dt>
               <dd>
@@ -1146,7 +1133,7 @@ function Review({
                       <ul className={styles.reviewChecklist}>
                         {r.items.map((item) => (
                           <li key={item}>
-                            <Check size={14} aria-hidden="true" />
+                            <Icon name="tick" size={14} aria-hidden="true" />
                             {item}
                           </li>
                         ))}
@@ -1201,7 +1188,7 @@ function Result({
       <div className={styles.resultBody}>
         <p className={styles.ready}>
           <span aria-hidden="true">
-            <Check size={14} />
+            <Icon name="tick" size={14} />
           </span>
           Plan ready
         </p>
@@ -1270,7 +1257,7 @@ function SavePlan({ onBack }: { onBack: () => void }) {
             {busy === "google" ? "Connecting…" : "Continue with Google"}
           </button>
           <Link href={ROUTES.signup} className={styles.saveOption}>
-            <Mail size={20} aria-hidden="true" />
+            <Icon name="shareEmail" size={20} aria-hidden="true" />
             Continue with email
           </Link>
           <Link href={ROUTES.home} className={styles.saveGuest}>

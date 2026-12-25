@@ -27,6 +27,12 @@ const SUGGESTIONS = [
   "Something nearby I can grab in 15 minutes",
   "Lower carb lunch",
 ];
+/** The mark beside each suggestion, in the same order. */
+const SUGGESTION_ART = [
+  { icon: "categoryDinner", tone: "bg-[#FFF0E3] text-[#A7440A]" },
+  { icon: "location", tone: "bg-navy-soft text-brand-navy" },
+  { icon: "leaf", tone: "bg-[#E3F6F1] text-[#007A7A]" },
+] as const;
 
 /** What a free-text query asks for: loose words plus numeric / dietary limits. */
 interface Parsed {
@@ -430,7 +436,7 @@ export function SearchScreen() {
             <section aria-label="Try asking" className="mt-3">
               <h2 className="eyebrow flex min-h-11 items-center text-[0.75rem]">Try asking</h2>
               <div className="flex flex-col gap-2">
-                {SUGGESTIONS.map((sg) => (
+                {SUGGESTIONS.map((sg, i) => (
                   <button
                     key={sg}
                     type="button"
@@ -442,9 +448,9 @@ export function SearchScreen() {
                   >
                     <span
                       aria-hidden
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-soft"
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${SUGGESTION_ART[i].tone}`}
                     >
-                      <Icon name="sparkles" size={16} color="var(--color-primary)" />
+                      <Icon name={SUGGESTION_ART[i].icon} size={21} />
                     </span>
                     <span className="min-w-0 flex-1 text-[0.875rem] type-item-title text-text-primary">
                       {sg}

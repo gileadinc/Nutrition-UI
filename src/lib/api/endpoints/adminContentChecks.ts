@@ -58,3 +58,7 @@ export const recipesByStepStatus = (status: RecipeStepsStatus, page: number) =>
 /** Writes steps with AI and saves them as `needs_review`; approved steps are never touched. */
 export const generateRecipeSteps = (ids: string[]) =>
   apiClient.post<Report>("/api/admin/recipes/steps/generate", { ids, dryRun: false }, { headers: authHeader(), timeoutMs: 300000 });
+
+/** Puts back the steps from before the AI wrote them, only where nobody has reviewed them. No `ids` means all of them. */
+export const undoRecipeSteps = (body: { ids?: string[]; dryRun: boolean }) =>
+  apiClient.post<Report>("/api/admin/recipes/steps/undo", body, { headers: authHeader(), timeoutMs: 300000 });

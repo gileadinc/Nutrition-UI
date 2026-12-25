@@ -315,7 +315,8 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
   const original = listOf(review?.original);
   const notes = listOf(review?.notes);
   const [text, setText] = useState(saved);
-  const [busy, setBusy] = useState<"" | "approve" | "write">("");
+  const [busy, setBusy] = useState<"" | "approve" | "write" | "undo">("");
+  const [confirmingUndo, setConfirmingUndo] = useState(false);
   const steps = text.split("\n").map((s) => s.trim()).filter(Boolean);
 
   async function approve() {
@@ -329,6 +330,20 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
     } catch (error) {
       toast.error(getErrorMessage(error));
       setBusy("");
+    }
+  }
+
+  async function undo() {
+    setBusy("undo");
+    try {
+      await adminChecksApi.undoRecipeSteps({ ids: [recipe.id], dryRun: false });
+      toast.success("AI steps undone");
+      onSaved();
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      setBusy("");
+      setConfirmingUndo(false);
     }
   }
 
@@ -370,6 +385,12 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
         {steps.length ? `${steps.length} steps` : "No steps yet. If AI can’t write them from this recipe’s data, type them here."}
       </p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
+        {/* Only AI-written steps still waiting for review carry what was there before. */}
+        {recipe.stepsStatus === "needs_review" && review && (
+          <Button variant="secondary" className="mr-auto" disabled={!!busy} onClick={() => setConfirmingUndo(true)}>
+            Undo AI steps
+          </Button>
+        )}
         {!saved && (
           <Button variant="secondary" loading={busy === "write"} disabled={!!busy} onClick={() => void write()}>
             Write steps with AI
@@ -379,6 +400,21 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
           Approve steps
         </Button>
       </div>
+      {confirmingUndo && (
+        <Dialog title="Undo AI steps?" role="alertdialog" onClose={() => setConfirmingUndo(false)}>
+          <p className="text-sm text-text-secondary">
+            The AI’s steps are removed and {original.length ? "the steps from before come back" : "the recipe is left with no steps, as it was before"}.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmingUndo(false)}>
+              Cancel
+            </Button>
+            <Button loading={busy === "undo"} onClick={() => void undo()}>
+              Undo steps
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }
@@ -468,6 +504,10 @@ export function ContentChecks() {
             Recipe steps
           </h2>
           <p className="text-xs text-text-secondary">Steps to review already show in the app. Check them against the ingredients, then approve.</p>
+        </div>
+        <div>
+          <p className="mb-2 text-xs text-text-secondary">Undo removes every AI-written step nobody has reviewed yet.</p>
+          <Job name="Undo" run={(dryRun) => adminChecksApi.undoRecipeSteps({ dryRun })} onSaved={reload} />
         </div>
         <div>
           <div className="mb-2 flex flex-wrap gap-2">

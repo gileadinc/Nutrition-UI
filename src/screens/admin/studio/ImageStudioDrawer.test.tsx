@@ -151,4 +151,24 @@ describe("ImageStudioDrawer", () => {
     await waitFor(() => expect(onUse).toHaveBeenCalledWith({ imageUrl: "https://cdn.test/final.jpg", filename: expect.any(String) }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("sends the chosen options with a conversation turn and shows a reply that has no image", async () => {
+    images.chat.mockResolvedValue({ sessionId: "s1", turnIndex: 0, assistantReply: "Which sauce do you mean?" });
+    render(<ImageStudioDrawer open onClose={() => {}} seed={{ title: "Lentil soup", kind: "recipe", entityId: "r1" }} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /model and studio options/i }));
+    await user.click(screen.getByRole("radio", { name: /Conversation/ }));
+    await user.selectOptions(screen.getByLabelText("Each change"), "edit");
+    await user.selectOptions(screen.getByLabelText("Shape"), "4:5");
+    await user.selectOptions(screen.getByLabelText(/^Camera angle/), "overhead_90deg");
+    const box = screen.getByRole("textbox", { name: "Ask for a change" });
+    await user.clear(box);
+    await user.type(box, "Add the sauce{Enter}");
+
+    expect(images.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Add the sauce", entityId: "r1", assetType: "dish_hero", mode: "edit", aspectRatio: "4:5", cameraAngle: "overhead_90deg" }),
+    );
+    expect(await screen.findByText("Which sauce do you mean?")).toBeInTheDocument();
+    expect(screen.queryByText("No image came back for this turn.")).toBeNull();
+  });
 });

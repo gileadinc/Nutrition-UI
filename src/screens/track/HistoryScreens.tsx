@@ -735,6 +735,18 @@ function Finding({
   );
 }
 
+/** Water's share of the goal, drawn as a filling glass in place of a ring. */
+function WaterGlass({ share, accent }: { share: number; accent: string }) {
+  const top = 64 - Math.min(1, Math.max(0, share)) * 54;
+  const inset = (top - 10) / 9;
+  return (
+    <svg aria-hidden className="absolute inset-0 size-full" viewBox="0 0 72 72">
+      <path d={`M${8 + inset} ${top} H${64 - inset} L58 64 H14 Z`} fill={accent} opacity=".22" />
+      <path d="M8 9H64L58 62Q58 65 54 65H18Q14 65 14 62Z" fill="none" stroke={accent} strokeWidth="3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** One metric over the period: the average, its goal and a dot for each day. */
 function MetricTile({
   metric,
@@ -780,22 +792,26 @@ function MetricTile({
         </span>
         <span className="flex items-center gap-3">
           <span className="relative flex size-[72px] shrink-0 items-center justify-center">
-            <svg viewBox="0 0 72 72" aria-hidden className="absolute inset-0 size-full -rotate-90 overflow-visible">
-              <circle cx="36" cy="36" r="32" fill="none" stroke={metric.accent} strokeOpacity=".16" strokeWidth="7" />
-              {share > 0 && (
-                <circle
-                  cx="36"
-                  cy="36"
-                  r="32"
-                  pathLength="100"
-                  fill="none"
-                  stroke={metric.accent}
-                  strokeWidth="7"
-                  strokeLinecap={share >= 1 ? "butt" : "round"}
-                  strokeDasharray={`${Math.min(100, share * 100)} 100`}
-                />
-              )}
-            </svg>
+            {metric.label === "Water" ? (
+              <WaterGlass share={share} accent={metric.accent} />
+            ) : (
+              <svg viewBox="0 0 72 72" aria-hidden className="absolute inset-0 size-full -rotate-90 overflow-visible">
+                <circle cx="36" cy="36" r="32" fill="none" stroke={metric.accent} strokeOpacity=".16" strokeWidth="7" />
+                {share > 0 && (
+                  <circle
+                    cx="36"
+                    cy="36"
+                    r="32"
+                    pathLength="100"
+                    fill="none"
+                    stroke={metric.accent}
+                    strokeWidth="7"
+                    strokeLinecap={share >= 1 ? "butt" : "round"}
+                    strokeDasharray={`${Math.min(100, share * 100)} 100`}
+                  />
+                )}
+              </svg>
+            )}
             <span className="text-[0.875rem] type-item-title text-text-primary">
               {recorded.length ? `${Math.round(share * 100)}%` : "—"}
             </span>
@@ -808,7 +824,8 @@ function MetricTile({
             <span className="block">{`Goal ${fmt(goal)} ${metric.unit}`}</span>
           </span>
         </span>
-        <span aria-hidden className="flex h-3 items-center overflow-hidden">
+        {/* The glass already says how full the day was, so water has no dot row. */}
+        <span aria-hidden className={cn("flex h-3 items-center overflow-hidden", metric.label === "Water" && "hidden")}>
           {days.map((d) => (
             <span key={d.date} className="flex min-w-0 flex-1 justify-center">
               <span

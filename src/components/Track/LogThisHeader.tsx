@@ -43,9 +43,11 @@ export function LogThisHeader({
               <Link
                 to="/track/insights"
                 aria-label="Insights"
-                className="flex size-11 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus md:w-auto md:px-4"
+                className="flex size-11 items-center justify-center gap-2 rounded-full text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus md:w-auto md:border md:border-border-default md:bg-white md:px-4"
               >
-                <Icon name="tabTrack" size={16} color="currentColor" />
+                <span className="flex size-8 items-center justify-center rounded-full border border-border-default bg-white md:contents">
+                  <Icon name="tabTrack" size={16} color="currentColor" />
+                </span>
                 <span className="hidden text-sm type-button md:inline">Insights</span>
               </Link>
               <CustomizeButton recorded={recorded} />

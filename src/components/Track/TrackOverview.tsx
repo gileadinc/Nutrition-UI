@@ -1015,16 +1015,18 @@ export function CustomizeButton({ recorded }: { recorded: boolean }) {
         onClick={() => setOpen(true)}
         aria-label={`Customize overview, ${keys.size} ${keys.size === 1 ? "metric" : "metrics"} selected, ${count} recorded`}
         className={cn(
-          "relative flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border-default bg-white text-[13px] type-button text-primary transition-colors hover:bg-navy-soft md:w-auto md:px-4",
+          "relative flex size-11 shrink-0 items-center justify-center gap-2 rounded-full text-[13px] type-button text-primary transition-colors hover:bg-navy-soft md:w-auto md:border md:border-border-default md:bg-white md:px-4",
           count > 0 && "md:border-brand-navy md:bg-brand-navy md:text-white md:hover:bg-primary-hover",
         )}
       >
-        <Icon name="filterSliders" size={16} color="currentColor" />
+        <span className="flex size-8 items-center justify-center rounded-full border border-border-default bg-white md:contents">
+          <Icon name="filterSliders" size={16} color="currentColor" />
+        </span>
         <span className="hidden text-sm md:inline">Customize</span>
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-white md:static md:h-auto md:min-w-5 md:bg-white md:px-1.5 md:py-0.5 md:text-[11px] md:text-brand-navy"
+            className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-white md:static md:h-auto md:min-w-5 md:bg-white md:px-1.5 md:py-0.5 md:text-[11px] md:text-brand-navy"
           >
             {count}
           </span>
