@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Collections";
 import { adminApi, adminChecksApi, getErrorMessage, type AdminItem } from "@/lib/api";
-import type { OrderScriptStatus, RecipeStepsStatus, Report, ReviewKind } from "@/lib/api/endpoints/adminContentChecks";
+import type { AllergenStatus, OrderScriptStatus, RecipeStepsStatus, Report, ReviewKind } from "@/lib/api/endpoints/adminContentChecks";
 import type { AllergenInfo, AllergenKey } from "@/lib/api/models";
 import { useApiResource } from "@/lib/hooks";
 import { toast } from "@/lib/store/toast";
@@ -200,7 +200,7 @@ function AllergenForm({ kind, item, onClose, onSaved }: { kind: ReviewKind; item
       {group("May contain", mayContain, setMayContain, contains, setContains)}
       <label className="block text-xs font-semibold text-text-primary">
         Notes
-        <textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
+        <textarea rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
       </label>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button variant="secondary" loading={busy === "needs_review"} disabled={!!busy} onClick={() => void save("needs_review")}>
@@ -247,11 +247,13 @@ function OrderStepsForm({ item, onSaved }: { item: AdminItem; onSaved: () => voi
   const [busy, setBusy] = useState(false);
   const steps = text.split("\n").map((s) => s.trim()).filter(Boolean);
 
-  async function approve() {
+  const tooLong = steps.length > 30 || steps.some((s) => s.length > 300);
+
+  async function save(status: "approved" | "needs_review") {
     setBusy(true);
     try {
-      await adminChecksApi.saveOrderScript(item.id, { orderScript: steps, orderScriptStatus: "approved", orderScriptNotes: notes.trim() || undefined });
-      toast.success("Order steps approved");
+      await adminChecksApi.saveOrderScript(item.id, { orderScript: steps, orderScriptStatus: status, orderScriptNotes: notes.trim() || undefined });
+      toast.success(status === "approved" ? "Order steps approved" : "Saved, still needs review");
       onSaved();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -287,13 +289,20 @@ function OrderStepsForm({ item, onSaved }: { item: AdminItem; onSaved: () => voi
       </div>
       <label className="mt-4 block text-xs font-semibold text-text-primary">
         Notes (optional)
-        <input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
+        <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
       </label>
       <div className="mt-5 flex items-center justify-between gap-2">
-        <p className="text-[11px] text-text-secondary">{steps.length ? `${steps.length} steps` : "Saving with no steps removes them."}</p>
-        <Button loading={busy} disabled={!steps.length && !saved.length} onClick={() => void approve()}>
-          Approve steps
-        </Button>
+        <p className={cn("text-[11px]", tooLong ? "text-error-ink" : "text-text-secondary")}>
+          {tooLong ? "Up to 30 steps, each up to 300 characters." : steps.length ? `${steps.length} steps` : "Saving with no steps removes them."}
+        </p>
+        <span className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={busy || tooLong || !steps.length} onClick={() => void save("needs_review")}>
+            Save as needs review
+          </Button>
+          <Button loading={busy} disabled={tooLong || (!steps.length && !saved.length)} onClick={() => void save("approved")}>
+            Approve steps
+          </Button>
+        </span>
       </div>
     </>
   );
@@ -317,16 +326,22 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
   const original = listOf(review?.original);
   const notes = listOf(review?.notes);
   const [text, setText] = useState(saved);
-  const [busy, setBusy] = useState<"" | "approve" | "write" | "undo">("");
+  const [stepsNotes, setStepsNotes] = useState("");
+  const [busy, setBusy] = useState<"" | "approve" | "keep" | "write" | "undo">("");
   const [confirmingUndo, setConfirmingUndo] = useState(false);
+  const [confirmingWrite, setConfirmingWrite] = useState(false);
   const steps = text.split("\n").map((s) => s.trim()).filter(Boolean);
 
-  async function approve() {
-    setBusy("approve");
+  async function save(stepsStatus: "approved" | "needs_review") {
+    setBusy(stepsStatus === "approved" ? "approve" : "keep");
     try {
-      // Steps go only when edited, so approving never replaces what the server holds.
-      await adminApi.update("recipes", recipe.id, text === saved ? { stepsStatus: "approved" } : { stepsStatus: "approved", steps });
-      toast.success("Recipe steps approved");
+      // Steps go only when edited, so saving never replaces what the server holds.
+      await adminApi.update("recipes", recipe.id, {
+        stepsStatus,
+        ...(text === saved ? {} : { steps }),
+        ...(stepsNotes.trim() ? { stepsNotes: stepsNotes.trim() } : {}),
+      });
+      toast.success(stepsStatus === "approved" ? "Recipe steps approved" : "Saved, still needs review");
       onSaved();
       onClose();
     } catch (error) {
@@ -350,6 +365,7 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
   }
 
   async function write() {
+    setConfirmingWrite(false);
     setBusy("write");
     try {
       const item = (await adminChecksApi.generateRecipeSteps([recipe.id]))?.items?.[0];
@@ -377,7 +393,7 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
       )}
       {original.length > 0 && (
         <details className="mb-3 text-xs text-text-secondary">
-          <summary className="cursor-pointer font-semibold text-brand-navy">Steps before</summary>
+          <summary className="cursor-pointer font-semibold text-brand-navy">Before AI</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
             {original.map((s, i) => (
               <li key={i}>{s}</li>
@@ -392,6 +408,10 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
       <p className="mt-2 text-[11px] text-text-secondary">
         {steps.length ? `${steps.length} steps` : "No steps yet. If AI can’t write them from this recipe’s data, type them here."}
       </p>
+      <label className="mt-3 block text-xs font-semibold text-text-primary">
+        Notes (optional)
+        <input value={stepsNotes} maxLength={1000} onChange={(e) => setStepsNotes(e.target.value)} className={cn(FIELD, "mt-1")} />
+      </label>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {/* Only AI-written steps still waiting for review carry what was there before. */}
         {recipe.stepsStatus === "needs_review" && review && (
@@ -400,14 +420,28 @@ function RecipeStepsForm({ recipe, onRewritten, onClose, onSaved }: { recipe: Ad
           </Button>
         )}
         {!saved && (
-          <Button variant="secondary" loading={busy === "write"} disabled={!!busy} onClick={() => void write()}>
+          <Button variant="secondary" loading={busy === "write"} disabled={!!busy} onClick={() => setConfirmingWrite(true)}>
             Write steps with AI
           </Button>
         )}
-        <Button loading={busy === "approve"} disabled={!!busy || !steps.length} onClick={() => void approve()}>
+        <Button variant="secondary" loading={busy === "keep"} disabled={!!busy || !steps.length} onClick={() => void save("needs_review")}>
+          Save as needs review
+        </Button>
+        <Button loading={busy === "approve"} disabled={!!busy || !steps.length} onClick={() => void save("approved")}>
           Approve steps
         </Button>
       </div>
+      {confirmingWrite && (
+        <Dialog title="Write steps with AI?" role="alertdialog" onClose={() => setConfirmingWrite(false)}>
+          <p className="text-sm text-text-secondary">The steps are saved to this recipe straight away, marked as needing review.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmingWrite(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => void write()}>Write them</Button>
+          </div>
+        </Dialog>
+      )}
       {confirmingUndo && (
         <Dialog title="Undo AI steps?" role="alertdialog" onClose={() => setConfirmingUndo(false)}>
           <p className="text-sm text-text-secondary">
@@ -462,9 +496,32 @@ function RecipeStepsDialog({ item, onClose, onSaved }: RecipeStepsProps) {
   );
 }
 
+const ALLERGEN_FILTERS: [AllergenStatus, string][] = [
+  ["needs_review", "To review"],
+  ["unknown", "No data"],
+  ["verified", "Verified"],
+];
+
+/** The recipe and Fast Hack editors' allergen flags, saved on their own. */
+export function AllergenCard({ kind, item }: { kind: ReviewKind; item: AdminItem }) {
+  const status = (item.allergens as AllergenInfo | undefined)?.status ?? "unknown";
+  return (
+    <section aria-labelledby="allergen-card-title" className={CARD}>
+      <h2 id="allergen-card-title" className="text-[15px] type-display text-brand-navy">
+        Allergens
+      </h2>
+      <p className="mb-3 text-xs text-text-secondary">
+        {status === "verified" ? "Verified." : status === "needs_review" ? "Needs review: the app says these are not yet checked." : "Not checked yet."}
+      </p>
+      <AllergenForm kind={kind} item={item} onClose={() => {}} onSaved={() => {}} />
+    </section>
+  );
+}
+
 /** Allergen flags, recipe steps and Fast Hack order steps: run the server's jobs and work through what needs a person. */
 export function ContentChecks() {
   const [kind, setKind] = useState<ReviewKind>("recipes");
+  const [allergenStatus, setAllergenStatus] = useState<AllergenStatus>("needs_review");
   const [stepStatus, setStepStatus] = useState<OrderScriptStatus>("needs_review");
   const [recipeStatus, setRecipeStatus] = useState<RecipeStepsStatus>("needs_review");
   const [recipeItem, setRecipeItem] = useState<AdminItem | null>(null);
@@ -505,7 +562,14 @@ export function ContentChecks() {
               Fast Hacks
             </Chip>
           </div>
-          <ReviewList key={`${kind}-${version}`} label="Allergens needing review" deps={[kind, version]} load={(page) => adminChecksApi.needingAllergenReview(kind, page)} onOpen={setAllergenItem} />
+          <div role="group" aria-label="Allergen status" className="mb-2 flex flex-wrap gap-2">
+            {ALLERGEN_FILTERS.map(([value, label]) => (
+              <Chip key={value} on={allergenStatus === value} onClick={() => setAllergenStatus(value)}>
+                {label}
+              </Chip>
+            ))}
+          </div>
+          <ReviewList key={`${kind}-${allergenStatus}-${version}`} label="Allergens needing review" deps={[kind, allergenStatus, version]} load={(page) => adminChecksApi.needingAllergenReview(kind, page, allergenStatus)} onOpen={setAllergenItem} />
         </div>
       </section>
 
@@ -524,6 +588,9 @@ export function ContentChecks() {
           <div className="mb-2 flex flex-wrap gap-2">
             <Chip on={recipeStatus === "needs_review"} onClick={() => setRecipeStatus("needs_review")}>
               Steps to review
+            </Chip>
+            <Chip on={recipeStatus === "unreviewed"} onClick={() => setRecipeStatus("unreviewed")}>
+              Never reviewed
             </Chip>
             <Chip on={recipeStatus === "missing"} onClick={() => setRecipeStatus("missing")}>
               Missing steps

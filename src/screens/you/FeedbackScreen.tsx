@@ -6,13 +6,15 @@ import { Icon } from "@/components/Icon";
 import { PrimaryButton } from "@/components/Button";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { SUPPORT_EMAIL } from "@/screens/public/PublicPageFrame";
-import { feedbackApi, getErrorMessage, type FeedbackCategory } from "@/lib/api";
+import { ApiError, feedbackApi, getErrorMessage, type FeedbackCategory } from "@/lib/api";
 import { useSession } from "@/lib/auth/useSession";
 import { useApiResource } from "@/lib/hooks";
 
 const CATEGORIES = [
   { value: "idea", label: "An idea" },
   { value: "bug", label: "A problem" },
+  { value: "content", label: "Recipes & hacks" },
+  { value: "praise", label: "Praise" },
   { value: "other", label: "General" },
 ] as const satisfies readonly { value: FeedbackCategory; label: string }[];
 type Category = (typeof CATEGORIES)[number]["value"];
@@ -77,9 +79,14 @@ export function FeedbackScreen() {
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<{ category?: string; message?: string }>({});
   const [sent, setSent] = useState(false);
-  const signedIn = Boolean(useSession().accessToken);
+  const session = useSession();
+  const signedIn = Boolean(session.accessToken);
   const [consent, setConsent] = useState(false);
-  const [email, setEmail] = useState("");
+  // Starts as the account's email until the person types another.
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? session.email ?? "";
+  const [phone, setPhone] = useState("");
+  const [rating, setRating] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const firstCategory = useRef<HTMLInputElement>(null);
@@ -102,12 +109,18 @@ export function FeedbackScreen() {
           message: message.trim(),
           category,
           screen: "feedback",
+          ...(rating ? { rating } : {}),
           followUpConsent: consent,
           ...(consent && email.trim() ? { contactEmail: email.trim() } : {}),
+          ...(consent && phone.trim() ? { contactPhone: phone.trim() } : {}),
         });
         setSent(true);
       } catch (err) {
-        setFailure(getErrorMessage(err));
+        setFailure(
+          err instanceof ApiError && err.code === "CONTACT_REQUIRED"
+            ? "Add an email or phone so we can contact you."
+            : getErrorMessage(err),
+        );
       }
       setBusy(false);
       return;
@@ -170,7 +183,9 @@ export function FeedbackScreen() {
               setCategory(null);
               setMessage("");
               setConsent(false);
-              setEmail("");
+              setEmail(null);
+              setPhone("");
+              setRating(null);
             }}
           />
         </section>
@@ -251,17 +266,53 @@ export function FeedbackScreen() {
           </div>
           {signedIn && (
             <div className="mt-4">
+              <fieldset className="mb-3">
+                <legend className="text-sm type-section-title text-brand-navy">
+                  Rating (optional)
+                </legend>
+                <div className="mt-1 flex gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-label={`${n} out of 5`}
+                      aria-pressed={rating === n}
+                      // Pressing the chosen number again clears it.
+                      onClick={() => setRating(rating === n ? null : n)}
+                      className={cn(
+                        "flex size-11 items-center justify-center rounded-xl border text-sm type-button-secondary",
+                        rating === n
+                          ? "border-brand-navy bg-navy-soft text-brand-navy"
+                          : "border-border-default bg-white text-text-secondary",
+                      )}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm type-meta text-text-primary">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-brand-navy" />
                 You can contact me about this feedback.
               </label>
               {consent && (
                 <label className="mt-2 block text-xs type-meta text-text-secondary">
-                  Contact email (leave blank to use your account email)
+                  Contact email
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:outline-2 focus:outline-offset-2 focus:outline-focus"
+                  />
+                </label>
+              )}
+              {consent && (
+                <label className="mt-2 block text-xs type-meta text-text-secondary">
+                  Phone (optional)
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                     className="mt-1 min-h-11 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:outline-2 focus:outline-offset-2 focus:outline-focus"
                   />
                 </label>

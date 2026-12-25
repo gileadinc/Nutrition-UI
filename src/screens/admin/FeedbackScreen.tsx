@@ -141,6 +141,7 @@ export function FeedbackScreen() {
   const [category, setCategory] = useState<FeedbackCategory | "All">("All");
   const [platform, setPlatform] = useState<Platform | "All">("All");
   const [status, setStatus] = useState<FeedbackStatus | "All">("All");
+  const [contactOnly, setContactOnly] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const needle = query.trim().toLowerCase();
   const filtered = items.filter(
@@ -148,6 +149,7 @@ export function FeedbackScreen() {
       (category === "All" || i.category === category) &&
       (platform === "All" || platformOf(i) === platform) &&
       (status === "All" || i.status === status) &&
+      (!contactOnly || i.followUp.consent) &&
       (!needle || i.message.toLowerCase().includes(needle)),
   );
   // The detail always belongs to the visible list.
@@ -218,6 +220,10 @@ export function FeedbackScreen() {
             <Field label="Search feedback">
               <Input type="search" placeholder="Search text" value={query} onChange={(e) => setQuery(e.target.value)} />
             </Field>
+            <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2 text-[12px] text-text-primary">
+              <input type="checkbox" checked={contactOnly} onChange={(e) => setContactOnly(e.target.checked)} className="size-4 accent-brand-navy" />
+              Only people we can contact
+            </label>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Field label="Category filter">
                 <Select value={category} onChange={(e) => setCategory(e.target.value as FeedbackCategory | "All")}>
@@ -270,6 +276,8 @@ export function FeedbackScreen() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[11px] text-text-secondary">
                         {CATEGORY[item.category]?.label} · {platformOf(item)} · {day(item.createdAt)}
+                        {item.rating ? ` · ${item.rating} of 5` : ""}
+                        {item.followUp.consent ? " · Can contact" : ""}
                       </span>
                       <span className="mt-0.5 block truncate text-[13px] font-semibold text-text-primary">{item.message}</span>
                     </span>

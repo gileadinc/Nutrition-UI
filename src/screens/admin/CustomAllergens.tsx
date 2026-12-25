@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { adminChecksApi, getErrorMessage } from "@/lib/api";
+import { Dialog } from "@/components/Collections";
 import { useApiResource } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { Button, Field, Input } from "./primitives";
@@ -13,6 +14,7 @@ export function CustomAllergens() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
 
   /** Runs one change and reloads the list; a refusal (such as a repeated name) shows under the field. */
   async function change(run: () => Promise<unknown>, done?: () => void) {
@@ -73,12 +75,31 @@ export function CustomAllergens() {
           {res.data.map((x) => (
             <li key={x.id} className="inline-flex items-center gap-2 rounded-full border border-border-default py-1 pl-3 pr-1 text-xs text-text-primary">
               {x.name}
-              <button type="button" disabled={busy} aria-label={`Remove ${x.name}`} onClick={() => void change(() => adminChecksApi.removeCustomAllergen(x.id))} className="grid size-6 place-items-center rounded-full hover:bg-navy-soft">
+              <button type="button" disabled={busy} aria-label={`Remove ${x.name}`} onClick={() => setRemoving(x)} className="grid size-6 place-items-center rounded-full hover:bg-navy-soft">
                 ×
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {removing && (
+        <Dialog title={`Remove ${removing.name}?`} role="alertdialog" onClose={() => setRemoving(null)}>
+          <p className="text-sm text-text-secondary">It is removed from the list for every admin.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                const { id } = removing;
+                setRemoving(null);
+                void change(() => adminChecksApi.removeCustomAllergen(id));
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        </Dialog>
       )}
     </section>
   );

@@ -10,8 +10,8 @@ describe("AllergenPanel", () => {
         userAllergies={["Dairy"]}
       />,
     );
-    expect(screen.getByText("Contains milk, wheat")).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent(/allergy in your profile.+May contain egg/);
+    expect(screen.getByText("Contains: Milk, Wheat")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(/allergy in your profile.+May contain: Egg/);
   });
 
   it("marks unreviewed allergens as not verified", () => {
@@ -21,8 +21,13 @@ describe("AllergenPanel", () => {
         userAllergies={[]}
       />,
     );
-    expect(screen.getByText("May contain tree nuts, egg")).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("Not verified");
+    expect(screen.getByText("Contains: Tree nuts (not yet checked by our team)")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("May contain: Egg");
+  });
+
+  it("warns about what the server says conflicts with the person's profile", () => {
+    render(<AllergenPanel allergens={null} userAllergies={[]} conflicts={["dairy"]} />);
+    expect(screen.getByRole("note")).toHaveTextContent("Conflicts with your allergies or diet: dairy");
   });
 
   it.each([null, { status: "unknown" as const, contains: [], mayContain: [] }])(

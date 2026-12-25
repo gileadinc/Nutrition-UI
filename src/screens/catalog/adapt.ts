@@ -44,6 +44,7 @@ export interface RecipeVM {
   /** Set by the backend when the allergy/diet filter applied; `limited` = not every ingredient could be checked. */
   dietaryCheck: DietaryCheck | null;
   allergens: AllergenInfo | null;
+  dietaryConflicts: string[];
 }
 
 const checkOf = (v: unknown): DietaryCheck | null =>
@@ -92,11 +93,13 @@ export function toRecipeVM(r: Recipe): RecipeVM {
     ratingCount: num(r.ratingCount),
     dietaryCheck: checkOf(r.dietaryCheck),
     allergens: r.allergens ?? null,
+    dietaryConflicts: r.dietaryConflicts ?? [],
   };
 }
 
 export interface HackVM {
   allergens: AllergenInfo | null;
+  dietaryConflicts: string[];
   id: string;
   title: string;
   image: string;
@@ -189,6 +192,7 @@ export function toHackVM(h: FastHack, menu?: MenuItem | null): HackVM {
     usual: usualOf(h),
     dietaryCheck: checkOf(h.dietaryCheck) ?? checkOf(menu?.dietaryCheck),
     allergens: h.allergens ?? null,
+    dietaryConflicts: h.dietaryConflicts ?? [],
   };
 }
 

@@ -42,8 +42,10 @@ export async function saveAllergens(
   }
 }
 
-export const needingAllergenReview = (kind: ReviewKind, page: number) =>
-  apiClient.get<Paginated<AdminItem>>(`/api/admin/${kind}${toQuery({ allergenStatus: "needs_review", page, limit: 20 })}`, {
+export type AllergenStatus = AllergenInfo["status"];
+
+export const needingAllergenReview = (kind: ReviewKind, page: number, allergenStatus: AllergenStatus = "needs_review") =>
+  apiClient.get<Paginated<AdminItem>>(`/api/admin/${kind}${toQuery({ allergenStatus, page, limit: 20 })}`, {
     headers: authHeader(),
   });
 
@@ -54,10 +56,10 @@ export const hacksByStepStatus = (status: OrderScriptStatus, page: number) =>
     headers: authHeader(),
   });
 
-export const saveOrderScript = (id: string, body: { orderScript: string[]; orderScriptStatus: "approved"; orderScriptNotes?: string }) =>
+export const saveOrderScript = (id: string, body: { orderScript: string[]; orderScriptStatus: "approved" | "needs_review"; orderScriptNotes?: string }) =>
   apiClient.patch<AdminItem>(`/api/admin/fast-hacks/${encodeURIComponent(id)}`, body, { headers: authHeader() });
 
-export type RecipeStepsStatus = "needs_review" | "missing" | "incomplete";
+export type RecipeStepsStatus = "needs_review" | "unreviewed" | "missing" | "incomplete";
 
 export const recipesByStepStatus = (status: RecipeStepsStatus, page: number) =>
   apiClient.get<Paginated<AdminItem>>(`/api/admin/recipes${toQuery({ stepsStatus: status, page, limit: 20 })}`, {

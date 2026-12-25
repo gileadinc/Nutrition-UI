@@ -16,40 +16,51 @@ const ALLERGENS: Record<AllergenKey, { label: string; profile: string }> = {
   sesame: { label: "sesame", profile: ALLERGEN.sesame },
 };
 
-const names = (keys: AllergenKey[]) => keys.map((k) => ALLERGENS[k]?.label ?? k).join(", ");
+const names = (keys: AllergenKey[]) =>
+  keys
+    .map((k) => ALLERGENS[k]?.label ?? k)
+    .map((n) => n.charAt(0).toUpperCase() + n.slice(1))
+    .join(", ");
 
 /**
  * What the backend knows about an item's allergens. Only `verified` is stated as fact, and
  * nothing here ever reads as "allergen-free" when the data is missing or unchecked.
+ * `conflicts` is the server's `dietaryConflicts` for the signed-in person.
  */
 export function AllergenPanel({
   allergens,
   userAllergies,
+  conflicts = [],
+  checkWith = "the label",
 }: {
   allergens: AllergenInfo | null;
   userAllergies: string[];
+  conflicts?: string[];
+  checkWith?: "the label" | "the restaurant";
 }) {
   const status = allergens?.status ?? "unknown";
   const contains = allergens?.contains ?? [];
   const mayContain = (allergens?.mayContain ?? []).filter((k) => !contains.includes(k));
   const listed = [...contains, ...mayContain];
-  const mine =
+  const listsMine =
     status !== "unknown" && listed.some((k) => userAllergies.includes(ALLERGENS[k]?.profile));
+  const mine = listsMine || conflicts.length > 0;
 
   let title: string;
-  let lines: string[];
+  const lines: string[] = [];
   if (status === "verified") {
-    title = contains.length ? `Contains ${names(contains)}` : "No major allergens listed";
-    lines = mayContain.length ? [`May contain ${names(mayContain)}.`] : [];
-    lines.push("Verified allergen information.");
+    title = contains.length ? `Contains: ${names(contains)}` : "No major allergens";
+    if (mayContain.length) lines.push(`May contain: ${names(mayContain)}.`);
   } else if (status === "needs_review" && listed.length) {
-    title = `May contain ${names(listed)}`;
-    lines = ["Not verified. Check the label or ask before you eat it."];
+    title = contains.length
+      ? `Contains: ${names(contains)} (not yet checked by our team)`
+      : `May contain: ${names(mayContain)} (not yet checked by our team)`;
+    if (contains.length && mayContain.length) lines.push(`May contain: ${names(mayContain)}.`);
   } else {
-    title =
-      status === "needs_review" ? "Allergens not verified" : "Allergen information not available";
-    lines = ["Don’t assume it is allergen-free. Check the label or ask before you eat it."];
+    title = "Allergens not checked yet";
+    lines.push("Don’t assume it is allergen-free.");
   }
+  lines.push(`Allergen information is a guide, not a guarantee. Check ${checkWith}.`);
 
   return (
     <div
@@ -75,7 +86,11 @@ export function AllergenPanel({
       <div>
         <p className="text-onb-body type-section-title text-text-primary">{title}</p>
         <p className="mt-1 text-[13px] leading-5 type-meta text-text-secondary">
-          {mine ? "Includes an allergy in your profile. " : ""}
+          {conflicts.length > 0
+            ? `Conflicts with your allergies or diet: ${conflicts.join(", ").replace(/_/g, " ")}. `
+            : listsMine
+              ? "Includes an allergy in your profile. "
+              : ""}
           {lines.join(" ")}
         </p>
       </div>

@@ -24,9 +24,11 @@ export interface FeedbackInput {
   message: string;
   category: FeedbackCategory;
   screen?: string;
+  rating?: number;
   followUpConsent: boolean;
   /** Only with consent; the account email is used when left out. */
   contactEmail?: string;
+  contactPhone?: string;
 }
 
 /** `X-Platform` saves where the feedback came from; the API's CORS preflight lists it. */

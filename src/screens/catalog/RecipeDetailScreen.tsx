@@ -195,7 +195,7 @@ export function RecipeDetailScreen() {
     <>
       <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
       {limited && <LimitedCheckNote />}
-      <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} />
+      <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
     </>
   );
 
@@ -212,7 +212,7 @@ export function RecipeDetailScreen() {
             ? undefined
             : [
                 { id: "ingredients", label: "Ingredients" },
-                { id: "method", label: "How to make it" },
+                ...(r.steps.length > 0 ? [{ id: "method", label: "How to make it" }] : []),
                 { id: "nutrition", label: "Nutrition" },
               ]
         }
@@ -279,7 +279,7 @@ export function RecipeDetailScreen() {
                 carbs={r.carbs}
                 fat={r.fat}
               />
-              <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} />
+              <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
               <DetailJumpSection id="ingredients">{phoneIngredients}</DetailJumpSection>
             </>
           )
@@ -328,7 +328,7 @@ export function RecipeDetailScreen() {
         {isDesktop ? (
           <>
             {notes}
-            <MethodPanel steps={r.steps} />
+            {r.steps.length > 0 && <MethodPanel steps={r.steps} />}
             <IngredientsPanel
               items={r.ingredients}
               action={
@@ -351,7 +351,7 @@ export function RecipeDetailScreen() {
         ) : (
           <>
             <DetailJumpSection id="method">
-              <StepCard steps={r.steps} />
+              {r.steps.length > 0 && <StepCard steps={r.steps} />}
               {surgeryNote}
             </DetailJumpSection>
             <DetailJumpSection id="nutrition">

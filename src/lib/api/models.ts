@@ -81,6 +81,8 @@ export interface Recipe {
   ratingCount?: number;
   dietaryCheck?: DietaryCheck;
   allergens?: AllergenInfo;
+  /** The signed-in person's allergies and diets this item conflicts with (one-item reads). */
+  dietaryConflicts?: string[];
 }
 
 export interface MenuItem {
@@ -134,6 +136,8 @@ export interface FastHack {
   orderScript?: string[];
   dietaryCheck?: DietaryCheck;
   allergens?: AllergenInfo;
+  /** The signed-in person's allergies and diets this item conflicts with (one-item reads). */
+  dietaryConflicts?: string[];
   [key: string]: unknown;
 }
 
