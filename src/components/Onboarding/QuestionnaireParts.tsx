@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
 import { useReducedMotion } from "@/lib/hooks";
@@ -26,7 +26,11 @@ export const D = {
 
 /* ----------------------------------------------------------------- frame */
 
-/** Padded canvas with a rounded photo card (crossfading between images) and the content column. */
+/**
+ * Brand panel and content column (forkthis-web `OnboardingSplitLayout`). Every quiz and plan screen
+ * shows the same navy "Healthy is hard. We made it easier." panel, contained so the rings are never
+ * cropped. `images` / `active` are kept for callers but no longer change the panel.
+ */
 export function QFrame({
   images,
   active,
@@ -36,27 +40,17 @@ export function QFrame({
   active: number;
   children: ReactNode;
 }) {
-  const reduced = useReducedMotion();
+  void images;
+  void active;
   return (
     <div className="grid min-h-dvh gap-2.5 rounded-[20px] bg-auth-canvas p-2.5 lg:grid-cols-[minmax(0,653fr)_minmax(0,751fr)]">
-      <aside
-        aria-hidden
-        className="relative hidden h-[min(30dvh,20rem)] overflow-hidden rounded-[20px] bg-surface-card md:block lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] lg:min-h-[32rem]"
-      >
-        {images.map((src, i) => (
-          <AppImage
-            key={src + i}
-            src={src}
-            alt=""
-            priority={i === active}
-            sizes="(min-width: 1024px) 47vw, 100vw"
-            className={cn(
-              "absolute inset-0 size-full object-cover",
-              !reduced && "transition-opacity duration-700",
-              i === active ? "opacity-100" : "opacity-0",
-            )}
-          />
-        ))}
+      <aside className="relative hidden h-[min(30dvh,20rem)] overflow-hidden rounded-[20px] bg-brand-panel md:block lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] lg:min-h-[32rem]">
+        <AppImage
+          src="/brand/quiz-brand-panel.svg"
+          alt="ForkThis! Healthy is hard. We made it easier."
+          priority
+          className="absolute inset-0 size-full object-contain"
+        />
       </aside>
       <div className="min-w-0">{children}</div>
     </div>
@@ -157,7 +151,7 @@ export function StepLayout({
           e.preventDefault();
           onSubmit();
         }}
-        className="flex min-h-[calc(100dvh-1.25rem)] items-center justify-center px-5 py-8 lg:px-10 lg:py-10"
+        className="flex min-h-[calc(100dvh-1.25rem)] items-start justify-center px-5 pb-32 pt-6 max-md:px-2.5 max-md:pb-24 max-md:pt-0.5 lg:items-center lg:px-10 lg:py-10"
       >
         <div
           data-testid="onboarding-column"
@@ -172,7 +166,7 @@ export function StepLayout({
           <main
             className={cn(
               "flex flex-1 flex-col overflow-x-clip",
-              first ? "pt-10" : reveal ? "justify-center py-10" : "pt-8",
+              first ? "pt-10 max-md:pt-6" : reveal ? "justify-center py-10" : "pt-8 max-md:pt-4",
             )}
           >
             <div
@@ -186,7 +180,9 @@ export function StepLayout({
           </main>
           <footer
             className={cn(
-              "mt-8 flex items-center gap-3 pb-[env(safe-area-inset-bottom)] [&>button]:rounded-full",
+              // Docked to the bottom of a phone screen, in the flow from lg.
+              "fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-[38rem] items-center gap-3 border-t border-border-divider bg-auth-canvas px-7 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 [&>button]:rounded-full",
+              "lg:static lg:mt-8 lg:max-w-none lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0",
               !first && "lg:mt-auto lg:pt-4",
             )}
           >
@@ -260,6 +256,44 @@ export function Caption({
   );
 }
 
+function WhyNote({ why }: { why: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      className="relative inline-flex md:hidden"
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label="Why we ask"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex h-11 w-9 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-navy"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-[26px] items-center justify-center rounded-full",
+            open ? "bg-primary text-white" : "bg-navy-soft text-primary",
+          )}
+        >
+          <Icon name="info" size={14} color="currentColor" />
+        </span>
+      </button>
+      {open && (
+        <span
+          role="note"
+          className="absolute right-0 top-full z-30 block w-[min(320px,calc(100vw-40px))] rounded-xl border border-border-default bg-white p-3.5 text-left"
+        >
+          <span className="block text-sm type-section-title text-primary">Why we ask</span>
+          <span className="mt-1 block text-sm leading-5 text-text-secondary">{why}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Heading({
   title,
   eyebrow,
@@ -268,6 +302,7 @@ export function Heading({
   size = "display",
   headingId,
   lineId,
+  compact = false,
 }: {
   title: string;
   eyebrow?: string;
@@ -276,10 +311,17 @@ export function Heading({
   size?: "display" | "chapter";
   headingId?: string;
   lineId?: string;
+  /** A question step: smaller title on phones, with "Why we ask" behind a button. */
+  compact?: boolean;
 }) {
   return (
     <div className="flex flex-col">
-      {eyebrow && <p className="onb-eyebrow">{eyebrow}</p>}
+      {(eyebrow || (compact && why)) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          {eyebrow && <p className="onb-eyebrow">{eyebrow}</p>}
+          {compact && why && <WhyNote key={why} why={why} />}
+        </div>
+      )}
       <h1
         id={headingId}
         tabIndex={-1}
@@ -287,6 +329,7 @@ export function Heading({
           "type-display text-brand-navy outline-none",
           eyebrow && D.eyebrow,
           size === "display" ? E.display : E.chapter,
+          compact && "max-md:text-[26px] max-md:leading-[1.15]",
         )}
       >
         {title}
@@ -295,7 +338,12 @@ export function Heading({
         <p
           id={lineId}
           data-testid="why-we-ask"
-          className={cn(D.line, "whitespace-pre-line text-text-secondary", E.body)}
+          className={cn(
+            D.line,
+            "whitespace-pre-line text-text-secondary",
+            E.body,
+            compact && "max-md:hidden",
+          )}
         >
           <span className="type-section-title text-text-primary">Why we ask:</span> {why}
         </p>

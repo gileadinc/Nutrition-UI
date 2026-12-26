@@ -6,11 +6,36 @@ import { Icon } from "@/components/Icon";
 import { SecondaryButton } from "@/components/Button";
 import { FormSection, ProfileLayout, Row, RowGroup } from "@/components/Track/ProfileParts";
 import { getErrorMessage, profileApi } from "@/lib/api";
-import { HELP } from "@/content";
 import { useNavigate } from "@/lib/nav";
 import { signOut, toast, useAppSession } from "@/lib/store";
 
-const FAQ = HELP.faq;
+/** forkthis-web's questions. The data answers describe this app, which keeps accounts on a server. */
+const FAQ = [
+  {
+    q: "How is my calorie target calculated?",
+    a: "We estimate what your body burns at rest from your height, weight and age (the Mifflin-St Jeor formula), multiply it by your activity level to get your TDEE, then adjust for your goal: −500kcal to lose weight, +500 to build muscle, −200 for body recomposition, and no change to maintain.",
+  },
+  {
+    q: "What do BMI and TDEE mean?",
+    a: "BMI (body mass index) compares weight to height; 18.5–24.9 is the standard healthy range, though it ignores muscle and frame. TDEE (total daily energy expenditure) is an estimate of the calories you burn in a day, including activity.",
+  },
+  {
+    q: "Can I rely on the allergy flags?",
+    a: "No — treat them as a prompt to check, not a guarantee. We flag dishes whose ingredient names match something you avoid, but we can't see allergen declarations or cross-contamination. Always check packaging and ask the restaurant.",
+  },
+  {
+    q: "Where is my data stored?",
+    a: "Your profile, saved items and logs are stored against your account so they follow you across devices. You can export or delete them below.",
+  },
+  {
+    q: "How do I reset my data?",
+    a: "You can remove logged entries one at a time in LogThis!. To remove everything, choose Delete account under Your data below; export it first if you want a copy.",
+  },
+  {
+    q: "Is this medical advice?",
+    a: "No. The numbers here are general estimates. Talk to a qualified clinician before changing your diet, especially around surgery or a medical condition.",
+  },
+];
 
 function Question({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
@@ -123,8 +148,18 @@ function YourData() {
 export function HelpSupportScreen() {
   const session = useAppSession();
   return (
-    <ProfileLayout title="Help & support" subtitle="Answers, contact and your data.">
-      <FormSection title="Common questions">
+    <ProfileLayout title="Help & Support" subtitle="Answers, contact and your data.">
+      <FormSection title="Feedback">
+        <RowGroup>
+          <Row
+            icon="shareMessage"
+            label="Give Feedback"
+            description="Share an idea or report a problem"
+            to="/you/feedback"
+          />
+        </RowGroup>
+      </FormSection>
+      <FormSection title="Common Questions">
         <ul className="panel divide-y divide-border-divider overflow-hidden">
           {FAQ.map((f) => (
             <Question key={f.q} q={f.q} a={f.a} />
@@ -143,9 +178,9 @@ export function HelpSupportScreen() {
       </FormSection>
       <FormSection title="Legal">
         <RowGroup>
-          <Row icon="legalDocument" label="Terms of service" to="/you/legal/terms" />
-          <Row icon="privacyPolicy" label="Privacy policy" to="/you/legal/privacy" />
-          <Row icon="shield" label="Health disclaimer" to="/you/legal/health" />
+          <Row icon="legalDocument" label="Terms of Service" to="/you/legal/terms" />
+          <Row icon="privacyPolicy" label="Privacy Policy" to="/you/legal/privacy" />
+          <Row icon="shield" label="Health Disclaimer" to="/you/legal/health" />
         </RowGroup>
       </FormSection>
       {session.isSignedIn && <YourData />}

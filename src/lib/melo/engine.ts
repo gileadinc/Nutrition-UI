@@ -79,7 +79,7 @@ const DIETS: Record<string, string> = {
   vegetarian: "Vegetarian",
   veggie: "Veggie",
   keto: "Keto",
-  "low carb": "Low carb",
+  "low carb": "low carb",
   "gluten free": "Gluten-free",
   "gluten-free": "Gluten-free",
 };

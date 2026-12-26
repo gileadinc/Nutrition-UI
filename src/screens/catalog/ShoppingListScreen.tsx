@@ -146,7 +146,8 @@ export function ShoppingListScreen() {
 
   return (
     <PageContainer variant="focused" pathname="/shopping-list">
-      <div className="flex items-center gap-3">
+      <div className={cn(list.items.length === 0 && "md:mx-auto md:max-w-[15.5rem]")}>
+      <div>
         <button
           type="button"
           aria-label="Go back"
@@ -155,15 +156,15 @@ export function ShoppingListScreen() {
         >
           <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
         </button>
-        <h1 className="min-w-0 flex-1 text-2xl type-display tracking-[-1.08px] text-brand-navy">
-          Shopping list
+        <h1 className="mt-4 text-[1.75rem] type-display leading-[38px] tracking-[-0.98px] text-brand-navy">
+          Shopping List
         </h1>
       </div>
       {list.items.length === 0 ? (
-        <div className="panel mt-8 flex flex-col items-center px-6 py-8 text-center">
+        <div className="mt-4 flex flex-col items-center rounded-[20px] border border-border-divider bg-white px-6 pb-4 pt-9 text-center">
           <span
             aria-hidden
-            className="flex size-14 items-center justify-center rounded-full bg-navy-50 text-brand-navy"
+            className="flex size-16 items-center justify-center rounded-full bg-brand-teal-soft text-positive-ink"
           >
             <Icon name="shoppingCart" size={24} color="currentColor" />
           </span>
@@ -345,6 +346,7 @@ export function ShoppingListScreen() {
           </div>
         </>
       )}
+      </div>
       {confirm && (
         <ConfirmDialog
           title={

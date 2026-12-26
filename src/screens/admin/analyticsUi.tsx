@@ -7,7 +7,8 @@ import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { CARD, Loading, Segmented } from "./ui";
+import { SideSheet } from "./SideSheet";
+import { CARD, Chip, FIELD, Loading } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
@@ -31,16 +32,18 @@ export function RefreshButton({ resources }: { resources: Pick<ApiResource<unkno
 export function PeriodPicker({ days, onChange }: { days: RangeDays; onChange: (d: RangeDays) => void }) {
   return (
     <div className="mt-3">
-      <Segmented
-        label="Period"
-        value={String(days) as "7" | "30" | "90"}
-        onChange={(v) => onChange(Number(v) as RangeDays)}
-        options={[
-          { value: "7", label: "7 days" },
-          { value: "30", label: "30 days" },
-          { value: "90", label: "90 days" },
-        ]}
-      />
+      <select
+        aria-label="Period"
+        value={days}
+        onChange={(e) => onChange(Number(e.target.value) as RangeDays)}
+        className={cn(FIELD, "h-9 w-auto rounded-full py-0 text-xs font-semibold")}
+      >
+        {[7, 30, 90].map((d) => (
+          <option key={d} value={d}>
+            Last {d} days
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -196,5 +199,47 @@ export function ChangeText({ c, suffix = "vs the period before" }: { c: Change |
       </b>{" "}
       {suffix}
     </span>
+  );
+}
+
+/**
+ * The analytics pages' header controls (the handoff's compact filter bar). The reports can only be cut
+ * by period, so that and a fresh pull are what the Filters sheet holds.
+ */
+export function AnalyticsFilters({
+  days,
+  onChange,
+  resources,
+}: {
+  days: RangeDays;
+  onChange: (d: RangeDays) => void;
+  resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <div className="mt-3">
+        <Button variant="secondary" icon="filterSliders" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Filters
+        </Button>
+      </div>
+      <PeriodPicker days={days} onChange={onChange} />
+      {open && (
+        <SideSheet title="Filters" onClose={() => setOpen(false)}>
+          <p className="mb-2 text-xs font-semibold text-text-primary">Period</p>
+          <div className="flex flex-wrap gap-2">
+            {([7, 30, 90] as const).map((d) => (
+              <Chip key={d} on={d === days} onClick={() => onChange(d)}>
+                Last {d} days
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-text-secondary">Cuts by platform, country or goal aren’t available from the reports yet.</p>
+          <div className="mt-5 flex justify-end">
+            <RefreshButton resources={resources} />
+          </div>
+        </SideSheet>
+      )}
+    </div>
   );
 }

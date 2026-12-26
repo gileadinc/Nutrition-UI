@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
@@ -44,16 +44,24 @@ function exportJson(card: StudioCard) {
   toast.success(`Exported “${card.name}”`);
 }
 
-const Tile = ({ label, value, caption, tone }: { label: string; value: number | string; caption: string; tone?: string }) => (
-  <div className="rounded-2xl border border-border-default bg-white p-4">
-    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-      {tone && <span aria-hidden className={cn("size-2 rounded-full", tone)} />}
-      {label}
+const Tile = ({ label, value, caption, icon, dot }: { label: string; value: number | string; caption: string; icon: IconName; dot?: boolean }) => (
+  <div className="flex h-full items-center justify-between gap-2 rounded-2xl border border-border-default bg-white p-4">
+    <div className="min-w-0">
+      <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+        {dot && <span aria-hidden className="size-2 rounded-full bg-teal-action" />}
+        {label}
+      </div>
+      <div className="mt-0.5 text-2xl font-bold tabular-nums text-brand-navy">{value}</div>
+      <div className="mt-0.5 text-[11px] text-text-secondary">{caption}</div>
     </div>
-    <div className="mt-0.5 text-2xl font-bold tabular-nums text-brand-navy">{value}</div>
-    <div className="mt-0.5 text-[11px] text-text-secondary">{caption}</div>
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--admin-icon-well)] text-brand-navy">
+      <Icon name={icon} size={20} />
+    </span>
   </div>
 );
+
+/** The mean of the values that exist, to one decimal; 0 when none do. */
+const average = (values: number[]) => (values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : 0);
 
 /**
  * The Content home: every recipe and Fast Hack with its real lifecycle status, a count of what needs
@@ -114,17 +122,22 @@ export function WorkspaceOverview({
     [cards, settings, library],
   );
 
-  const stats = useMemo(
-    () => ({
+  const stats = useMemo(() => {
+    const live = cards.filter((c) => c.status === "PUBLISHED");
+    const calories = cards.map((c) => num(c.item.calories)).filter((n): n is number => n !== null);
+    const protein = cards.map((c) => num(c.item.protein)).filter((n): n is number => n !== null);
+    return {
       total: cards.length,
       hacks: cards.filter((c) => c.kind === "fast-hacks").length,
       recipes: cards.filter((c) => c.kind === "recipes").length,
-      live: cards.filter((c) => c.status === "PUBLISHED").length,
-      review: cards.filter((c) => c.status === "IN_REVIEW").length,
-      noPhoto: cards.filter((c) => !c.item.imageUrl).length,
-    }),
-    [cards],
-  );
+      live: live.length,
+      liveHacks: live.filter((c) => c.kind === "fast-hacks").length,
+      liveRecipes: live.filter((c) => c.kind === "recipes").length,
+      avgCalories: Math.round(average(calories)),
+      avgProtein: average(protein),
+      withProtein: protein.length,
+    };
+  }, [cards]);
 
   const q = search.trim().toLowerCase();
   const rows = tagged
@@ -218,18 +231,20 @@ export function WorkspaceOverview({
   return (
     <div className="flex w-full flex-col gap-5 pb-12">
       <div className="grid grid-cols-2 gap-4 tabular-nums lg:grid-cols-4">
-        <Tile label="Cards" value={stats.total} caption={`${stats.hacks} hacks · ${stats.recipes} recipes`} tone="bg-brand-navy" />
-        <Tile label="Live in the app" value={stats.live} caption="Published" tone="bg-teal-action" />
-        <Link to={ROUTES.adminReview} className="block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <Tile label="Waiting for review" value={stats.review} caption="Open the review queue →" tone="bg-accent" />
-        </Link>
+        <Tile label="Live on App" value={stats.live} caption={`${stats.liveHacks} hacks · ${stats.liveRecipes} recipes`} icon="restaurant" dot />
+        <Tile label="Avg Calories" value={stats.avgCalories} caption="kcal per dish" icon="fire" />
+        <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards`} icon="dumbbell" />
         <button type="button" onClick={onOpenLibrary} className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <Tile label="Need a photo" value={stats.noPhoto} caption="Open the library →" tone="bg-error-red" />
+          <Tile label="Library Assets" value={library.images.length} caption="Open Library →" icon="folder" />
         </button>
       </div>
 
       <section aria-label="Content library" className="overflow-hidden rounded-2xl border border-border-default bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-5 py-3.5">
+          <h2 className="inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
+            <span aria-hidden className="size-2 rounded-full bg-teal-action" />
+            Foods on App
+          </h2>
           <div role="group" aria-label="Type" className="inline-flex rounded-full bg-[var(--admin-icon-well)] p-0.5">
             {(
               [
@@ -247,7 +262,7 @@ export function WorkspaceOverview({
             <input
               type="search"
               aria-label="Search cards"
-              placeholder="Search recipes and Fast Hacks…"
+              placeholder="Search dishes…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className={cn(FIELD, "h-9 min-w-0 flex-1 sm:w-60 sm:flex-none")}

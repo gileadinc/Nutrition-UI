@@ -10,12 +10,14 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   customRecipesApi,
   fitnessApi,
+  savedItemsApi,
   type CustomRecipeInput,
   type CustomRecipeIngredientInput,
   type Food as ApiFood,
   type RecipeReviewStatus,
   type ServerCustomRecipe,
 } from "@/lib/api";
+import { patchSavedItemsCache } from "@/lib/hooks/useSavedItems";
 import { toCustomRecipeIngredient, type IngredientResult } from "@/lib/api/endpoints/nutrition";
 import { background, isSignedIn, pullOnce } from "./serverSync";
 
@@ -26,7 +28,21 @@ export interface Macros {
   fat: number;
 }
 
-export type IngredientUnit = "g" | "oz" | "cup" | "tbsp" | "tsp" | "piece";
+export type IngredientUnit =
+  | "g"
+  | "kg"
+  | "mg"
+  | "oz"
+  | "lb"
+  | "cup"
+  | "tbsp"
+  | "tsp"
+  | "ml"
+  | "l"
+  | "pint"
+  | "quart"
+  | "gallon"
+  | "piece";
 
 export interface RecipeIngredient {
   id: string;
@@ -145,23 +161,56 @@ export const FOODS: Food[] = [
   f("honey", "Honey", 304, 0.3, 82, 0),
 ];
 
+// Weight units convert through grams; volume units convert through milliliters (water-density
+// approximation, same as the rest of the editor's weight-based nutrition math).
 const UNIT_G: Record<Exclude<IngredientUnit, "piece">, number> = {
   g: 1,
+  kg: 1000,
+  mg: 0.001,
   oz: 28.3495,
+  lb: 453.592,
   cup: 240,
   tbsp: 15,
   tsp: 5,
+  ml: 1,
+  l: 1000,
+  pint: 473.176,
+  quart: 946.353,
+  gallon: 3785.41,
 };
 
 export const UNIT_LABEL: Record<IngredientUnit, string> = {
   g: "grams",
+  kg: "kilograms",
+  mg: "milligrams",
   oz: "ounces",
+  lb: "pounds",
   cup: "cups",
   tbsp: "tablespoons",
   tsp: "teaspoons",
+  ml: "milliliters",
+  l: "liters",
+  pint: "pints",
+  quart: "quarts",
+  gallon: "gallons",
   piece: "pieces",
 };
-export const UNITS: IngredientUnit[] = ["g", "oz", "cup", "tbsp", "tsp", "piece"];
+export const UNITS: IngredientUnit[] = [
+  "g",
+  "kg",
+  "mg",
+  "oz",
+  "lb",
+  "cup",
+  "tbsp",
+  "tsp",
+  "ml",
+  "l",
+  "pint",
+  "quart",
+  "gallon",
+  "piece",
+];
 
 /* ---- foods from the API's database (`/api/foods`), cached so saved ingredients keep their estimate ---- */
 
@@ -247,7 +296,7 @@ export function parseIngredients(text: string): RecipeIngredient[] {
     const line = raw.trim().replace(/^[-*•]\s*/, "");
     if (!line) continue;
     const m =
-      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(grams?|g|ounces?|oz|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
+      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(kilograms?|kg|milligrams?|mg|grams?|g|pounds?|lbs?|ounces?|oz|gallons?|gal|quarts?|qt|pints?|pt|liters?|litres?|l|milliliters?|millilitres?|ml|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
         line,
       );
     const qty = m
@@ -256,19 +305,39 @@ export function parseIngredients(text: string): RecipeIngredient[] {
         : Number(m[1])
       : null;
     const u = (m?.[2] ?? "").toLowerCase();
-    const unit: IngredientUnit = u.startsWith("g")
-      ? "g"
-      : u.startsWith("o")
-        ? "oz"
-        : u.startsWith("c")
-          ? "cup"
-          : u.startsWith("tb")
-            ? "tbsp"
-            : u.startsWith("te") || u === "tsp"
-              ? "tsp"
-              : u
-                ? "piece"
-                : "piece";
+    // Order matters: more specific prefixes (e.g. "gal", "pie") must be checked before the
+    // shorter, more general ones they'd otherwise collide with ("g", "p").
+    const unit: IngredientUnit = u.startsWith("kg")
+      ? "kg"
+      : u.startsWith("mg")
+        ? "mg"
+        : u.startsWith("gal")
+          ? "gallon"
+          : u.startsWith("g")
+            ? "g"
+            : u.startsWith("lb")
+              ? "lb"
+              : u.startsWith("o")
+                ? "oz"
+                : u.startsWith("q")
+                  ? "quart"
+                  : u.startsWith("pie")
+                    ? "piece"
+                    : u.startsWith("p")
+                      ? "pint"
+                      : u.startsWith("ml") || u.startsWith("milli")
+                        ? "ml"
+                        : u.startsWith("l")
+                          ? "l"
+                          : u.startsWith("c")
+                            ? "cup"
+                            : u.startsWith("tb")
+                              ? "tbsp"
+                              : u.startsWith("te") || u === "tsp"
+                                ? "tsp"
+                                : u
+                                  ? "piece"
+                                  : "piece";
     const name = (m ? m[3] : line).trim();
     const food =
       FOODS.find((x) =>
@@ -620,7 +689,20 @@ async function syncToServer(id: string): Promise<string> {
       x.id === id ? { ...x, remoteId: created.recipeId, ...reviewFields(created) } : x,
     ),
   );
+  // A recipe you made yourself is yours by default: save it the moment it's real on the server,
+  // so it shows up under You > Saved right away, same as any recipe you'd heart from the catalogue.
+  background(() => saveAsSavedItem(created.recipeId, r.title));
   return created.recipeId;
+}
+
+/** Best-effort: save a newly created custom recipe to the account's saved items. Never throws. */
+async function saveAsSavedItem(recipeId: string, title: string): Promise<void> {
+  try {
+    const saved = await savedItemsApi.saveItem({ itemType: "recipe", itemId: recipeId, title });
+    patchSavedItemsCache((list) => [saved, ...list.filter((i) => i.itemId !== recipeId)]);
+  } catch {
+    // Not fatal: the recipe still exists and syncs normally. The person can still heart it by hand.
+  }
 }
 
 export function saveCustomRecipe(r: CustomRecipe): CustomRecipe {

@@ -179,7 +179,7 @@ export function CollectionFormDialog({
 
   return (
     <Dialog
-      title={collection ? "Rename collection" : "New collection"}
+      title={collection ? "Rename collection" : "New Collection"}
       description={
         collection ? undefined : "A folder for saved recipes and hacks, like Weeknight dinners."
       }
@@ -302,7 +302,7 @@ export function CollectionPicker({ item, onClose }: { item: SavedItem; onClose: 
         }}
       >
         <AppTextField
-          label="New collection"
+          label="New Collection"
           value={name}
           onChange={(v) => setName(v.slice(0, COLLECTION_NAME_MAX + 10))}
           error={nameError}

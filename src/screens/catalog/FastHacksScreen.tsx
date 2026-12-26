@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
-  BudgetPills,
-  CategoryPills,
+  QuickFilters,
   CenteredShell,
   CheckList,
   ChipGroup,
@@ -12,20 +11,38 @@ import {
   FilterSection,
   FilterSheet,
   FitsTodayToggle,
-  FoodCard,
   ListPageSkeleton,
-  ListingToolbar,
   PageContainer,
   QuickPicks,
   RangeSlider,
   StatePanel,
 } from "@/components";
 import { getErrorMessage } from "@/lib/api";
-import { useFilterParams } from "@/lib/hooks";
+import { useFilterParams, useIsDesktop } from "@/lib/hooks";
 import { fitFor } from "@/lib/nutrition";
-import { useDayBudget, useAllFastHacks, useSaved } from "@/lib/store";
-import { nearParams, useAskForLocation, useUserLocation } from "@/lib/location";
-import { isLimitedCheck, mealOfHack, toHackVM, type HackVM } from "./adapt";
+import { firstNameOf, useAppSession, useDayBudget, useAllFastHacks, useProfile } from "@/lib/store";
+import {
+  nearParams,
+  useAskForLocation,
+  usePlaceLabel,
+  useUserLocation,
+} from "@/lib/location";
+import {
+  CardsListSwitch,
+  CatalogueHeader,
+  CatalogueTopBlock,
+  DiscoverSection,
+  HackBrowse,
+  MEAL_LABEL,
+  MealCategoryRail,
+  RestaurantsNearYou,
+  ResultsGrid,
+  WideHackBrowse,
+  usePhoneView,
+  type DiscoverItem,
+  type MealCategory,
+} from "@/components/Discover/Discover";
+import { mealOfHack, toHackVM, type HackVM } from "./adapt";
 
 const SORTS = [
   { value: "recommended", label: "Recommended" },
@@ -44,6 +61,7 @@ const MEALS = [
   { value: "lunch", label: "Lunch", icon: "mealLunch" },
   { value: "dinner", label: "Dinner", icon: "mealDinner" },
   { value: "snack", label: "Snacks", icon: "mealSnack" },
+  { value: "dessert", label: "Desserts", icon: "mealDessert" },
 ] as const;
 const DEF = { maxCalories: 1000, minProtein: 0 };
 const SPARSE = 2;
@@ -77,14 +95,18 @@ export function FastHacksScreen() {
   useAskForLocation();
   const near = nearParams(coords);
   const { data, error, isLoading, refresh } = useAllFastHacks(near);
-  const saved = useSaved();
   const { budget } = useDayBudget();
   const all = useMemo(() => (data?.items ?? []).map((h) => toHackVM(h)), [data]);
-  const savedCount = saved.items.filter((i) => i.itemType === "fast_hack").length;
+  const place = usePlaceLabel(coords);
+  const desktop = useIsDesktop();
+  const [phoneView, setPhoneView] = usePhoneView("hack_layout");
+  const session = useAppSession();
+  const { profile } = useProfile();
+  const avatarSeed = session.isSignedIn ? (firstNameOf(profile) ?? "") : "";
 
   if (isLoading && !data)
     return (
-      <PageContainer className="max-w-[1680px]">
+      <PageContainer className="max-w-[1728px]">
         <ListPageSkeleton />
       </PageContainer>
     );
@@ -158,6 +180,19 @@ export function FastHacksScreen() {
 
   const panel = (p: string) => (
     <>
+      <FilterSection
+        title="Sort By"
+        summary={SORTS.find((o) => o.value === sort)?.label ?? "Recommended"}
+        active={sort !== "recommended"}
+        defaultOpen
+      >
+        <ChipGroup
+          legend="Sort by"
+          options={SORTS.map((o) => ({ ...o, count: -1 }))}
+          selected={[sort]}
+          onToggle={(v) => v !== sort && f.set("sort", v === "recommended" ? null : v)}
+        />
+      </FilterSection>
       <FitsTodayToggle
         checked={cur.fitsToday}
         count={countWith({ fitsToday: true })}
@@ -236,7 +271,7 @@ export function FastHacksScreen() {
       >
         <RangeSlider
           id={`${p}hack-protein`}
-          label="Protein floor"
+          label="Protein Floor"
           min={0}
           max={60}
           step={5}
@@ -246,7 +281,7 @@ export function FastHacksScreen() {
         />
         <RangeSlider
           id={`${p}hack-calories`}
-          label="Calorie ceiling"
+          label="Calorie Ceiling"
           min={250}
           max={DEF.maxCalories}
           step={50}
@@ -258,77 +293,71 @@ export function FastHacksScreen() {
     </>
   );
 
-  const card = (h: HackVM) => (
-    <FoodCard
-      key={h.id}
-      layout="discover"
-      image={h.image}
-      title={h.title}
-      subtitle={h.distanceMi !== null ? `${h.restaurant} · ${h.distanceMi} mi` : h.restaurant}
-      brandName={h.restaurant}
-      leadingBadge={h.distanceMi !== null ? `${h.distanceMi} mi` : undefined}
-      meta={`${h.calories} kcal · ${h.protein}g protein`}
-      fit={fitFor(h, budget)}
-      limitedCheck={isLimitedCheck(h)}
-      saved={saved.isSaved("fast_hack", h.id)}
-      onSave={() =>
-        void saved.toggle({
-          itemType: "fast_hack",
-          itemId: h.id,
-          title: h.title,
-          subtitle: h.restaurant,
-        })
-      }
-      to={`/hack/${h.id}`}
-    />
-  );
+  const toItem = (h: HackVM): DiscoverItem => ({
+    id: h.id,
+    image: h.image,
+    title: h.title,
+    subtitle: h.distanceMi !== null ? `${h.restaurant} · ${h.distanceMi} mi` : h.restaurant,
+    brandName: h.restaurant,
+    leadingBadge: h.distanceMi !== null ? `${h.distanceMi} mi` : undefined,
+    description: h.description || h.orderScript.join(" · ") || undefined,
+    calories: h.calories,
+    protein: h.protein,
+    fit: fitFor(h, budget),
+    to: `/hack/${h.id}`,
+    saving: h.usual ? Math.max(0, h.usual.calories - h.calories) : undefined,
+    order: h.orderScript.join(" · ") || h.description || undefined,
+    orderSummary: h.orderScript.join(" · ") || undefined,
+    distanceMi: h.distanceMi,
+    timeOfDay: MEAL_LABEL[mealOfHack(h)],
+    tags: h.tags,
+  });
+  const items = results.map(toItem);
+  const browsing = applied.length === 0 && cur.meal === null && sort === "recommended";
+  const personalised = budget.personalised;
 
   const hint = cur.fitsToday
     ? "Turn off “Fits what's left today” to see more options."
     : "Remove a filter or pick another meal to see more options.";
 
   return (
-    <PageContainer className="max-w-7xl">
-      <section
-        data-testid="catalogue-top-block"
-        aria-label="Browse and filter"
-        className="relative z-30 border-b border-border-divider bg-brand-cream pb-3 xl:sticky xl:top-16"
-      >
-        <ListingToolbar
+    <PageContainer className="max-w-[1728px] max-md:pt-2">
+      <CatalogueTopBlock trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
+        <CatalogueHeader
           title="HackThis!"
-          compact
-          showDesktopFilters
           subtitle="Real restaurant orders adjusted for your goal."
           count={results.length}
           noun="hack"
-          searchTo="/search?scope=hacks"
-          savedCount={savedCount}
-          savedTo="/you/saved?tab=hacks"
-          activeCount={applied.length}
-          filtersOpen={open}
           onOpenFilters={() => setOpen(true)}
-          sort={sort}
-          sortOptions={SORTS}
-          onSort={(v) => f.set("sort", v === "recommended" ? null : v)}
+          filtersOpen={open}
+          activeCount={applied.length}
+          countSuffix={(n) => (n === 1 ? "Smarter order nearby" : "Smarter orders nearby")}
+          searchTo="/search?scope=hacks"
+          avatarSeed={avatarSeed}
         />
-        <BudgetPills />
-        <div className="mt-3">
-          <CategoryPills
-            selected={f.get("meal")}
-            onSelect={(c) => f.set("meal", c)}
-            counts={{
-              all: countWith({ meal: null }),
-              breakfast: countWith({ meal: "breakfast" }),
-              lunch: countWith({ meal: "lunch" }),
-              dinner: countWith({ meal: "dinner" }),
-              snack: countWith({ meal: "snack" }),
-            }}
-          />
-        </div>
-      </section>
+      </CatalogueTopBlock>
+      <MealCategoryRail
+        selected={cur.meal as MealCategory | null}
+        onSelect={(c) => f.set("meal", c)}
+        countFor={(c) => countWith({ meal: c })}
+      />
+      <p className="mb-3 rounded-xl border border-border-divider bg-white px-3 py-2 text-[12px] leading-4 type-meta text-text-secondary">
+        <span className="type-item-title text-brand-navy">{place ?? "Near you"}</span> · Distances and wait times aren’t live.
+      </p>
+      <QuickFilters
+        options={[
+          ...(budget.personalised
+            ? [{ label: "Fits what's left", selected: cur.fitsToday, count: countWith({ fitsToday: true }), onToggle: () => f.set("fits", cur.fitsToday ? null : "1") }]
+            : []),
+          { label: "500kcal or less", selected: cur.maxCalories === 500, count: countWith({ maxCalories: 500 }), onToggle: () => f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories) },
+          { label: "30g+ protein", selected: cur.minProtein === 30, count: countWith({ minProtein: 30 }), onToggle: () => f.setNumber("protein", cur.minProtein === 30 ? DEF.minProtein : 30, DEF.minProtein) },
+          // As in the design. No hack carries a wait time yet, so it can't be switched on.
+          { label: "Wait ≤ 15min", selected: false, count: 0, onToggle: () => {} },
+        ]}
+      />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">
-        <section aria-label="All results" className="mt-4">
+        <DiscoverSection label="All results" className="mt-4 max-md:mt-0 max-md:pb-0 max-md:pt-5">
           {results.length === 0 ? (
             <EmptyState
               icon="database"
@@ -336,24 +365,25 @@ export function FastHacksScreen() {
               body={hint}
               action={{ label: "Clear filters", onPress: clearAll }}
             />
+          ) : desktop && browsing ? (
+            <WideHackBrowse items={items} place={place} personalised={personalised} />
+          ) : desktop ? (
+            <ResultsGrid items={items} label="Hack results" personalised={personalised} />
           ) : (
-            <ul
-              aria-label="Hack results"
-              className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4"
-            >
-              {results.map((h) => (
-                <li key={h.id} className="min-w-0">
-                  {card(h)}
-                </li>
-              ))}
-            </ul>
+            <HackBrowse
+              items={items}
+              browsing={browsing}
+              personalised={personalised}
+              view={phoneView}
+              place={place}
+            />
           )}
           {sparse && (
             <div
               data-testid="sparse-note"
               className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-divider pt-4"
             >
-              <p className="text-[13px] leading-5 type-meta text-text-secondary">
+              <p className="text-[0.8125rem] leading-5 type-meta text-text-secondary">
                 {results.length === 1
                   ? "Only one option matches."
                   : `Only ${results.length} options match.`}{" "}
@@ -362,18 +392,19 @@ export function FastHacksScreen() {
               <button
                 type="button"
                 onClick={clearAll}
-                className="min-h-11 rounded-full border border-border-default bg-white px-4 text-[13px] type-button text-primary hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="-mx-2 min-h-11 rounded-full px-2 text-[0.8125rem] type-button text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 Clear filters
               </button>
             </div>
           )}
-        </section>
+        </DiscoverSection>
+        {browsing && <RestaurantsNearYou items={items} place={place} />}
       </div>
       <FilterSheet
         open={open}
         onClose={() => setOpen(false)}
-        label="Filter Fast Hacks"
+        label="Filter fast hacks"
         activeCount={applied.length}
         onReset={resetFilters}
         resultLabel={`Show ${results.length} ${results.length === 1 ? "result" : "results"}`}

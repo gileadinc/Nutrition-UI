@@ -8,8 +8,12 @@ import { MoreOnToday } from "@/components/Track/MoreOnToday";
 import { ConfirmDialog } from "@/components/Collections";
 import { GettingStarted } from "@/components/Track/TrackExtras";
 import { profileApi } from "@/lib/api";
-import { TodayLog, TrackHeader } from "@/components/Track/Dashboard";
-import { useNow } from "@/lib/hooks";
+import { TodayLog } from "@/components/Track/Dashboard";
+import { DayLog } from "@/components/Track/DayLog";
+import { EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
+import { useLogSheet } from "@/components/Track/LogSheet";
+import { WelcomeBack } from "@/components/Home/WelcomeBack";
+import { useIsDesktop, useNow } from "@/lib/hooks";
 import { GOAL_LABEL, isoDate } from "@/lib/nutrition";
 import {
   firstNameOf,
@@ -18,13 +22,12 @@ import {
   useFirstTimeState,
   useProfile,
   useActivity,
+  useAppSession,
+  useMedications,
   useRequireAccount,
   useTrackingActions,
 } from "@/lib/store";
-import { dayCalories, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
-
-const greetingFor = (h: number) =>
-  h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+import { dayCalories, dayWaterOz, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
 
 const NOTE_KEY = "forkthis_activity_note_dismissed";
 const noteDismissed = () => {
@@ -87,6 +90,17 @@ export function TrackDashboardScreen() {
   const firstTime = useFirstTimeState();
   const [mealToRemove, setMealToRemove] = useState<TrackMeal | null>(null);
   const today = days[days.length - 1];
+  const session = useAppSession();
+  const guest = !session.isSignedIn;
+  const desktop = useIsDesktop();
+  const logs = useLogSheet();
+  const meds = useMedications();
+  const recorded =
+    !guest &&
+    (today.meals.length > 0 ||
+      dayWaterOz(today) > 0 ||
+      activity.todayMinutes > 0 ||
+      meds.meds.some((m) => m.taken));
 
   const removeMeal = async (m: TrackMeal) => {
     if (!requireAccount("Tracking")) return;
@@ -108,45 +122,57 @@ export function TrackDashboardScreen() {
   };
 
   return (
-    <PageContainer className="max-w-7xl">
+    <PageContainer className="max-w-7xl max-md:pt-3">
       <div className="flex min-w-0 flex-col gap-6 md:gap-8 xl:gap-10">
-        <TrackHeader
-          greeting={greetingFor(now.getHours())}
-          firstName={firstNameOf(profile)}
-          longDate={now.toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          })}
-          goalLabel={profile?.goal ? GOAL_LABEL[profile.goal] : null}
-          eaten={dayCalories(today)}
-        />
-        {firstTime.data && (
-          <GettingStarted state={firstTime.data} onDismiss={dismissGettingStarted} />
-        )}
-        <ActivityNote
-          eaten={dayCalories(today)}
-          burned={activity.todayCalories}
-          goal={today.calorieGoal}
-        />
         <div id="track-overview">
-          <TrackOverview />
-        </div>
-        <MoreOnToday />
-        <div className="panel min-w-0 p-4">
-          <TodayLog
-            day={today}
-            titleClassName="text-[15px] type-section-title leading-5 text-brand-navy"
-            history={{ label: "History", to: "/track/insights" }}
-            onRemoveMeal={setMealToRemove}
+          <LogThisHeader
+            goal={guest || !profile?.goal ? "Stay on track" : GOAL_LABEL[profile.goal]}
+            dateLabel={now.toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+            guest={guest}
+            avatarSeed={guest ? "" : (firstNameOf(profile) ?? "")}
+            recorded={recorded}
           />
+          <WelcomeBack className="mb-6 mt-3" />
+          {!recorded && <EmptyOverview recorded={false} open={(flow) => logs.open(flow)} />}
         </div>
-        <a
-          href="#track-overview"
-          className="hidden min-h-11 w-fit items-center gap-2 self-end rounded-full px-4 text-sm type-button text-brand-navy underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy lg:inline-flex"
-        >
-          Back to overview <span aria-hidden="true">↑</span>
-        </a>
+        {recorded && (
+          <>
+            {firstTime.data && (
+              <GettingStarted state={firstTime.data} onDismiss={dismissGettingStarted} />
+            )}
+            <ActivityNote
+              eaten={dayCalories(today)}
+              burned={activity.todayCalories}
+              goal={today.calorieGoal}
+            />
+            <TrackOverview />
+            {desktop && <MoreOnToday />}
+            {desktop ? (
+              <DayLog onRemoveMeal={setMealToRemove} />
+            ) : (
+              today.meals.length > 0 && (
+                <div className="panel min-w-0 p-4 max-md:-mt-4">
+                  <TodayLog
+                    day={today}
+                    titleClassName="text-[0.9375rem] type-section-title leading-5 text-brand-navy"
+                    history={{ label: "History", to: "/track/insights" }}
+                    onRemoveMeal={setMealToRemove}
+                  />
+                </div>
+              )
+            )}
+            <a
+              href="#track-overview"
+              className="hidden min-h-11 w-fit items-center gap-2 self-end rounded-full px-4 text-sm type-button text-brand-navy underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy lg:inline-flex"
+            >
+              Back to overview <span aria-hidden="true">↑</span>
+            </a>
+          </>
+        )}
       </div>
       {mealToRemove && (
         <ConfirmDialog

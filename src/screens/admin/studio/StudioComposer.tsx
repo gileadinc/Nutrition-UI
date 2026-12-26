@@ -9,7 +9,7 @@ import { Select } from "../primitives";
 import { Segmented } from "../ui";
 import { DishAutocomplete } from "./DishAutocomplete";
 import { StyleOptionsPanel } from "./StyleOptionsPanel";
-import { choicesFor, instructionFor, SELECTORS, type SelectorField } from "./styleOptions";
+import { choicesFor, instructionFor, type SelectorField } from "./styleOptions";
 import type { StudioMode, ImageStudio } from "./useImageStudio";
 
 const MODES: { value: StudioMode; label: string; hint: string }[] = [
@@ -18,6 +18,9 @@ const MODES: { value: StudioMode; label: string; hint: string }[] = [
   { value: "custom", label: "Custom prompt", hint: "Your words go to the image model as written. The house avoid-list still applies." },
   { value: "chat", label: "Conversation", hint: "Ask for changes in plain English, one image at a time. Needs a saved dish." },
 ];
+
+/** Style choices the conversation has no field for, so they go as words. */
+const WORDED_FIELDS: SelectorField[] = ["plateStyle", "packagingStyle", "lightingMood", "shadowStyle", "garnishLevel"];
 
 const QUICK_EDITS = ["Brighter", "Warmer", "Zoom in", "Crisper", "More space"];
 
@@ -70,14 +73,14 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
   }
 
   function addStyleToMessage() {
-    const lines = SELECTORS.flatMap(({ field }) => {
-      const key = settings.style[field as SelectorField];
+    const lines = WORDED_FIELDS.flatMap((field) => {
+      const key = settings.style[field];
       const choice = key ? choicesFor(config, field).find((c) => c.key === key) : undefined;
       return choice ? [instructionFor(field, choice)] : [];
     });
     if (!lines.length) return;
     setText([text.trim().replace(/[.]+$/, ""), ...lines].filter(Boolean).join(". "));
-    set("style", {});
+    set("style", { ...settings.style, ...Object.fromEntries(WORDED_FIELDS.map((field) => [field, undefined])) });
   }
 
   return (
@@ -138,7 +141,37 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
             </label>
           </div>
 
-          {settings.mode !== "chat" && (
+          {settings.mode === "chat" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-text-primary">
+                Each change
+                <Select value={settings.chatMode} onChange={(e) => set("chatMode", e.target.value as typeof settings.chatMode)} className="mt-1">
+                  <option value="auto">Let the studio decide</option>
+                  <option value="edit">Edits the current image</option>
+                  <option value="generate">Makes a new image</option>
+                </Select>
+              </label>
+              <label className="block text-xs font-semibold text-text-primary">
+                Shape
+                <Select value={settings.aspectRatio} onChange={(e) => set("aspectRatio", e.target.value as typeof settings.aspectRatio)} className="mt-1">
+                  <option value="">Studio default</option>
+                  <option value="1:1">Square 1:1</option>
+                  <option value="4:5">Portrait 4:5</option>
+                  <option value="4:3">Landscape 4:3</option>
+                </Select>
+              </label>
+              {studio.kind === "fast_hack" && studio.restaurantKey && (
+                <label className="flex items-start gap-2 text-xs text-text-primary sm:col-span-2">
+                  <input type="checkbox" checked={settings.saveRestaurant} onChange={(e) => set("saveRestaurant", e.target.checked)} className="mt-0.5 accent-[var(--admin-control-on)]" />
+                  <span>
+                    Save my next message to the restaurant library
+                    <span className="block text-[11px] text-text-secondary">Its look or packaging guidance is reused for this restaurant’s other dishes.</span>
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
+
             <div className="grid gap-3 rounded-xl border border-border-default p-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="studio-ref-file" className="block text-xs font-semibold text-text-primary">
@@ -170,41 +203,64 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
                     <AppImage src={seedImage} alt="" className="size-10 shrink-0 rounded-md border border-border-default bg-white object-contain" />
                     <span>
                       Start from the current photo
-                      <span className="block text-[11px] text-text-secondary">Sent as the reference, so the options are variations of it.</span>
+                      <span className="block text-[11px] text-text-secondary">
+                        {settings.mode === "chat" ? "Sent as the reference with the first message." : "Sent as the reference, so the options are variations of it."}
+                      </span>
                     </span>
                   </span>
                 </label>
               )}
             </div>
-          )}
 
-          {settings.mode !== "brief" && (
+          {(settings.mode === "studio" || settings.mode === "custom") && (
             <div>
-              <h4 className="mb-1.5 text-[11px] font-semibold text-text-secondary">
-                {settings.mode === "chat" ? "Quick style changes (added to your message as plain English)" : "Style"}
-              </h4>
+              <h4 className="mb-1.5 text-[11px] font-semibold text-text-secondary">Style</h4>
               <StyleOptionsPanel
                 config={config}
                 value={settings.style}
                 onChange={(next) => set("style", next)}
                 disabled={generating}
-                show={settings.mode === "studio" ? undefined : settings.mode === "chat" ? undefined : ["lightingMood", "shadowStyle", "garnishLevel"]}
+                show={settings.mode === "studio" ? undefined : ["lightingMood", "shadowStyle", "garnishLevel"]}
                 restaurant={settings.mode === "studio"}
-                advanced={settings.mode !== "chat"}
               />
-              {settings.mode === "chat" && (
+            </div>
+          )}
+          {settings.mode === "chat" && (
+            <>
+              <div>
+                <h4 className="mb-1.5 text-[11px] font-semibold text-text-secondary">Style (sent with each message)</h4>
+                <StyleOptionsPanel
+                  config={config}
+                  value={settings.style}
+                  onChange={(next) => set("style", next)}
+                  disabled={generating}
+                  show={["surfaceStyle", "cameraAngle"]}
+                  restaurant={false}
+                />
+              </div>
+              <div>
+                <h4 className="mb-1.5 text-[11px] font-semibold text-text-secondary">Quick style changes (added to your message as plain English)</h4>
+                <StyleOptionsPanel
+                  config={config}
+                  value={settings.style}
+                  onChange={(next) => set("style", next)}
+                  disabled={generating}
+                  show={WORDED_FIELDS}
+                  restaurant={false}
+                  advanced={false}
+                />
                 <div className="mt-2 flex justify-end">
                   <button
                     type="button"
-                    disabled={!Object.values(settings.style).some(Boolean)}
+                    disabled={!WORDED_FIELDS.some((field) => settings.style[field])}
                     onClick={addStyleToMessage}
                     className="rounded-full border border-border-default px-3 py-1 text-xs font-semibold text-brand-navy hover:bg-navy-soft disabled:opacity-40"
                   >
                     Add to message
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            </>
           )}
           {settings.mode === "brief" && (
             <div>
@@ -302,7 +358,7 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
                     }}
                   />
                 )}
-                {studio.kind === "fast_hack" && settings.mode !== "chat" && (
+                {studio.kind === "fast_hack" && (
                   <label className="flex min-w-36 max-w-64 flex-1 items-center gap-1.5 text-[11px] text-text-secondary">
                     <span className="shrink-0">Restaurant</span>
                     <Select

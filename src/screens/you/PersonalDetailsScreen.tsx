@@ -15,8 +15,8 @@ import {
   lbToKg,
   tdee,
 } from "@/lib/nutrition";
-import { EmptyState } from "@/components/Feedback";
-import { Link } from "@/lib/nav";
+import { useNavigate } from "@/lib/nav";
+import { GuestFeatureGate } from "@/components/Shell/GuestGate";
 import { toast, useAppSession, useProfile, type UserProfile } from "@/lib/store";
 import { getErrorMessage } from "@/lib/api";
 
@@ -182,13 +182,13 @@ function Editor({
   const aside = (
     <section className="panel p-5">
       <h2 className="text-[15px] type-section-title tracking-[-0.5px] text-brand-navy">
-        What this changes
+        What This Changes
       </h2>
       <p className="mt-1 type-meta text-[13px] leading-5 text-text-secondary">
         Updates as you type. Nothing is saved until you press Save.
       </p>
       <dl className="mt-3 divide-y divide-border-divider">
-        <Delta label="Calorie target" unit="kcal/day" from={before.target} to={after.target} />
+        <Delta label="Calorie Target" unit="kcal/day" from={before.target} to={after.target} />
         <Delta label="TDEE" unit="kcal/day" from={before.tdee} to={after.tdee} />
         <Delta label="BMI" from={before.bmi} to={after.bmi} format={(n) => n.toFixed(1)} />
       </dl>
@@ -202,10 +202,10 @@ function Editor({
 
   return (
     <ProfileLayout
-      title="Personal details"
+      title="Personal Details"
       subtitle="Your name, contact and the body details your targets use."
       aside={aside}
-      asideLabel="What this changes"
+      asideLabel="What This Changes"
       footer={
         <div className="flex items-center gap-3">
           <p role="status" className="min-w-0 flex-1 type-meta text-[13px] text-text-secondary">
@@ -302,34 +302,21 @@ function Editor({
 
 export function PersonalDetailsScreen() {
   const session = useAppSession();
+  const navigate = useNavigate();
   const { profile, update, isLoading } = useProfile();
+  // A guest has nothing to edit here: the account gate explains why, over the page.
   if (!session.isSignedIn)
     return (
-      <ProfileLayout
-        title="Personal details"
-        subtitle="Your name, contact and the body details your targets use."
-      >
-        <EmptyState
-          icon="person"
-          title="You're browsing as a guest"
-          body="Create an account or log in to manage your personal details."
-          action={{ label: "Create an account", to: "/signup?next=/you/personal-details" }}
-        />
-        <p className="mt-3 text-center type-meta text-[13px] text-text-secondary">
-          Already have an account?{" "}
-          <Link
-            to="/signin?next=/you/personal-details"
-            className="type-button text-primary underline underline-offset-2"
-          >
-            Log in
-          </Link>
-        </p>
-      </ProfileLayout>
+      <GuestFeatureGate
+        feature="Editing your profile"
+        next="/you/personal-details"
+        onDismiss={() => navigate("/you", { replace: true })}
+      />
     );
   if (!profile)
     return (
       <ProfileLayout
-        title="Personal details"
+        title="Personal Details"
         subtitle="Your name, contact and the body details your targets use."
       >
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">

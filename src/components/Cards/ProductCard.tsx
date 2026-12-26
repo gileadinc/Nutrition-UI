@@ -58,22 +58,25 @@ export function ProductCardImage({
   children?: ReactNode;
 }) {
   const mode = fit ?? (src && src.startsWith("/img/") ? "contain" : "cover");
+  // Photos shot on their own backdrop (forkthis-web 2026-11-28) fill the well: contained, the
+  // backdrop would show as a grey block on the white card.
+  const backdrop = !!src && src.startsWith("/img/dishes-2026-11/");
   return (
     <div
       data-slot="product-card-image"
-      className={cn("relative shrink-0 overflow-hidden bg-white", className)}
+      className={cn("relative shrink-0 overflow-hidden bg-food-photo-bg", className)}
     >
       {src ? (
         <AppImage
-          src={src}
+          src={backdrop && mode === "contain" ? src.replace(/(-thumb|-detail)?$/, "-detail") : src}
           alt=""
           sizes={sizes}
           className={cn(
-            mode === "cover"
+            mode === "cover" || backdrop
               ? "absolute inset-0 size-full object-cover"
               : "absolute left-1/2 top-1/2 h-[72%] w-[78%] -translate-x-1/2 -translate-y-1/2 object-contain",
             "motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out",
-            imageClassName,
+            !backdrop && imageClassName,
           )}
         />
       ) : (

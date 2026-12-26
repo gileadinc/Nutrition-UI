@@ -42,6 +42,14 @@ export function useFilterParams(labels: Record<string, string> = {}, ignore: str
           if (value === null || value === "") p.delete(key);
           else p.set(key, value);
         }),
+      /** Set several keys in one URL update (null or "" removes a key). */
+      setMany: (values: Record<string, string | null>) =>
+        edit((p) => {
+          for (const [key, value] of Object.entries(values)) {
+            if (value === null || value === "") p.delete(key);
+            else p.set(key, value);
+          }
+        }),
       /** Store a number, removing the param when it equals `defaultValue`. */
       setNumber: (key: string, value: number, defaultValue: number) =>
         edit((p) => {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adminApi, adminImagesApi, getErrorMessage } from "@/lib/api";
-import type { ChatResult, ImageEntityType, PreviewRequest, StyleOptions } from "@/lib/api/endpoints/adminImages";
+import type { ChatAspectRatio, ChatMode, ChatRequest, ChatResult, ImageEntityType, PreviewRequest, StyleOptions } from "@/lib/api/endpoints/adminImages";
 import { toast } from "@/lib/store/toast";
 import { entries, listOf, useCatalogue } from "../catalogue";
 import { withRecipeContext } from "../imagePrompt";
@@ -67,6 +67,12 @@ export interface StudioSettings {
   refUrl: string;
   /** Start from the photo the studio was opened with. */
   useSeedImage: boolean;
+  /** Conversation only. */
+  chatMode: ChatMode;
+  /** Conversation only; "" is the server's own shape. */
+  aspectRatio: ChatAspectRatio | "";
+  /** Conversation only: keep the next turn's guidance for this restaurant. Turns itself off once sent. */
+  saveRestaurant: boolean;
 }
 
 const DEFAULT_SETTINGS: StudioSettings = {
@@ -79,6 +85,9 @@ const DEFAULT_SETTINGS: StudioSettings = {
   refData: null,
   refUrl: "",
   useSeedImage: false,
+  chatMode: "auto",
+  aspectRatio: "",
+  saveRestaurant: false,
 };
 
 export const OPTION_COUNT = 4;
@@ -458,7 +467,7 @@ export function useImageStudio({
   );
 
   const runChat = useCallback(
-    async (message: string, base: number | null = branchFrom) => {
+    async (message: string, base: number | null = branchFrom, source?: { key?: string; optionId: string }) => {
       if (!dish) return;
       const token = run.current;
       setChatBusy(true);
@@ -467,13 +476,30 @@ export function useImageStudio({
       setStarted(true);
       try {
         const session = chatSession.current?.entityId === dish.entityId ? chatSession.current : null;
-        const body = session
-          ? { sessionId: session.id, message, ...(base !== null && { baseTurnIndex: base }) }
-          : { entityType: dish.kind, entityId: dish.entityId, message };
+        // The current photo only opens a conversation; a picked reference goes with the turn it was added to.
+        const reference = settings.refData || settings.refUrl.trim() || !session ? referenceFor() : {};
+        const { surfaceStyle, cameraAngle, editStrength, guidanceScale, numInferenceSteps, seed: styleSeed } = cleanStyle(settings.style);
+        const forRestaurant = dish.kind === "fast_hack" && restaurantKey;
+        const body: ChatRequest = {
+          message,
+          ...(session
+            ? { sessionId: session.id, ...(base !== null && { baseTurnIndex: base }) }
+            : { entityType: dish.kind, entityId: dish.entityId }),
+          assetType: assetTypeOf(dish.kind),
+          ...(modelKey && { modelKey }),
+          ...(settings.chatMode !== "auto" && { mode: settings.chatMode }),
+          ...(settings.aspectRatio && { aspectRatio: settings.aspectRatio }),
+          ...cleanStyle({ surfaceStyle, cameraAngle, editStrength, guidanceScale, numInferenceSteps, seed: styleSeed }),
+          ...(forRestaurant && { restaurantKey }),
+          ...(forRestaurant && settings.saveRestaurant && { saveToRestaurantLibrary: true }),
+          ...reference,
+          ...(source?.key && { sourceStagingKey: source.key }),
+        };
         const res: ChatResult = await adminImagesApi.chat(body);
         if (token !== run.current) return;
         chatSession.current = { id: res.sessionId, entityId: dish.entityId };
         const src = imageOf(res.urls);
+        const reply = typeof res.assistantReply === "string" ? res.assistantReply : undefined;
         const option: StudioOption = {
           id: newId("opt"),
           label: `Turn ${res.turnIndex + 1}`,
@@ -493,15 +519,18 @@ export function useImageStudio({
           prompt: message,
           briefing: [],
           title: dish.name,
-          reply: typeof res.assistantReply === "string" ? res.assistantReply : undefined,
-          options: [option],
+          reply,
+          // A reply with no image is the studio asking something back, not a failure.
+          options: !src && reply ? [] : [option],
           chat: { sessionId: res.sessionId, turnIndex: res.turnIndex },
+          ...(source && { sourceOptionId: source.optionId }),
         };
         setTurns((prev) => [...prev, turn]);
         if (src) setSelectedId(option.id);
         setEditing(false);
         setBranchFrom(null);
         setText("");
+        setSettings((s) => ({ ...s, refData: null, refUrl: "", saveRestaurant: false }));
       } catch (e) {
         if (token === run.current) setError(getErrorMessage(e));
       } finally {
@@ -511,7 +540,35 @@ export function useImageStudio({
         }
       }
     },
-    [dish, branchFrom],
+    [dish, branchFrom, settings, modelKey, restaurantKey, referenceFor],
+  );
+
+  /* ---------- changing the selected image ---------- */
+
+  /** True when the change was sent; false leaves the words where they are, with the reason in `error`. */
+  const refine = useCallback(
+    (instruction: string): boolean => {
+      if (!selected || generating) return false;
+      setError(null);
+      if (selectedTurn?.kind === "chat" || settings.mode === "chat") {
+        if (!dish) {
+          setError("Conversation mode edits a saved dish’s image. Choose the dish first.");
+          return false;
+        }
+        // The server only knows images from the live conversation; anything else has to be named.
+        const known = !!selectedTurn?.chat && chatSession.current?.entityId === dish.entityId;
+        void runChat(instruction, selectedTurn?.chat?.turnIndex ?? null, { optionId: selected.id, ...(!known && { key: stagingKeyOf(selected) }) });
+        return true;
+      }
+      const constraint = selected.needsWhiteEdge ? editConstraintMessage(instruction) : undefined;
+      if (constraint) {
+        setError(constraint);
+        return false;
+      }
+      runEdit(instruction);
+      return true;
+    },
+    [selected, selectedTurn, generating, settings.mode, dish, runChat, runEdit],
   );
 
   /* ---------- the composer's submit ---------- */
@@ -522,16 +579,7 @@ export function useImageStudio({
     setError(null);
 
     if (editing && selected) {
-      if (!answer) return;
-      if (selectedTurn?.kind === "chat" || settings.mode === "chat") {
-        void runChat(answer, selectedTurn?.chat?.turnIndex ?? null);
-        setText("");
-        return;
-      }
-      const constraint = selected.needsWhiteEdge ? editConstraintMessage(answer) : undefined;
-      if (constraint) return setError(constraint);
-      setText("");
-      runEdit(answer);
+      if (answer && refine(answer)) setText("");
       return;
     }
 
@@ -582,7 +630,7 @@ export function useImageStudio({
     setBriefing([]);
     setText("");
     runBrief(resolved.brief, original, messages);
-  }, [text, generating, editing, selected, selectedTurn, settings.mode, dish, kind, restaurantName, restaurant, clarification, briefing, runChat, runEdit, runStudioRules, runCustom, runBrief]);
+  }, [text, generating, editing, selected, settings.mode, dish, kind, restaurantName, restaurant, clarification, briefing, refine, runChat, runStudioRules, runCustom, runBrief]);
 
   /* ---------- keeping and using an image ---------- */
 
@@ -635,6 +683,31 @@ export function useImageStudio({
     [onUsePhoto, onClose, selectedTurn?.title],
   );
 
+  /** Reopen a saved conversation. Requests that were still running are marked interrupted. */
+  const restore = useCallback((saved: { turns: StudioTurn[]; selectedId: string | null }) => {
+    run.current += 1;
+    requests.current.clear();
+    chatSession.current = null;
+    setTurns(
+      saved.turns.map((t) => ({
+        ...t,
+        options: t.options.map((o) =>
+          o.state === "pending"
+            ? { ...o, state: "failed" as const, error: "This request was interrupted. Ask again to retry." }
+            : o,
+        ),
+      })),
+    );
+    setSelectedId(saved.selectedId);
+    setEditing(false);
+    setText("");
+    setClarification(null);
+    setBriefing([]);
+    setStarted(true);
+    setError(null);
+    setPendingText("");
+  }, []);
+
   return {
     config,
     modelKey,
@@ -667,9 +740,12 @@ export function useImageStudio({
     branchFrom,
     setBranchFrom,
     submit,
+    refine,
     retry,
     stopWaiting,
     reset,
+    restore,
+    selectedId,
     saveOption,
     approveOption,
     useTemporary,

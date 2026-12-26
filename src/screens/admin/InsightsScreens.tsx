@@ -9,10 +9,10 @@ import { useApiResource } from "@/lib/hooks";
 import type { ApiResource } from "@/lib/hooks/useApiResource";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BarList, EmptyNote, Panel, PeriodPicker, pct, percent, num, RefreshButton, sourceLabel, useRange } from "./analyticsUi";
+import { BarList, EmptyNote, Panel, AnalyticsFilters, pct, percent, num, sourceLabel, useRange } from "./analyticsUi";
 import { Section, SectionNav } from "./analyticsSections";
 import { entries, num as toNum, statusOf, useCatalogue } from "./catalogue";
-import { fmt, LiveTotals } from "./liveAnalytics";
+import { fmt } from "./liveAnalytics";
 import { CountColumns } from "./analytics/CountColumns";
 import { ContentLeaders } from "./analytics/Highlights";
 import { strongestSaveRate } from "./analytics/highlightMetrics";
@@ -210,10 +210,7 @@ export function ContentInsightsScreen() {
         title="Content analytics"
         subtitle="Opens, saves and unmet searches."
       >
-        <PeriodPicker days={days} onChange={setDays} />
-        <div className="mt-3">
-          <RefreshButton resources={[cat, content, restaurants, empty, topRecipes, topFastHacks, ...leaderData.resources]} />
-        </div>
+        <AnalyticsFilters days={days} onChange={setDays} resources={[cat, content, restaurants, empty, topRecipes, topFastHacks, ...leaderData.resources]} />
       </PageHeader>
 
       <SectionNav
@@ -422,16 +419,6 @@ export function ContentInsightsScreen() {
           <p className="text-xs text-text-secondary">No recipe has been rated yet.</p>
         )}
       </div>
-
-      <LiveTotals
-        title="Catalogue and saves"
-        keys={[
-          { key: "recipes", label: "Recipes" },
-          { key: "fastHacks", label: "Fast hacks" },
-          { key: "restaurants", label: "Restaurants" },
-          { key: "savedItems", label: "Saved items", caption: "Across all people" },
-        ]}
-      />
     </div>
   );
 }

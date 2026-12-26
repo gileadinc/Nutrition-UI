@@ -105,7 +105,7 @@ function CaloriesToday() {
   const { today } = useTodayMeals();
   return (
     <ProgressCard
-      label="Calories today"
+      label="Calories Today"
       value={dayCalories(today)}
       goal={today.calorieGoal}
       unit="kcal"
@@ -190,7 +190,7 @@ export function LogMealPickerScreen() {
 
   return (
     <TrackLogLayout
-      title="Log meal"
+      title="Log Meal"
       subtitle="Tap a meal to choose the portion. Undo is in the notification."
       asideLabel="Today's meals"
       aside={<TodayMealsPanel />}
@@ -518,7 +518,7 @@ export function LogWaterScreen() {
       ? `${oz - goal} oz over goal`
       : oz === goal
         ? "Goal reached today"
-        : `${goal - oz} oz to go`;
+        : `${goal - oz}oz to go`;
 
   const drinks = [...today.hydration].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   const rows = drinks
@@ -537,12 +537,12 @@ export function LogWaterScreen() {
   return (
     <TrackLogLayout
       title="Water"
-      subtitle={`Daily goal ${goal} oz`}
+      subtitle={`Daily goal ${goal}oz`}
       asideLabel="This week's water"
       aside={
         <section aria-label="This week's water">
           <div className="flex items-baseline gap-2">
-            <h2 className="eyebrow flex-1 text-[13px]">This week</h2>
+            <h2 className="eyebrow flex-1 text-[13px]">This Week</h2>
             <Link to="/track/water/history" className="tap-24 text-[13px] type-button text-primary">
               History
             </Link>
@@ -570,17 +570,17 @@ export function LogWaterScreen() {
           </p>
         </div>
         <div className="mt-5 grid grid-cols-4 gap-2">
-          {[8, 12, 16].map((n, i) => (
+          {[8, 24, 40].map((n, i) => (
             <button
               key={n}
               type="button"
               onClick={() => void add(n)}
               className={cn(
                 "flex h-12 items-center justify-center rounded-2xl text-sm type-button tracking-[-0.54px] transition-colors",
-                i === 0 ? "bg-teal-action text-on-selected" : "bg-brand-teal-soft text-brand-navy",
+                i === 0 ? "bg-water-ink text-white" : "bg-water-soft text-water-ink",
               )}
             >
-              +{n} oz
+              +{n}oz
             </button>
           ))}
           <button
@@ -738,14 +738,14 @@ function WaterRing({ oz, goal }: { oz: number; goal: number }) {
       goal={goal}
       size={224}
       stroke={22}
-      color="var(--color-graphic)"
+      color="var(--color-water)"
       overlap
       label={`${oz} of ${goal} oz today`}
     >
       <span className="text-[44px] type-numeral leading-none tracking-[-1.9px] text-brand-navy">
         {oz}
       </span>
-      <span className="mt-1 text-xs type-meta text-text-secondary">of {goal} oz</span>
+      <span className="mt-1 text-xs type-meta text-text-secondary">of {goal}oz</span>
     </MiniRing>
   );
 }
@@ -771,7 +771,7 @@ const ERRORS: Record<
     secondaryAction: "Set Reminder",
     errorMessage:
       "We were unable to save your drink log. Don't worry - we'll remind you to try again.",
-    noticeTitle: "Hydration log not saved",
+    noticeTitle: "Hydration Log Not Saved",
     noticeBody: "Your water goal is unchanged until this drink is saved successfully.",
   },
   meal: {

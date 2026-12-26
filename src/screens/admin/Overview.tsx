@@ -9,12 +9,12 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, Loaded, num, Panel, PeriodPicker, pct, percent, RefreshButton, useRange } from "./analyticsUi";
+import { AnalyticsFilters, ChangeText, Loaded, num, Panel, pct, percent, useRange } from "./analyticsUi";
 import { TrendChart } from "./analyticsSections";
 import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
 import { useContentLeaders } from "./analytics/useContentLeaders";
-import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
+import { useAdminDashboard } from "./liveAnalytics";
 import { StatCard } from "./ui";
 
 /** How many items per type the overview reads to count photos and statuses. */
@@ -358,14 +358,9 @@ export function OverviewScreen() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="[&>div]:mt-0">
-            <PeriodPicker days={days} onChange={setDays} />
+          <div className="[&_div]:mt-0">
+            <AnalyticsFilters days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
           </div>
-          <RefreshButton resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
-          <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
-            <Icon name={copied ? "tick" : "copy"} size={13} />
-            {copied ? "Copied" : "Copy summary"}
-          </button>
         </div>
       </div>
 
@@ -410,15 +405,12 @@ export function OverviewScreen() {
         <ContentLeaders leaders={leaderData.leaders} restaurantReady={leaderData.restaurantReady} unavailable={!!leaderData.error} />
       </section>
 
-      <LiveTotals
-        res={dashboard}
-        keys={[
-          { key: "users", label: "Accounts", caption: "People who have signed up" },
-          { key: "onboardingSessions", label: "Onboarding sessions", caption: "Started the sign-up questions" },
-          { key: "nutritionLogs", label: "Food logs", caption: "Meals and drinks logged" },
-          { key: "savedItems", label: "Saved items", caption: "Recipes and hacks people saved" },
-        ]}
-      />
+      <div>
+        <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
+          <Icon name={copied ? "tick" : "copy"} size={13} />
+          {copied ? "Copied" : "Copy this summary as text"}
+        </button>
+      </div>
     </div>
   );
 }

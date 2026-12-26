@@ -32,6 +32,7 @@ export * as fitnessApi from "./endpoints/fitness";
 export * as foodsApi from "./endpoints/foods";
 export * as analyticsApi from "./endpoints/analytics";
 export * as nutritionApi from "./endpoints/nutrition";
+export * as adminChecksApi from "./endpoints/adminContentChecks";
 export * as adminImagesApi from "./endpoints/adminImages";
 export type {
   Macros,
@@ -68,3 +69,5 @@ export type {
   CookingStateUpdate,
   ExperienceState,
 } from "./endpoints/profile";
+export * as feedbackApi from "./endpoints/feedback";
+export type { Feedback, FeedbackCategory, FeedbackStatus } from "./endpoints/feedback";

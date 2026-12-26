@@ -1,20 +1,30 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
+  AllergenPanel,
+  AskPills,
   AsideSection,
   CenteredShell,
   CounterScript,
+  DetailJumpSection,
   DetailPage,
   DetailPageSkeleton,
   LimitedCheckNote,
   FooterAction,
+  GUIDANCE_TIP,
+  HackCompare,
+  HackReasons,
   HowItCompares,
+  InfoTips,
+  MacroBento,
   MacroDonut,
   MedicalNote,
+  PhoneSectionTitle,
   PrimaryButton,
   RelatedHeading,
   RestaurantNote,
+  SaveHeartButton,
   SecondaryButton,
   SimilarCard,
   StatePanel,
@@ -25,6 +35,7 @@ import {
   useRecoveringFromSurgery,
 } from "@/components";
 import { getErrorMessage } from "@/lib/api";
+import { useIsDesktop } from "@/lib/hooks";
 import { useParams } from "@/lib/nav";
 import { fitFor, fitsToday } from "@/lib/nutrition";
 import {
@@ -32,6 +43,7 @@ import {
   useFastHack,
   useAllFastHacks,
   useMenuItem,
+  useProfile,
   useSaved,
 } from "@/lib/store";
 import { isLimitedCheck, menuItemToHack, toHackVM } from "./adapt";
@@ -46,9 +58,12 @@ export function HackDetailScreen() {
   );
   const list = useAllFastHacks();
   const saved = useSaved();
+  const { profile } = useProfile();
   const { budget } = useDayBudget();
   const surgery = useRecoveringFromSurgery();
   const portion = usePortionSheet({ context: "fork" });
+  const isDesktop = useIsDesktop();
+  const [orderOpen, setOrderOpen] = useState(false);
   const all = useMemo(() => (list.data?.items ?? []).map((h) => toHackVM(h)), [list.data]);
 
   const loading =
@@ -95,6 +110,38 @@ export function HackDetailScreen() {
   };
   const intro = h.swaps.length > 0 ? h.swaps.join(" · ") : h.outcome || h.description;
 
+  const toggleSaved = () =>
+    void saved.toggle({
+      itemType: "fast_hack",
+      itemId: h.id,
+      title: h.title,
+      subtitle: h.restaurant,
+    });
+  const fewer = h.usual ? h.usual.calories - h.calories : 0;
+  const reasons = h.why ? [h.why] : [];
+  const benefits = h.goalTags.map(humanGoal);
+  const hasReasons = reasons.length > 0 || benefits.length > 0;
+  const script = h.orderScript.length > 0 && (
+    <CounterScript
+      lines={h.orderScript}
+      restaurant={h.restaurant}
+      orderOpen={orderOpen}
+      onOrderOpen={setOrderOpen}
+    />
+  );
+  const surgeryNote = surgery && (
+    <SurgeryNote>
+      Follow your care team&apos;s guidance on how much to eat, and log the portion you actually
+      have.
+    </SurgeryNote>
+  );
+  const sections = [
+    { id: "order", label: "Order" },
+    ...(hasReasons ? [{ id: "why", label: "Why It Works" }] : []),
+    ...(h.usual && h.calories > 0 ? [{ id: "compare", label: "Compare" }] : []),
+    ...(related.length > 0 ? [{ id: "similar", label: "Similar" }] : []),
+  ];
+
   return (
     <>
       <DetailPage
@@ -103,6 +150,20 @@ export function HackDetailScreen() {
         title={h.title}
         subtitle={h.restaurant || undefined}
         lede={firstSentence(h.description) || undefined}
+        phoneSections={isDesktop ? undefined : sections}
+        phoneSection="HackThis!"
+        phoneFacts={[h.restaurant, h.distanceMi !== null ? `${h.distanceMi}mi` : ""]
+          .filter(Boolean)
+          .join(" · ")}
+        phoneActions={
+          <SaveHeartButton
+            pressed={isSaved}
+            onToggle={toggleSaved}
+            label={`Save ${h.title}`}
+            size={20}
+            className="size-10 shrink-0 border border-border-default shadow-none"
+          />
+        }
         stats={[
           { value: String(h.calories), unit: "kcal", label: "Calories" },
           { value: String(h.protein), unit: "g", label: "Protein" },
@@ -113,38 +174,53 @@ export function HackDetailScreen() {
         fit={fitFor(h, budget)}
         meta={h.distanceMi !== null ? [{ icon: "location", label: `${h.distanceMi} mi away` }] : []}
         aside={
-          <>
-            <AsideSection title="Where the calories come from">
-              <MacroDonut
-                macros={{ protein: h.protein, carbs: h.carbs, fat: h.fat }}
-                total={h.calories}
-                variant="detail"
-              />
-            </AsideSection>
-            {h.usual && h.calories > 0 && (
-              <HowItCompares
-                intro={`Your order against the usual one${h.restaurant ? ` at ${h.restaurant}` : ""}.`}
-                yours={{ name: h.title, calories: h.calories, protein: h.protein }}
-                baseline={h.usual}
-              />
-            )}
-          </>
+          isDesktop ? (
+            <>
+              <AsideSection title="Where the Calories Come From">
+                <MacroDonut
+                  macros={{ protein: h.protein, carbs: h.carbs, fat: h.fat }}
+                  total={h.calories}
+                  variant="detail"
+                />
+              </AsideSection>
+              {h.usual && h.calories > 0 && (
+                <HowItCompares
+                  intro={`Your order against the usual one${h.restaurant ? ` at ${h.restaurant}` : ""}.`}
+                  yours={{ name: h.title, calories: h.calories, protein: h.protein }}
+                  baseline={h.usual}
+                />
+              )}
+            </>
+          ) : (
+            <MacroBento
+              unit="order"
+              calories={h.calories}
+              protein={h.protein}
+              carbs={h.carbs}
+              fat={h.fat}
+              note={
+                h.usual && fewer > 0 ? (
+                  <>
+                    <b className="type-button">{fewer}kcal fewer</b> than {h.usual.name}
+                  </>
+                ) : undefined
+              }
+            />
+          )
         }
         footer={
           <>
-            <FooterAction caption={isSaved ? "In My Profile · Saved" : "Keep it for later"}>
-              <SecondaryButton
-                label={isSaved ? "Saved" : "Save"}
-                onPress={() =>
-                  void saved.toggle({
-                    itemType: "fast_hack",
-                    itemId: h.id,
-                    title: h.title,
-                    subtitle: h.restaurant,
-                  })
-                }
-              />
-            </FooterAction>
+            {isDesktop ? (
+              <FooterAction caption={isSaved ? "In My Profile · Saved" : "Keep it for later"}>
+                <SecondaryButton label={isSaved ? "Saved" : "Save"} onPress={toggleSaved} />
+              </FooterAction>
+            ) : (
+              h.orderScript.length > 0 && (
+                <FooterAction caption="Large text to read out">
+                  <SecondaryButton label="Show order" onPress={() => setOrderOpen(true)} />
+                </FooterAction>
+              )
+            )}
             <FooterAction caption="Add it to today's log">
               <PrimaryButton
                 label="LogThis!"
@@ -165,29 +241,63 @@ export function HackDetailScreen() {
           </>
         }
       >
-        {limited && <LimitedCheckNote />}
-        {h.orderScript.length > 0 && (
-          <CounterScript lines={h.orderScript} restaurant={h.restaurant} />
+        {isDesktop ? (
+          <>
+            {limited && <LimitedCheckNote />}
+            <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} checkWith="the restaurant" />
+            {script}
+            {surgeryNote}
+            <RestaurantNote />
+            {(intro || h.why || h.goalTags.length > 0) && (
+              <WhyItWorks intro={intro} build={reasons} benefits={benefits} />
+            )}
+            <MedicalNote />
+          </>
+        ) : (
+          <>
+            <DetailJumpSection id="order">
+              {limited && <LimitedCheckNote />}
+              <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} checkWith="the restaurant" />
+              {script}
+              {surgeryNote}
+              <RestaurantNote />
+            </DetailJumpSection>
+            {hasReasons && (
+              <DetailJumpSection id="why">
+                <HackReasons reasons={reasons} benefits={benefits} />
+              </DetailJumpSection>
+            )}
+            {h.usual && h.calories > 0 && (
+              <DetailJumpSection id="compare">
+                <HackCompare
+                  restaurant={h.restaurant}
+                  yours={{ name: h.title, calories: h.calories, protein: h.protein }}
+                  usual={h.usual}
+                />
+              </DetailJumpSection>
+            )}
+            <InfoTips tips={[GUIDANCE_TIP]} />
+            <AskPills subject={h.title} />
+          </>
         )}
-        {surgery && (
-          <SurgeryNote>
-            Follow your care team&apos;s guidance on how much to eat, and log the portion you
-            actually have.
-          </SurgeryNote>
-        )}
-        <RestaurantNote />
-        {(intro || h.why || h.goalTags.length > 0) && (
-          <WhyItWorks
-            intro={intro}
-            build={h.why ? [h.why] : []}
-            benefits={h.goalTags.map(humanGoal)}
-          />
-        )}
-        <MedicalNote />
         {related.length > 0 && (
-          <section className="flex flex-col gap-3 border-t border-border-divider pt-5">
-            <RelatedHeading>Similar fast hacks</RelatedHeading>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
+          <section
+            id="similar"
+            tabIndex={-1}
+            className="flex scroll-mt-[7.25rem] flex-col gap-3 focus:outline-none md:border-t md:border-border-divider md:pt-5"
+          >
+            {isDesktop ? (
+              <RelatedHeading>Similar Fast Hacks</RelatedHeading>
+            ) : (
+              <PhoneSectionTitle title="Similar Fast Hacks" caption="Closest matches first" />
+            )}
+            <div
+              className={
+                isDesktop
+                  ? "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"
+                  : "rail-scroll -mx-5 flex gap-3 overflow-x-auto px-5 pb-1 [&>*]:w-44 [&>*]:shrink-0"
+              }
+            >
               {related.map((x) => (
                 <SimilarCard
                   key={x.id}

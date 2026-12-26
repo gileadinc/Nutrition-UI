@@ -3,15 +3,30 @@
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CheckMark } from "@/components/Layout";
-import { EmptyState } from "@/components/Feedback";
 import { FoodCard } from "@/components/Cards";
 import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
 import { Icon } from "@/components/Icon";
 import { CollectionCard, CollectionFormDialog, CollectionPicker } from "@/components/Collections";
 import { Link, useSearchParams } from "@/lib/nav";
-import { useAppSession, useCollections, useRequireAccount, useSaved } from "@/lib/store";
+import {
+  useAllFastHacks,
+  useAllRecipes,
+  useAppSession,
+  useCollections,
+  useRequireAccount,
+  useSaved,
+} from "@/lib/store";
+import { recipeNutrition, useCustomRecipes, type CustomRecipe } from "@/lib/store/customRecipes";
 import type { SavedItem } from "@/lib/api";
 import { SELECTED_CHIP } from "@/components/styles";
+
+const REVIEW_LABEL: Partial<Record<NonNullable<CustomRecipe["reviewStatus"]>, string>> = {
+  IN_REVIEW: "In review",
+  PUBLISHED: "Published",
+  REJECTED: "Not approved",
+};
+
+const f = (n: number) => Math.round(n).toLocaleString("en-US");
 
 const TABS = [
   { value: "all", label: "All" },
@@ -21,13 +36,17 @@ const TABS = [
 type Tab = (typeof TABS)[number]["value"];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const LINK = "type-button text-primary underline underline-offset-2";
-const SOFT_LINK = "type-button text-primary underline-offset-2 hover:underline";
+const SAVED_LINK =
+  "flex min-h-12 items-center rounded-full px-3 text-sm type-item-title tracking-[0.1px] text-primary hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus";
 
 export function SavedScreen() {
   const session = useAppSession();
   const saved = useSaved();
   const collections = useCollections();
   const requireAccount = useRequireAccount();
+  const allRecipes = useAllRecipes();
+  const allHacks = useAllFastHacks();
+  const myRecipes = useCustomRecipes();
   const [creating, setCreating] = useState(false);
   const [pickFor, setPickFor] = useState<SavedItem | null>(null);
   const [params, setParams] = useSearchParams();
@@ -35,6 +54,9 @@ export function SavedScreen() {
   const tab: Tab = tabParam === "hacks" || tabParam === "recipes" ? tabParam : "all";
   const uid = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const recipeById = new Map((allRecipes.data?.items ?? []).map((r) => [r.id, r]));
+  const hackById = new Map((allHacks.data?.items ?? []).map((h) => [h.id, h]));
 
   const hacks = saved.items.filter((i) => i.itemType === "fast_hack");
   const recipes = saved.items.filter((i) => i.itemType === "recipe");
@@ -71,38 +93,47 @@ export function SavedScreen() {
 
   const grid = (kind: "recipe" | "fast_hack", list: typeof saved.items) => (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {list.map((i) => (
-        <li key={i.savedItemId} className="min-w-0">
-          <FoodCard
-            layout="grid"
-            title={i.title}
-            subtitle={i.subtitle ?? undefined}
-            brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
-            meta={i.subtitle ?? (kind === "recipe" ? "Recipe" : "Fast hack")}
-            saved
-            onSave={() =>
-              void saved.toggle({
-                itemType: i.itemType,
-                itemId: i.itemId,
-                title: i.title,
-                subtitle: i.subtitle ?? undefined,
-              })
-            }
-            to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
-          />
-          <button
-            type="button"
-            onClick={() => setPickFor(i)}
-            disabled={i.savedItemId.startsWith("pending-")}
-            className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary disabled:opacity-50"
-          >
-            <Icon name="folderAdd" size={16} color="var(--color-primary)" />
-            {(i.collectionIds?.length ?? 0) > 0
-              ? `In ${i.collectionIds!.length} ${i.collectionIds!.length === 1 ? "collection" : "collections"}`
-              : "Add to collection"}
-          </button>
-        </li>
-      ))}
+      {list.map((i) => {
+        const full = kind === "recipe" ? recipeById.get(i.itemId) : hackById.get(i.itemId);
+        const calories = full?.calories;
+        const protein = full?.protein;
+        const meta =
+          calories != null && protein != null
+            ? `${f(calories)} kcal · ${f(protein)}g protein`
+            : (i.subtitle ?? (kind === "recipe" ? "Recipe" : "Fast hack"));
+        return (
+          <li key={i.savedItemId} className="min-w-0">
+            <FoodCard
+              layout="grid"
+              title={i.title}
+              subtitle={full?.description || (i.subtitle ?? undefined)}
+              brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
+              meta={meta}
+              saved
+              onSave={() =>
+                void saved.toggle({
+                  itemType: i.itemType,
+                  itemId: i.itemId,
+                  title: i.title,
+                  subtitle: i.subtitle ?? undefined,
+                })
+              }
+              to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+            />
+            <button
+              type="button"
+              onClick={() => setPickFor(i)}
+              disabled={i.savedItemId.startsWith("pending-")}
+              className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary disabled:opacity-50"
+            >
+              <Icon name="folderAdd" size={16} color="var(--color-primary)" />
+              {(i.collectionIds?.length ?? 0) > 0
+                ? `In ${i.collectionIds!.length} ${i.collectionIds!.length === 1 ? "collection" : "collections"}`
+                : "Add to collection"}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 
@@ -132,6 +163,29 @@ export function SavedScreen() {
       ) : (
         grid("recipe", recipes)
       )}
+    </FormSection>
+  );
+
+  const myRecipesSection = myRecipes.length > 0 && (
+    <FormSection title="My Recipes" action={String(myRecipes.length)} className="mb-7">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {myRecipes.map((r) => {
+          const { perServing } = recipeNutrition(r);
+          const badge = r.reviewStatus ? REVIEW_LABEL[r.reviewStatus] : undefined;
+          return (
+            <li key={r.id} className="min-w-0">
+              <FoodCard
+                layout="grid"
+                image={r.photo}
+                title={r.title || "Untitled recipe"}
+                meta={`${f(perServing.calories)} kcal · ${f(perServing.protein)}g protein`}
+                leadingBadge={badge}
+                to={`/recipes/mine/${r.id}`}
+              />
+            </li>
+          );
+        })}
+      </ul>
     </FormSection>
   );
 
@@ -175,7 +229,7 @@ export function SavedScreen() {
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border-default bg-white text-sm type-button text-primary transition-colors hover:border-text-neutral-400"
           >
             <Icon name="plusSign" size={16} color="var(--color-primary)" />
-            New collection
+            New Collection
           </button>
         </>
       )}
@@ -185,26 +239,29 @@ export function SavedScreen() {
   return (
     <ProfileLayout icon="bookmark" title="Saved" subtitle={subtitle}>
       {collectionsSection}
+      {myRecipesSection}
       {session.isSignedIn && saved.isLoading && empty ? (
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
       ) : empty || !session.isSignedIn ? (
         <>
-          <EmptyState
-            icon="bookmark"
-            title="Nothing saved yet"
-            body="Tap the heart on any hack or recipe to keep it here for your next order or shop."
-            action={{ label: "Browse Fast Hacks", to: "/fast-hacks" }}
-          />
-          <p className="mt-3 text-center type-meta text-[13px] text-text-secondary">
-            Or{" "}
-            <Link to="/recipes" className={SOFT_LINK}>
-              browse recipes
-            </Link>{" "}
-            or{" "}
-            <Link to="/recipes/new" className={SOFT_LINK}>
-              make your own
+          <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">
+            <Icon name="info" size={28} color="var(--color-primary)" className="mx-auto" />
+            <h2 className="mt-2.5 text-lg leading-6 type-section-title text-brand-navy">
+              Nothing Saved Yet
+            </h2>
+            <p className="mt-1 text-[0.9375rem] leading-5 type-body text-text-secondary">
+              Tap the heart on any hack or recipe to keep it here for your next order or shop.
+            </p>
+            <Link to="/fast-hacks" className={cn(SAVED_LINK, "mx-auto mt-3 flex w-fit")}>
+              Browse fast hacks
             </Link>
-          </p>
+          </div>
+          <Link to="/recipes" className={cn(SAVED_LINK, "mx-auto flex w-fit")}>
+            Or browse recipes
+          </Link>
+          <Link to="/recipes/new" className={cn(SAVED_LINK, "mx-auto flex w-fit")}>
+            Make your own
+          </Link>
         </>
       ) : (
         <>

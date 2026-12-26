@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link, NavLink, useLocation, useNavigate } from "@/lib/nav";
@@ -14,12 +14,20 @@ import { PILL } from "@/components/styles";
 import { MeloLayer } from "@/components/Melo";
 import { LogSheetHost, useLogSheet, type LogTab } from "@/components/Track/LogSheet";
 
+/** Which first-run tour stop each tab is. */
+const TOUR_STOP: Record<string, string> = {
+  "/fast-hacks": "hack",
+  "/recipes": "cook",
+  "/track": "track",
+  "/you": "profile",
+};
+
 export const MAIN_TABS: { label: string; icon: IconName; path: string }[] = [
   { label: "Home", icon: "tabHome", path: "/home" },
-  { label: "HackThis!", icon: "tabHack", path: "/fast-hacks" },
-  { label: "CookThis!", icon: "chefHat", path: "/recipes" },
-  { label: "TrackThis!", icon: "analytics", path: "/track" },
-  { label: "My Profile", icon: "tabYou", path: "/you" },
+  { label: "HackThis!", icon: "hamburger", path: "/fast-hacks" },
+  { label: "CookThis!", icon: "tabCook", path: "/recipes" },
+  { label: "LogThis!", icon: "tabTrack", path: "/track" },
+  { label: "My profile", icon: "tabYou", path: "/you" },
 ];
 
 const QUICK_LOG: { label: string; icon: IconName; tab: LogTab }[] = [
@@ -31,11 +39,13 @@ const QUICK_LOG: { label: string; icon: IconName; tab: LogTab }[] = [
   { label: "Medication", icon: "medication", tab: "medication" },
 ];
 
-const ACTIVE = "var(--color-accent)";
+const ACTIVE = "var(--color-accent-graphic)";
 const IDLE = "var(--color-text-secondary)";
 
 /** Routes that show their own full-bleed header and hide the tab bar spacing. */
 const IMMERSIVE = /^\/recipes\/[^/]+\/(ingredients|cook)$|^\/you\/personal-details$/;
+/** Routes the `@modal` slot opens over the page you were on. */
+const MODAL_OVER_PAGE = /^\/recipes\/new$/;
 const showsBottomPad = (pathname: string) => !IMMERSIVE.test(pathname);
 /** Full-page questions that hide the top bar (and the assistant button). */
 const BARE = /^\/you\/(goal|activity-level)$/;
@@ -69,7 +79,7 @@ function TopBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
   return (
-    <header className="sticky top-0 z-30 bg-brand-cream/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border-divider bg-brand-cream/95 backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 md:px-6">
         <button
           type="button"
@@ -82,7 +92,7 @@ function TopBar() {
           <span className="shrink-0">
             <Icon name="search" size={16} color="var(--color-text-secondary)" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-[13px] type-meta text-text-neutral-400">
+          <span className="min-w-0 flex-1 truncate text-[0.8125rem] type-meta text-text-neutral-500">
             Search food, recipes and hacks
           </span>
           {desktop && (
@@ -185,8 +195,8 @@ function TodayNumbers() {
       className="mt-auto border-t border-border-divider px-2 pt-4"
     >
       <div className="flex items-center justify-between gap-1">
-        <h2 className="text-xs type-section-title uppercase tracking-[.08em] text-text-secondary">
-          Today’s numbers
+        <h2 className="text-xs type-section-title text-text-secondary">
+          Today’s Numbers
         </h2>
         <span className="flex size-10 items-center justify-center rounded-full text-brand-navy">
           <Icon name="filterSliders" size={16} color="currentColor" />
@@ -224,6 +234,7 @@ function RailTab({ tab, collapsed }: { tab: (typeof MAIN_TABS)[number]; collapse
   return (
     <NavLink
       to={tab.path}
+      data-tour={TOUR_STOP[tab.path]}
       aria-label={collapsed ? tab.label : undefined}
       title={collapsed ? tab.label : undefined}
       className={({ isActive }) =>
@@ -327,70 +338,61 @@ function SideRail({ pathname }: { pathname: string }) {
   );
 }
 
-/** Mobile: floating "Quick log" button (not on Track, the assistant or full-page questions). */
-function QuickLogButton({ pathname }: { pathname: string }) {
-  const logs = useLogSheet();
-  const hidden =
-    pathname.startsWith("/track") ||
-    pathname.startsWith("/assistant") ||
-    pathname === "/ai" ||
-    BARE.test(pathname) ||
-    IMMERSIVE.test(pathname);
-  if (hidden) return null;
-  return (
-    <button
-      type="button"
-      aria-label="Quick log"
-      onClick={() => logs.open("home")}
-      className="tap-44 fixed bottom-[76px] left-4 z-30 flex size-14 items-center justify-center rounded-full bg-brand-navy text-text-on-dark transition-colors hover:bg-navy-800 active:bg-navy-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:hidden"
-      style={{ boxShadow: "var(--shadow-fab)" }}
-    >
-      <Icon name="plusSign" size={22} color="currentColor" />
-    </button>
-  );
-}
-
 function TabBar() {
   return (
     <nav
       aria-label="Main"
       data-variant="tabbar"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border-divider bg-white"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border-divider bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="flex h-[60px] items-stretch p-1">
-        {MAIN_TABS.map((tab) => (
+      <ul className="flex h-16 items-stretch px-2 py-1.5">
+        {/* The phone bar has four tabs: the profile is the avatar in each screen's header. */}
+        {MAIN_TABS.filter((tab) => tab.path !== "/you").map((tab) => (
           <li key={tab.path} className="flex-1">
-            <NavLink
-              to={tab.path}
-              title={tab.label}
-              className="relative flex size-full flex-col items-center justify-center rounded-xl"
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className="transition-transform duration-200 ease-out motion-reduce:transform-none"
-                    style={{ transform: isActive ? "translateY(-2px) scale(1.1)" : "none" }}
-                  >
-                    <Icon name={tab.icon} size={20} color={isActive ? ACTIVE : IDLE} />
-                  </span>
-                  <span
-                    className={cn(
-                      "mt-[3px] text-[12px] leading-none",
-                      isActive
-                        ? "type-button text-accent-ink"
-                        : "type-button-secondary text-text-secondary",
-                    )}
-                    style={{ letterSpacing: "-0.495px" }}
-                  >
-                    {tab.label}
-                  </span>
-                </>
-              )}
-            </NavLink>
+            <TabButton tab={tab} />
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+function TabButton({ tab }: { tab: (typeof MAIN_TABS)[number] }) {
+  const { pathname } = useLocation();
+  // A hack's own page belongs to HackThis! though its address is /hack/:id.
+  const onHack = tab.path === "/fast-hacks" && pathname.startsWith("/hack/");
+  return (
+    <NavLink
+      to={tab.path}
+      data-tour={TOUR_STOP[tab.path]}
+      title={tab.label}
+      className="relative flex size-full flex-col items-center justify-center rounded-xl"
+    >
+      {({ isActive: here }) => {
+        const isActive = here || onHack;
+        return (
+          <>
+            {/* A soft pill behind the active icon marks the selection beyond the colour change. */}
+            <span
+              className={cn(
+                "flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none",
+                isActive && "bg-accent-soft",
+              )}
+            >
+              <Icon name={tab.icon} size={20} color={isActive ? ACTIVE : IDLE} />
+            </span>
+            <span
+              className={cn(
+                "mt-1 text-[0.6875rem] leading-[calc(16/12)]",
+                isActive ? "type-button text-accent-ink" : "type-meta text-text-secondary",
+              )}
+            >
+              {tab.label}
+            </span>
+          </>
+        );
+      }}
+    </NavLink>
   );
 }
 
@@ -411,6 +413,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     main.current?.focus({ preventScroll: true });
   }, [pathname]);
   const pad = showsBottomPad(pathname);
+  // The page behind a modal route (the recipe editor opened over a list) keeps its identity, so
+  // it does not remount or replay its entrance while the modal opens.
+  const [pageKey, setPageKey] = useState(pathname);
+  if (!MODAL_OVER_PAGE.test(pathname) && pageKey !== pathname) setPageKey(pathname);
   return (
     <GuestGateProvider>
       <div id="app-root" className="min-h-dvh bg-brand-cream">
@@ -424,16 +430,27 @@ export function AppShell({ children }: { children: ReactNode }) {
               ref={main}
               tabIndex={-1}
               className={cn(
-                "min-w-0 focus:outline-none",
-                pad ? "pb-[76px] md:pb-6" : !desktop && "pb-[60px]",
+                "min-w-0 overflow-x-clip focus:outline-none",
+                // Room under the page for the tab bar (64px) and, where it shows, the
+                // ForkThis! button's footprint, so the last row scrolls clear of both.
+                pad
+                  ? "pb-[calc(144px+env(safe-area-inset-bottom))] md:pb-[92px]"
+                  : !desktop && "pb-[calc(64px+env(safe-area-inset-bottom))]",
               )}
             >
-              {children}
+              <div
+                key={pageKey}
+                className={cn(
+                  /^\/(hack|recipes)\/[^/]+$/.test(pathname) ? "route-in-detail" : "route-in",
+                  "overflow-x-clip",
+                )}
+              >
+                {children}
+              </div>
             </main>
           </div>
         </div>
         {!desktop && <TabBar />}
-        {!desktop && <QuickLogButton pathname={pathname} />}
         <MeloLayer />
         <LogSheetHost />
       </div>

@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="507.75" height="491.38" viewBox="0 0 507.75 491.38" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group 1" filter="url(#filter0_f_0_4)">
+<ellipse id="Ellipse 5" cx="253.875" cy="245.69" rx="175.475" ry="167.29" fill="#FFEDE2"/>
+<ellipse id="Ellipse 4" cx="253.28" cy="245.124" rx="149.897" ry="142.905" fill="#FFC8A9"/>
+<ellipse id="Ellipse 3" cx="253.28" cy="245.123" rx="118.966" ry="113.417" fill="#F9AF83"/>
+<ellipse id="Ellipse 1" cx="253.28" cy="245.123" rx="84.466" ry="80.5259" fill="#F2762E"/>
+<ellipse id="Ellipse 2" cx="253.28" cy="245.124" rx="44.0175" ry="41.9642" fill="#FF5D00"/>
+</g>
+<defs>
+<filter id="filter0_f_0_4" x="0" y="0" width="507.75" height="491.38" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="39.2" result="effect1_foregroundBlur_0_4"/>
+</filter>
+</defs>
+</svg>

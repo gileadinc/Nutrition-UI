@@ -183,7 +183,7 @@ export function IngredientsPanel({ items, action }: { items: string[]; action?: 
       data-testid="recipe-ingredients"
       className="panel px-4 py-4 md:px-5"
     >
-      <p className="onb-eyebrow">What you need</p>
+      <p className="onb-eyebrow">What You Need</p>
       <h2 id={id} className="mt-1 text-onb-body type-section-title text-brand-navy">
         {items.length} {items.length === 1 ? "ingredient" : "ingredients"}
       </h2>
@@ -342,7 +342,7 @@ export function ProTip({ children }: { children: ReactNode }) {
         <Icon name="bulb" size={18} color="var(--color-brand-navy)" />
       </span>
       <div>
-        <h2 className="text-[13px] type-section-title text-text-primary">Pro tip</h2>
+        <h2 className="text-[13px] type-section-title text-text-primary">Pro Tip</h2>
         <p className="mt-1 text-[13px] leading-5 type-meta text-text-primary">{children}</p>
       </div>
     </section>
@@ -467,8 +467,8 @@ export function LimitedCheckNote() {
           We could not check all ingredients
         </p>
         <p className="mt-1 text-[13px] leading-5 type-meta text-text-secondary">
-          This one has no full ingredient list, so it was only checked against its name,
-          description and steps. Check it yourself before you eat it.
+          This one has no full ingredient list, so it was only checked against its name, description
+          and steps. Check it yourself before you eat it.
         </p>
       </div>
     </div>

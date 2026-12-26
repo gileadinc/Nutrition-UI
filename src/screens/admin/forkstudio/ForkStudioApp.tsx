@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi, type AdminContentKind } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
@@ -9,9 +9,12 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { BulkRunnerView } from "../bulk/BulkRunnerView";
 import { CatalogueScreen } from "../CatalogueScreen";
+import { ContentChecks } from "../ContentChecks";
 import { Button } from "../primitives";
+import { ApiModelsModal } from "../studio/ApiModelsModal";
 import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
 import { LibraryView } from "../studio/LibraryView";
+import { RestaurantPrompts } from "../studio/RestaurantPrompts";
 import { PageHeader } from "../ui";
 import { updatedAt } from "../catalogue";
 import { CreateEntry } from "./CreateEntry";
@@ -32,8 +35,8 @@ export function ForkStudioApp() {
 
 const TOOLBAR: { view: View; label: string; icon: IconName }[] = [
   { view: "image-studio", label: "Image Studio", icon: "camera" },
-  { view: "library", label: "Library", icon: "folder" },
   { view: "bulk", label: "Bulk upload", icon: "folderAdd" },
+  { view: "library", label: "Library", icon: "folder" },
 ];
 
 const kindParam = (v: string | null): "all" | "recipes" | "fast-hacks" => (v === "recipes" || v === "fast-hacks" ? v : "all");
@@ -42,9 +45,11 @@ function ForkStudio() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const data = useCards();
+  const [modal, setModal] = useState<"prompts" | "keys" | null>(null);
 
   const view = (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : null;
   const creating = params.get("create") !== null;
+  const checking = params.get("view") === "checks";
   const forParam = params.get("for");
   const [forKind, forId] = (forParam ?? "").split(":");
 
@@ -96,11 +101,11 @@ function ForkStudio() {
 
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-5">
-      {creating ? (
+      {creating || checking ? (
         <div>
           <button
             type="button"
-            onClick={() => update({ create: null })}
+            onClick={() => update({ create: null, view: null })}
             className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-sm font-semibold text-brand-navy hover:bg-navy-soft"
           >
             <Icon name="arrowBack" size={14} /> Content
@@ -112,11 +117,25 @@ function ForkStudio() {
           subtitle="Recipes and Fast Hacks: create, edit, photograph and send them for review."
           actions={
             <>
-              {TOOLBAR.map((t) => (
+              {TOOLBAR.slice(0, 1).map((t) => (
                 <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
                   <Icon name={t.icon} size={15} /> {t.label}
                 </button>
               ))}
+              <button type="button" onClick={() => setModal("prompts")} className={pill}>
+                <Icon name="sparkles" size={15} /> Restaurant prompts
+              </button>
+              {TOOLBAR.slice(1).map((t) => (
+                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
+                  <Icon name={t.icon} size={15} /> {t.label}
+                </button>
+              ))}
+              <button type="button" onClick={() => setModal("keys")} className={pill}>
+                <Icon name="lock" size={15} /> API keys
+              </button>
+              <button type="button" onClick={() => update({ view: "checks", for: null })} className={pill}>
+                <Icon name="shield" size={15} /> Allergens &amp; steps
+              </button>
               <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={pill}>
                 <Icon name="restaurant" size={15} /> Restaurants &amp; menu items
               </Link>
@@ -128,7 +147,9 @@ function ForkStudio() {
         />
       )}
 
-      {creating ? (
+      {checking ? (
+        <ContentChecks />
+      ) : creating ? (
         <CreateEntry
           catalog={data.templates}
           catalogStatus={data.status}
@@ -159,6 +180,8 @@ function ForkStudio() {
       <ImageStudioDrawer open={view === "image-studio" && !waitingForSeed} onClose={closeTool} seed={seed} />
       <LibraryView open={view === "library"} onClose={closeTool} />
       <BulkRunnerView open={view === "bulk"} onClose={closeTool} />
+      {modal === "prompts" && <RestaurantPrompts onClose={() => setModal(null)} />}
+      {modal === "keys" && <ApiModelsModal onClose={() => setModal(null)} />}
     </div>
   );
 }

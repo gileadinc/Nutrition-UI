@@ -38,28 +38,36 @@ export function TrackLogLayout({
   children: ReactNode;
 }) {
   const back = useBack("/track");
-  const body = <div className="mx-auto w-full max-w-4xl xl:mx-0">{children}</div>;
+  const body = <div className="mx-auto w-full max-w-2xl xl:mx-0">{children}</div>;
+  // forkthis-web `LogFrame`: one tinted header (back, "Quick log", title, a line under it), the
+  // day's standing and the task, and today's entries on the right.
   return (
-    <PageContainer className="max-w-[1400px]">
-      <header className="flex items-center gap-3">
+    <PageContainer className="max-w-6xl">
+      <header className="flex items-start gap-3.5 rounded-[24px] border border-border-divider bg-navy-soft p-4 md:p-5">
         <button
           type="button"
           aria-label="Go back"
           onClick={back}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-text-neutral-400"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-brand-navy/40"
         >
           <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
         </button>
-        <div className="min-w-0">
-          <h1 className="truncate text-[26px] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow text-[0.75rem] leading-4">Quick log</p>
+          <h1 className="mt-0.5 text-[1.375rem] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
             {title}
           </h1>
           {subtitle && (
-            <p className="truncate text-[13px] type-meta text-text-secondary">{subtitle}</p>
+            <p className="mt-0.5 max-w-[62ch] text-[0.8125rem] type-meta leading-[17.5px] text-text-secondary">
+              {subtitle}
+            </p>
           )}
         </div>
+        <p className="hidden max-w-[20ch] text-right text-[0.75rem] type-meta leading-4 text-text-secondary lg:block">
+          Review the details, then log. You can undo any entry from today.
+        </p>
       </header>
-      <div className="mt-5 md:mt-6">
+      <div className="mt-5">
         {aside ? (
           <TwoColumn sidebarLabel={asideLabel ?? "Today"} sidebar={aside}>
             {body}
@@ -95,31 +103,39 @@ export function ProgressCard({
     goal <= 0
       ? ""
       : diff > 0
-        ? `${f(diff)} ${unit} ${moreIsBetter ? "to go" : "left"}`
+        ? `${f(diff)}${unit === "kcal" ? "" : " "}${unit} ${moreIsBetter ? "to go" : "left"}`
         : diff === 0
           ? "Goal reached"
-          : `${f(-diff)} ${unit} ${moreIsBetter ? "past goal" : "over"}`;
+          : `${f(-diff)}${unit === "kcal" ? "" : " "}${unit} ${moreIsBetter ? "past goal" : "over"}`;
   const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
+  const gap = unit === "kcal" ? "" : " ";
   return (
-    <section aria-label={`${label} today`} className="panel px-4 py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="text-[12px] type-meta text-text-secondary">{label}</span>
-        <span className="text-[15px] type-row-figure tabular-nums tracking-[-0.5px] text-text-primary">
-          {f(value)}
-          <span className="type-unit text-text-secondary">
-            {" "}
-            / {f(goal)} {unit}
+    <section
+      aria-label={`${label} today`}
+      className="rounded-[20px] border border-border-divider bg-white px-4 py-4 md:px-5"
+    >
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <span className="min-w-0 flex-1 text-[0.75rem] type-meta text-text-secondary">{label}</span>
+        {text && (
+          <span className="rounded-full bg-brand-warm-gray px-2.5 py-1 text-[0.75rem] type-meta text-text-secondary">
+            {text}
           </span>
-        </span>
-        <span className="ml-auto text-[12px] type-meta text-text-secondary">{text}</span>
+        )}
       </div>
-      <div
-        aria-hidden="true"
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-brand-warm-gray"
-      >
+      <div className="mt-2 flex flex-wrap items-end gap-x-2 gap-y-0.5">
+        <span className="text-[1.75rem] type-row-figure tabular-nums leading-none tracking-[-1px] text-brand-navy">
+          {f(value)}
+        </span>
+        <span className="text-[0.8125rem] type-unit text-text-secondary">
+          of {f(goal)}
+          {gap}
+          {unit}
+        </span>
+      </div>
+      <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-brand-warm-gray">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
-      {extra && <p className="mt-2 text-[12px] type-meta text-text-secondary">{extra}</p>}
+      {extra && <p className="mt-2 text-[0.75rem] type-meta text-text-secondary">{extra}</p>}
     </section>
   );
 }
@@ -135,7 +151,7 @@ export function LogSectionTitle({
 }) {
   return (
     <div className={cn("mb-2 flex items-baseline gap-2", className)}>
-      <h2 className="eyebrow flex-1 text-[12px]">{children}</h2>
+      <h2 className="flex-1 text-[0.75rem] type-button leading-4 text-text-neutral-500">{children}</h2>
       {action}
     </div>
   );

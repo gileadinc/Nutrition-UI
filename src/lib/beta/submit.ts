@@ -6,14 +6,11 @@
  * Production origins must be on that endpoint's CORS allow-list, and it requires every field below
  * to be non-empty.
  *
- * reCAPTCHA: every sign-up asks for a fresh v3 token (action `beta_signup`) and sends it as
- * `recaptchaToken`. If Google can't be reached, or no site key is configured for the host, it is sent
- * without one and the endpoint decides.
- *
- * TEMPORARILY OFF: no token is requested or sent. Restore the commented-out lines to re-enable.
+ * reCAPTCHA: the form's checkbox supplies `recaptchaToken`. It is left out when there is no checkbox
+ * (no site key for the host, or Google couldn't be reached), and the endpoint decides.
  */
 
-import { /* getRecaptchaToken, isRetryableCaptchaCode, */ recaptchaMessage } from "@/lib/recaptcha";
+import { recaptchaMessage } from "@/lib/recaptcha";
 import { ApiError } from "@/lib/api/ApiError";
 
 export interface BetaSignup {
@@ -23,6 +20,8 @@ export interface BetaSignup {
   phone: string;
   /** How the person heard about ForkThis (free text, optional in the form). */
   source?: string;
+  /** From the reCAPTCHA checkbox. */
+  recaptchaToken?: string;
 }
 
 export const DEFAULT_CREVA_FORM_URL =
@@ -45,12 +44,7 @@ export async function submitBetaSignup(
   data: BetaSignup,
   url: string = process.env.NEXT_PUBLIC_CREVA_FORM_URL || DEFAULT_CREVA_FORM_URL,
 ): Promise<void> {
-  // let response = await post(url, data, await getRecaptchaToken("beta_signup"));
-  // // A token is single-use: if it was missing, bad or expired, ask for a new one and send once more.
-  // if (!response.ok && isRetryableCaptchaCode(await errorCodeOf(response))) {
-  //   response = await post(url, data, await getRecaptchaToken("beta_signup"));
-  // }
-  const response = await post(url, data, undefined);
+  const response = await post(url, data);
   if (!response.ok) throw failure(response.status, await errorCodeOf(response));
 }
 
@@ -72,11 +66,7 @@ async function errorCodeOf(response: Response): Promise<string | undefined> {
   }
 }
 
-async function post(
-  url: string,
-  data: BetaSignup,
-  recaptchaToken: string | undefined,
-): Promise<Response> {
+async function post(url: string, data: BetaSignup): Promise<Response> {
   // Abort a request that gets no reply.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
@@ -93,7 +83,7 @@ async function post(
         howdidyouhearaboutus: ["ForkThis beta", clean(data.source)].filter(Boolean).join(" — "),
         // Lets the backend separate sign-ups by project (defaults to "creva" when omitted).
         source: PROJECT_SOURCE,
-        recaptchaToken,
+        recaptchaToken: data.recaptchaToken,
       }),
     });
   } catch {

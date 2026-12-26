@@ -56,7 +56,7 @@ function useCookRecipe(): { recipe: RecipeVM | null; loading: boolean; node: Rea
         <CenteredShell>
           <StatePanel
             icon="search"
-            title="That recipe isn't here"
+            title="That Recipe Isn't Here"
             body={
               error
                 ? getErrorMessage(error)
@@ -358,7 +358,7 @@ export function CookingModeScreen() {
       <CenteredShell>
         <StatePanel
           icon="info"
-          title="No steps yet"
+          title="No Steps Yet"
           body="This recipe doesn't have a method to follow."
           primary={{ label: "Back to recipe", to: `/recipes/${r.id}` }}
         />
@@ -496,7 +496,7 @@ export function CookingCompleteScreen() {
         <span className="flex size-16 items-center justify-center rounded-full bg-brand-teal-soft">
           <Icon name="checkCircle" size={32} color="var(--color-status-good)" />
         </span>
-        <h1 className="mt-6 text-onb-chapter type-display text-brand-navy">Nice work</h1>
+        <h1 className="mt-6 text-onb-chapter type-display text-brand-navy">Nice Work</h1>
         <p className="mt-2 text-onb-body text-text-secondary">
           You cooked {r.title}. Log it so today&apos;s numbers stay honest.
         </p>

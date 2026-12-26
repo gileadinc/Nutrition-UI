@@ -10,41 +10,30 @@ const ONB = "/img/figma-2026-11/onboarding";
 
 export type GoalChoice = "eatHealthier" | "freshIdeas" | "lose" | "trackProgress";
 
-const GOALS: {
-  value: GoalChoice;
-  title: string;
-  description: string;
-  image: string;
-  crop: string;
-}[] = [
+const GOALS: { value: GoalChoice; title: string; description: string; image: string }[] = [
   {
     value: "eatHealthier",
-    title: "Eat healthier while you’re out",
-    description: "Low cal, high protein fast food and restaurant hacks",
+    title: "Eat healthier away from home",
+    description: "Find low-calorie, high-protein orders at your favorite restaurants.",
     image: `${ONB}/goal-eat-out`,
-    crop: "md:left-[0.01%] md:top-[-29.74%] md:h-[133.51%] md:w-[99.95%]",
   },
   {
     value: "freshIdeas",
-    title: "Fresh Ideas",
-    description: "Looking for healthier recipes to cook at home!",
+    title: "Fresh ideas",
+    description: "Find healthier recipes to cook at home.",
     image: `${ONB}/goal-cook`,
-    crop: "!inset-auto !bottom-0 !left-[7%] !h-auto !w-[86%]",
   },
   {
     value: "lose",
     title: "Lose weight",
-    description: "Goal oriented advice to help you reach your target weight",
+    description: "Goal-oriented advice to help you reach your target weight.",
     image: `${ONB}/goal-lose`,
-    crop: "",
   },
   {
     value: "trackProgress",
     title: "Track your progress",
-    description:
-      "Move at your own pace. Track meals, movement, and the habits that matter most to you",
+    description: "Move at your own pace. Track your meals, movement, and the habits that matter most to you.",
     image: `${ONB}/goal-track`,
-    crop: "md:left-[-0.13%] md:top-[-46.95%] md:h-[163.13%] md:w-full",
   },
 ];
 
@@ -69,7 +58,7 @@ export function GoalCards({
       role="group"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      className={cn("grid grid-cols-1 gap-4 min-[360px]:grid-cols-2", className)}
+      className={cn("grid auto-rows-fr grid-cols-1 gap-4 min-[360px]:grid-cols-2", className)}
     >
       {GOALS.map((g) => {
         const on = value.includes(g.value);
@@ -83,45 +72,20 @@ export function GoalCards({
             aria-describedby={`${uid}-${g.value}`}
             onClick={() => onChange(on ? value.filter((v) => v !== g.value) : [...value, g.value])}
             className={cn(
-              "relative flex min-h-[199px] w-full min-w-0 flex-col justify-start overflow-hidden rounded-2xl border border-border-default bg-surface-card p-4 text-left focus-visible:-outline-offset-2 md:aspect-[264/214.25]",
+              "flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface-card text-left focus-visible:-outline-offset-2",
               !reduced && "transition-colors duration-200",
-              on && "border-2 border-design-orange p-[15px]",
+              on ? "border-2 border-design-orange" : "border-border-default p-px",
             )}
           >
-            <AppImage
-              src={g.image}
-              alt=""
-              priority
-              sizes="(min-width: 1024px) 264px, 50vw"
-              className={cn("absolute inset-0 size-full max-w-none object-cover", g.crop)}
-            />
-            <span className="relative max-w-full">
-              <span className="block max-w-[13rem] type-section-title text-[16px] leading-5 tracking-[-1px] text-text-primary">
-                {g.value === "eatHealthier" ? (
-                  <>
-                    Eat healthier
-                    <br />
-                    while you’re out!
-                  </>
-                ) : (
-                  g.title
-                )}
-              </span>
-              <span
-                id={`${uid}-${g.value}`}
-                className="mt-1 block max-w-[190px] type-extra-light text-[11px] leading-[13px] tracking-[-0.176px] text-text-secondary"
-              >
+            <span className="block px-3.5 pb-2.5 pt-3.5">
+              <span className="block type-section-title text-[16px] leading-[21px] tracking-[-0.2px] text-text-primary">{g.title}</span>
+              <span id={`${uid}-${g.value}`} className="mt-1.5 block type-meta text-[10px] leading-[13px] tracking-[-0.16px] text-text-secondary">
                 {g.description}
               </span>
             </span>
-            {on && (
-              <span
-                aria-hidden
-                className="absolute bottom-3 right-3 flex size-5 items-center justify-center rounded-full bg-design-orange"
-              >
-                <Icon name="tick" size={12} color="var(--color-on-selected)" />
-              </span>
-            )}
+            <span className="relative mx-1 mb-1 block min-h-28 flex-1 overflow-hidden rounded-xl md:min-h-40">
+              <AppImage src={g.image} alt="" priority sizes="(min-width: 1024px) 264px, 50vw" className="absolute inset-0 size-full object-cover object-bottom" />
+            </span>
           </button>
         );
       })}

@@ -23,6 +23,8 @@ interface FrameProps {
   titleClassName?: string;
   /** Kept for call-site compatibility; the frame is responsive by CSS now. */
   mobileClassName?: string;
+  /** Artwork behind the form on phones; the form then sits at the bottom. */
+  mobileArtwork?: ReactNode;
 }
 
 /**
@@ -43,10 +45,21 @@ export function OnboardingDesktopFrame({
   imagePosition = "center",
   imageClassName,
   titleClassName,
+  mobileArtwork,
 }: FrameProps) {
   const hasCopy = !!(label || title || body);
   return (
-    <div className="grid min-h-dvh grid-rows-[1fr] gap-2.5 rounded-[20px] bg-auth-canvas p-2.5 md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,653fr)_minmax(0,751fr)] lg:grid-rows-none">
+    <div
+      className={cn(
+        "grid min-h-dvh grid-rows-[1fr] gap-2.5 rounded-[20px] bg-auth-canvas p-2.5 md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,653fr)_minmax(0,751fr)] lg:grid-rows-none",
+        mobileArtwork && "relative max-md:overflow-x-clip max-md:rounded-none max-md:p-0",
+      )}
+    >
+      {mobileArtwork && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden md:hidden">
+          {mobileArtwork}
+        </div>
+      )}
       <aside
         aria-hidden
         className="relative hidden h-[min(36dvh,24rem)] overflow-hidden rounded-[20px] bg-surface-card md:block lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] lg:min-h-[32rem]"
@@ -106,7 +119,13 @@ export function OnboardingDesktopFrame({
           </div>
         )}
       </aside>
-      <main className="flex min-w-0 items-center justify-center px-5 py-7 lg:min-h-[calc(100dvh-1.25rem)] lg:px-[clamp(2rem,8.65vw,7.75rem)] lg:py-10">
+      <main
+        className={cn(
+          "flex min-w-0 items-center justify-center px-5 py-7 lg:min-h-[calc(100dvh-1.25rem)] lg:px-[clamp(2rem,8.65vw,7.75rem)] lg:py-10",
+          mobileArtwork &&
+            "relative max-md:items-end max-md:px-[30px] max-md:pt-5 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+        )}
+      >
         <div
           className={cn(
             "w-full",

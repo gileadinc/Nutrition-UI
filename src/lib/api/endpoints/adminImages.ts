@@ -117,7 +117,7 @@ export interface ApproveItem {
   stagingKeys: { hero?: string; cook_banner?: string; feed?: string };
 }
 
-export interface BatchItem extends Omit<PreviewRequest, "dryRun"> {}
+export type BatchItem = Omit<PreviewRequest, "dryRun">;
 
 export function resetConfig() {
   return apiClient.post<ImageStudioConfig>(imageUrl("/api/admin/images/config/reset"), {}, { headers: authHeader() });
@@ -234,7 +234,28 @@ export interface ChatRequest {
    * start a fresh variant from the intact base brief.
    */
   baseTurnIndex?: number;
+  assetType?: ImageAssetType;
+  modelKey?: string;
+  /** Edit the current image or make a fresh one; `auto` (the default) lets the server decide. */
+  mode?: ChatMode;
+  aspectRatio?: ChatAspectRatio;
+  surfaceStyle?: string;
+  cameraAngle?: string;
+  restaurantKey?: string;
+  /** Keep this turn's restaurant look or packaging guidance in the restaurant library. */
+  saveToRestaurantLibrary?: boolean;
+  referenceImageBase64?: string;
+  referenceImageUrl?: string;
+  /** Edit an image made outside this conversation: pass its `stagingKeys.hero` (or `.feed`). */
+  sourceStagingKey?: string;
+  editStrength?: number;
+  guidanceScale?: number;
+  numInferenceSteps?: number;
+  seed?: number;
 }
+
+export type ChatMode = "auto" | "edit" | "generate";
+export type ChatAspectRatio = "1:1" | "4:5" | "4:3";
 
 /** One turn of a chat session. Field names beyond the documented ones are read defensively. */
 export interface ChatTurn {

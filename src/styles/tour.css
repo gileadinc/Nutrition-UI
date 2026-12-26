@@ -1,0 +1,74 @@
+/* The first-run Home tour, timed as the Flutter app's `home_tour.dart`.
+   Everything plays once and stops; with reduced motion it is simply shown. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A drawer rising from the bottom edge. */
+  .tour-rise {
+    animation: tour-rise 460ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  }
+  /* A spotlight card arriving from a drawer. */
+  .tour-arrive {
+    animation: tour-arrive 390ms ease-out 210ms backwards;
+  }
+  /* The small overshoot each time the card takes a new step. */
+  .tour-bump {
+    animation: tour-bump 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  /* The title, then a beat later the copy. */
+  .tour-text {
+    animation: tour-text 364ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  }
+  /* One soft ring breathing out of the spotlight when it lands. */
+  .tour-pulse {
+    animation: tour-pulse 1100ms linear 600ms;
+  }
+  .tour-dim {
+    animation: tour-dim 360ms linear backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-still * {
+    animation: none !important;
+  }
+}
+
+@keyframes tour-rise {
+  from { translate: 0 100%; }
+}
+@keyframes tour-arrive {
+  from { opacity: 0; transform: translateY(var(--tour-from, 10px)); }
+}
+@keyframes tour-bump {
+  from { scale: 0.96; }
+}
+@keyframes tour-text {
+  from { opacity: 0; transform: translateY(9px); }
+}
+@keyframes tour-pulse {
+  from { inset: 0; opacity: 0.5; }
+  to { inset: -12px; opacity: 0; }
+}
+@keyframes tour-dim {
+  from { opacity: 0; }
+}
+/* The pictures: pop in from a smaller size, sometimes from the side. */
+@keyframes tour-pop {
+  from {
+    opacity: 0;
+    transform: translate(var(--tour-x, 0), var(--tour-y, 0)) scale(var(--tour-scale, 0.6));
+  }
+}
+@keyframes tour-step-wash {
+  from { background-color: var(--color-navy-soft); color: var(--color-text-secondary); }
+}
+@keyframes tour-step-ink {
+  from { color: var(--color-text-secondary); }
+}
+@keyframes tour-fill {
+  from { transform: scaleX(0); }
+}
+@keyframes tour-arc {
+  from { stroke-dashoffset: 163.4; }
+}
+@keyframes tour-thinking {
+  from, to { opacity: 1; }
+}

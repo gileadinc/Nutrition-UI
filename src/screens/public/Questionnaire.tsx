@@ -441,7 +441,7 @@ function Reveal({
       }
     >
       <h1 tabIndex={-1} className={cn("type-display text-brand-navy outline-none", E.chapter)}>
-        Your starting plan
+        Your Starting Plan
       </h1>
       <p className="mt-2 text-base leading-6 text-text-secondary">
         Start with these daily targets, then adjust them as you learn what works for you.
@@ -550,12 +550,12 @@ function SavePlan({
           tabIndex={-1}
           className="mt-3 text-[clamp(2rem,3vw,3rem)] type-section-title leading-tight tracking-tight text-brand-navy outline-none"
         >
-          Save your plan
+          Save Your Plan
         </h1>
         <p className={cn("mt-3 max-w-[42ch] text-text-secondary", E.body)}>
           Your daily starting targets are ready. Choose how you’d like to begin.
         </p>
-        <section aria-label="Your starting plan" className="panel mt-7 overflow-hidden shadow-card">
+        <section aria-label="Your Starting Plan" className="panel mt-7 overflow-hidden shadow-card">
           <div className="flex items-center justify-between gap-3 border-b border-border-divider px-5 py-4">
             <div>
               <p className="onb-eyebrow">Your daily plan</p>
@@ -1064,7 +1064,7 @@ function Flow() {
         <nav aria-label="Review sections" className="mt-6 flex flex-wrap gap-2">
           {[
             ["Daily targets", `${uid}-plan`],
-            ["Your details", `${uid}-details`],
+            ["Your Details", `${uid}-details`],
             ["Preferences", `${uid}-preferences`],
           ].map(([label, id]) => (
             <button
@@ -1081,7 +1081,7 @@ function Flow() {
         </nav>
         <section aria-labelledby={`${uid}-plan`} className="panel mt-4 p-5">
           <h2 id={`${uid}-plan`} className={cn("type-section-title text-brand-navy", E.body)}>
-            Your starting plan
+            Your Starting Plan
           </h2>
           <div className="mt-4 grid grid-cols-3 gap-3">
             <StatTile icon="fire" label="Calories" value={target ? fmt(target) : "—"} unit="kcal" />
@@ -1122,7 +1122,7 @@ function Flow() {
           </details>
         </section>
         {[
-          { id: `${uid}-details`, title: "Your details", rows: about },
+          { id: `${uid}-details`, title: "Your Details", rows: about },
           { id: `${uid}-preferences`, title: "Preferences", rows: inputs },
         ].map((sec) => (
           <section key={sec.title} id={sec.id} className="mt-6">
@@ -1183,6 +1183,7 @@ function Flow() {
       }
     >
       <Heading
+        compact
         eyebrow={copy.eyebrow}
         title={copy.title}
         why={step === "goal" || step === "activity" || step === "dob" ? undefined : copy.why}
