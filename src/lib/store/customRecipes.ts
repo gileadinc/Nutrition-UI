@@ -303,35 +303,39 @@ export function parseIngredients(text: string): RecipeIngredient[] {
         : Number(m[1])
       : null;
     const u = (m?.[2] ?? "").toLowerCase();
+    // Order matters: more specific prefixes (e.g. "gal", "pie") must be checked before the
+    // shorter, more general ones they'd otherwise collide with ("g", "p").
     const unit: IngredientUnit = u.startsWith("kg")
       ? "kg"
       : u.startsWith("mg")
         ? "mg"
-        : u.startsWith("g")
-          ? "g"
-          : u.startsWith("lb")
-            ? "lb"
-            : u.startsWith("o")
-              ? "oz"
-              : u.startsWith("gal")
-                ? "gallon"
+        : u.startsWith("gal")
+          ? "gallon"
+          : u.startsWith("g")
+            ? "g"
+            : u.startsWith("lb")
+              ? "lb"
+              : u.startsWith("o")
+                ? "oz"
                 : u.startsWith("q")
                   ? "quart"
-                  : u.startsWith("p")
-                    ? "pint"
-                    : u.startsWith("ml") || u.startsWith("milli")
-                      ? "ml"
-                      : u.startsWith("l")
-                        ? "l"
-                        : u.startsWith("c")
-                          ? "cup"
-                          : u.startsWith("tb")
-                            ? "tbsp"
-                            : u.startsWith("te") || u === "tsp"
-                              ? "tsp"
-                              : u
-                                ? "piece"
-                                : "piece";
+                  : u.startsWith("pie")
+                    ? "piece"
+                    : u.startsWith("p")
+                      ? "pint"
+                      : u.startsWith("ml") || u.startsWith("milli")
+                        ? "ml"
+                        : u.startsWith("l")
+                          ? "l"
+                          : u.startsWith("c")
+                            ? "cup"
+                            : u.startsWith("tb")
+                              ? "tbsp"
+                              : u.startsWith("te") || u === "tsp"
+                                ? "tsp"
+                                : u
+                                  ? "piece"
+                                  : "piece";
     const name = (m ? m[3] : line).trim();
     const food =
       FOODS.find((x) =>
