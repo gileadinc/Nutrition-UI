@@ -10,12 +10,14 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   customRecipesApi,
   fitnessApi,
+  savedItemsApi,
   type CustomRecipeInput,
   type CustomRecipeIngredientInput,
   type Food as ApiFood,
   type RecipeReviewStatus,
   type ServerCustomRecipe,
 } from "@/lib/api";
+import { patchSavedItemsCache } from "@/lib/hooks/useSavedItems";
 import { toCustomRecipeIngredient, type IngredientResult } from "@/lib/api/endpoints/nutrition";
 import { background, isSignedIn, pullOnce } from "./serverSync";
 
@@ -687,7 +689,20 @@ async function syncToServer(id: string): Promise<string> {
       x.id === id ? { ...x, remoteId: created.recipeId, ...reviewFields(created) } : x,
     ),
   );
+  // A recipe you made yourself is yours by default: save it the moment it's real on the server,
+  // so it shows up under You > Saved right away, same as any recipe you'd heart from the catalogue.
+  background(() => saveAsSavedItem(created.recipeId, r.title));
   return created.recipeId;
+}
+
+/** Best-effort: save a newly created custom recipe to the account's saved items. Never throws. */
+async function saveAsSavedItem(recipeId: string, title: string): Promise<void> {
+  try {
+    const saved = await savedItemsApi.saveItem({ itemType: "recipe", itemId: recipeId, title });
+    patchSavedItemsCache((list) => [saved, ...list.filter((i) => i.itemId !== recipeId)]);
+  } catch {
+    // Not fatal: the recipe still exists and syncs normally. The person can still heart it by hand.
+  }
 }
 
 export function saveCustomRecipe(r: CustomRecipe): CustomRecipe {

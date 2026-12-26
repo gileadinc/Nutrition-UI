@@ -16,8 +16,15 @@ import {
   useRequireAccount,
   useSaved,
 } from "@/lib/store";
+import { recipeNutrition, useCustomRecipes, type CustomRecipe } from "@/lib/store/customRecipes";
 import type { SavedItem } from "@/lib/api";
 import { SELECTED_CHIP } from "@/components/styles";
+
+const REVIEW_LABEL: Partial<Record<NonNullable<CustomRecipe["reviewStatus"]>, string>> = {
+  IN_REVIEW: "In review",
+  PUBLISHED: "Published",
+  REJECTED: "Not approved",
+};
 
 const f = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -39,6 +46,7 @@ export function SavedScreen() {
   const requireAccount = useRequireAccount();
   const allRecipes = useAllRecipes();
   const allHacks = useAllFastHacks();
+  const myRecipes = useCustomRecipes();
   const [creating, setCreating] = useState(false);
   const [pickFor, setPickFor] = useState<SavedItem | null>(null);
   const [params, setParams] = useSearchParams();
@@ -158,6 +166,29 @@ export function SavedScreen() {
     </FormSection>
   );
 
+  const myRecipesSection = myRecipes.length > 0 && (
+    <FormSection title="My Recipes" action={String(myRecipes.length)} className="mb-7">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {myRecipes.map((r) => {
+          const { perServing } = recipeNutrition(r);
+          const badge = r.reviewStatus ? REVIEW_LABEL[r.reviewStatus] : undefined;
+          return (
+            <li key={r.id} className="min-w-0">
+              <FoodCard
+                layout="grid"
+                image={r.photo}
+                title={r.title || "Untitled recipe"}
+                meta={`${f(perServing.calories)} kcal · ${f(perServing.protein)}g protein`}
+                leadingBadge={badge}
+                to={`/recipes/mine/${r.id}`}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </FormSection>
+  );
+
   const subtitle = empty
     ? "Hacks and recipes you keep for later."
     : `${plural(hacks.length, "fast hack", "fast hacks")} · ${plural(recipes.length, "recipe", "recipes")}`;
@@ -208,6 +239,7 @@ export function SavedScreen() {
   return (
     <ProfileLayout icon="bookmark" title="Saved" subtitle={subtitle}>
       {collectionsSection}
+      {myRecipesSection}
       {session.isSignedIn && saved.isLoading && empty ? (
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
       ) : empty || !session.isSignedIn ? (
