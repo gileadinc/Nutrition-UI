@@ -16,6 +16,12 @@ const METHOD = /^(method|instructions?|directions?|steps?|preparation)\s*:?$/i;
 const SERVINGS = /^(?:serves|servings|makes|yield)\s*:?\s*(\d{1,3})\b.*$/i;
 const TIME = /^(?:total time|cook time|time|ready in)\s*:?\s*(.+)$/i;
 const BULLET = /^\s*(?:[-*•▪◦]|\d{1,2}[.)](?=\s)|step\s+\d+\s*[:.)-]?)\s*/i;
+/** A line entirely wrapped in matching quote marks, straight or curly (pasted titles often are). */
+const WRAPPED_QUOTES = /^(?:'(.*)'|"(.*)"|\u2018(.*)\u2019|\u201c(.*)\u201d)$/;
+const unquote = (s: string) => {
+  const m = WRAPPED_QUOTES.exec(s);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? m[4]).trim() : s;
+};
 const AMOUNT =
   /^(?:\d+(?:[./]\d+)?|[½¼¾⅓⅔]|a pinch|a handful)\s*(?:(?:g|kg|ml|l|oz|tbsp|tsp|tablespoons?|teaspoons?|cups?|grams?|ounces?|pounds?|lbs?|cloves?|slices?|cans?)\b)?/i;
 
@@ -50,7 +56,7 @@ export function parseRecipe(text: string): ParsedRecipe {
     else if (section === "method") result.steps.push(body);
     else if (AMOUNT.test(body) && body.length < 80) result.ingredients.push(body);
     else if (!result.title && !result.ingredients.length && !result.steps.length && body.length <= 80 && !/[.!?]$/.test(body))
-      result.title = body;
+      result.title = unquote(body);
     else if (/^\s*\d{1,2}[.)]\s/.test(raw) || (/[.!]$/.test(body) && body.length > 30)) result.steps.push(body);
     else result.unclear.push(body);
   }

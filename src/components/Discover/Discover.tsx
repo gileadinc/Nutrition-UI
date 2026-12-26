@@ -111,7 +111,7 @@ export function CatalogueHeader({
           <span className="hidden md:inline"> · {subtitle}</span>
         </p>
       </div>
-      <div className="-mr-1.5 flex shrink-0 items-center">
+      <div className="-mr-1.5 flex shrink-0 items-center gap-1.5">
         {actions}
         <Link
           to={searchTo}

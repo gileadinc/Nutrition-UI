@@ -1383,13 +1383,13 @@ function MealPanel({
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
-    let list = items;
-    if (tabKey === "Fits your day")
-      list = items
-        .filter((i) => i.calories <= left || left === 0)
-        .sort((a, b) => b.protein - a.protein);
-    if (tabKey === "Recent") list = recent;
-    if (term) list = items.filter((i) => `${i.title} ${i.source}`.toLowerCase().includes(term));
+    let list =
+      tabKey === "Fits your day"
+        ? items.filter((i) => i.calories <= left || left === 0).sort((a, b) => b.protein - a.protein)
+        : tabKey === "Recent"
+          ? recent
+          : items;
+    if (term) list = list.filter((i) => `${i.title} ${i.source}`.toLowerCase().includes(term));
     return list.slice(0, 12);
   }, [items, q, tabKey, left, recent]);
 

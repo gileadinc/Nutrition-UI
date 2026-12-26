@@ -8,9 +8,18 @@ import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
 import { Icon } from "@/components/Icon";
 import { CollectionCard, CollectionFormDialog, CollectionPicker } from "@/components/Collections";
 import { Link, useSearchParams } from "@/lib/nav";
-import { useAppSession, useCollections, useRequireAccount, useSaved } from "@/lib/store";
+import {
+  useAllFastHacks,
+  useAllRecipes,
+  useAppSession,
+  useCollections,
+  useRequireAccount,
+  useSaved,
+} from "@/lib/store";
 import type { SavedItem } from "@/lib/api";
 import { SELECTED_CHIP } from "@/components/styles";
+
+const f = (n: number) => Math.round(n).toLocaleString("en-US");
 
 const TABS = [
   { value: "all", label: "All" },
@@ -28,6 +37,8 @@ export function SavedScreen() {
   const saved = useSaved();
   const collections = useCollections();
   const requireAccount = useRequireAccount();
+  const allRecipes = useAllRecipes();
+  const allHacks = useAllFastHacks();
   const [creating, setCreating] = useState(false);
   const [pickFor, setPickFor] = useState<SavedItem | null>(null);
   const [params, setParams] = useSearchParams();
@@ -35,6 +46,9 @@ export function SavedScreen() {
   const tab: Tab = tabParam === "hacks" || tabParam === "recipes" ? tabParam : "all";
   const uid = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const recipeById = new Map((allRecipes.data?.items ?? []).map((r) => [r.id, r]));
+  const hackById = new Map((allHacks.data?.items ?? []).map((h) => [h.id, h]));
 
   const hacks = saved.items.filter((i) => i.itemType === "fast_hack");
   const recipes = saved.items.filter((i) => i.itemType === "recipe");
@@ -71,38 +85,47 @@ export function SavedScreen() {
 
   const grid = (kind: "recipe" | "fast_hack", list: typeof saved.items) => (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {list.map((i) => (
-        <li key={i.savedItemId} className="min-w-0">
-          <FoodCard
-            layout="grid"
-            title={i.title}
-            subtitle={i.subtitle ?? undefined}
-            brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
-            meta={i.subtitle ?? (kind === "recipe" ? "Recipe" : "Fast hack")}
-            saved
-            onSave={() =>
-              void saved.toggle({
-                itemType: i.itemType,
-                itemId: i.itemId,
-                title: i.title,
-                subtitle: i.subtitle ?? undefined,
-              })
-            }
-            to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
-          />
-          <button
-            type="button"
-            onClick={() => setPickFor(i)}
-            disabled={i.savedItemId.startsWith("pending-")}
-            className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary disabled:opacity-50"
-          >
-            <Icon name="folderAdd" size={16} color="var(--color-primary)" />
-            {(i.collectionIds?.length ?? 0) > 0
-              ? `In ${i.collectionIds!.length} ${i.collectionIds!.length === 1 ? "collection" : "collections"}`
-              : "Add to collection"}
-          </button>
-        </li>
-      ))}
+      {list.map((i) => {
+        const full = kind === "recipe" ? recipeById.get(i.itemId) : hackById.get(i.itemId);
+        const calories = full?.calories;
+        const protein = full?.protein;
+        const meta =
+          calories != null && protein != null
+            ? `${f(calories)} kcal · ${f(protein)}g protein`
+            : (i.subtitle ?? (kind === "recipe" ? "Recipe" : "Fast hack"));
+        return (
+          <li key={i.savedItemId} className="min-w-0">
+            <FoodCard
+              layout="grid"
+              title={i.title}
+              subtitle={full?.description || (i.subtitle ?? undefined)}
+              brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
+              meta={meta}
+              saved
+              onSave={() =>
+                void saved.toggle({
+                  itemType: i.itemType,
+                  itemId: i.itemId,
+                  title: i.title,
+                  subtitle: i.subtitle ?? undefined,
+                })
+              }
+              to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+            />
+            <button
+              type="button"
+              onClick={() => setPickFor(i)}
+              disabled={i.savedItemId.startsWith("pending-")}
+              className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary disabled:opacity-50"
+            >
+              <Icon name="folderAdd" size={16} color="var(--color-primary)" />
+              {(i.collectionIds?.length ?? 0) > 0
+                ? `In ${i.collectionIds!.length} ${i.collectionIds!.length === 1 ? "collection" : "collections"}`
+                : "Add to collection"}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 

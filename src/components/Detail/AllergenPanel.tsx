@@ -52,10 +52,9 @@ export function AllergenPanel({
     title = contains.length ? `Contains: ${names(contains)}` : "No major allergens";
     if (mayContain.length) lines.push(`May contain: ${names(mayContain)}.`);
   } else if (status === "needs_review" && listed.length) {
-    title = contains.length
-      ? `Contains: ${names(contains)} (not yet checked by our team)`
-      : `May contain: ${names(mayContain)} (not yet checked by our team)`;
+    title = contains.length ? `Contains: ${names(contains)}` : `May contain: ${names(mayContain)}`;
     if (contains.length && mayContain.length) lines.push(`May contain: ${names(mayContain)}.`);
+    lines.push("Not yet checked by our team.");
   } else {
     title = "Allergens not checked yet";
     lines.push("Don’t assume it is allergen-free.");

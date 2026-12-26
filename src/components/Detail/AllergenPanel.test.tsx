@@ -21,8 +21,9 @@ describe("AllergenPanel", () => {
         userAllergies={[]}
       />,
     );
-    expect(screen.getByText("Contains: Tree nuts (not yet checked by our team)")).toBeInTheDocument();
+    expect(screen.getByText("Contains: Tree nuts")).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("May contain: Egg");
+    expect(screen.getByRole("note")).toHaveTextContent("Not yet checked by our team.");
   });
 
   it("warns about what the server says conflicts with the person's profile", () => {

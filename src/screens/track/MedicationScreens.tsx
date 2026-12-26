@@ -45,6 +45,25 @@ const useHydrated = () =>
 
 const WHEN = ["8:00 AM", "12:00 PM", "6:00 PM", "9:00 PM"] as const;
 
+/** "9:00 AM" -> "09:00", for the native time picker; "" when it doesn't parse. */
+function to24h(t: string): string {
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(t.trim());
+  if (!m) return "";
+  let h = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  return `${String(h).padStart(2, "0")}:${m[2]}`;
+}
+
+/** "09:00" (from <input type="time">) -> "9:00 AM". */
+function from24h(t: string): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(t);
+  if (!m) return "";
+  const h24 = Number(m[1]);
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return `${h12}:${m[2]} ${period}`;
+}
+
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
@@ -418,14 +437,26 @@ function MedicationForm({
           onToggle={toggleWhen}
         />
         {times.map((t, i) => (
-          <AppTextField
-            key={i}
-            label={times.length === 1 ? "Scheduled time" : `Dose ${i + 1} time`}
-            value={t}
-            placeholder="e.g. 9:00 AM"
-            error={i === 0 ? errors.time : undefined}
-            onChange={(v) => setTimeAt(i, v)}
-          />
+          <label key={i} className="flex flex-col gap-1.5">
+            <span className="text-sm type-item-title text-text-primary">
+              {times.length === 1 ? "Scheduled time" : `Dose ${i + 1} time`}
+            </span>
+            <input
+              type="time"
+              value={to24h(t)}
+              onChange={(e) => setTimeAt(i, e.target.value ? from24h(e.target.value) : "")}
+              aria-invalid={i === 0 && errors.time ? true : undefined}
+              className={cn(
+                "panel h-12 w-full px-4 text-sm text-text-primary outline-none hover:border-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15",
+                i === 0 && errors.time && "border-error-red",
+              )}
+            />
+            {i === 0 && errors.time && (
+              <p role="alert" className="text-xs type-meta text-error-red">
+                {errors.time}
+              </p>
+            )}
+          </label>
         ))}
         <PrimaryButton type="submit" label={mode === "add" ? "Add medication" : "Save changes"} />
       </form>

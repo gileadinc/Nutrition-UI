@@ -18,7 +18,11 @@ const AMOUNT =
 /** "150 g chicken breast" -> { amount: "150 g", name: "chicken breast" }. */
 export function splitIngredient(line: string): { amount: string; name: string } {
   const m = AMOUNT.exec(line);
-  return m && m[2].trim() ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: line.trim() };
+  if (m && m[2].trim()) return { amount: m[1].trim(), name: m[2].trim() };
+  // No name yet (e.g. the amount is being typed first): keep a lone amount-shaped value in the
+  // amount field instead of letting it fall through and show up as the name.
+  if (m && !m[2].trim() && AMOUNT.test(line.trim())) return { amount: line.trim(), name: "" };
+  return { amount: "", name: line.trim() };
 }
 
 export const joinIngredient = (amount: string, name: string) => [amount.trim(), name.trim()].filter(Boolean).join(" ");

@@ -26,7 +26,21 @@ export interface Macros {
   fat: number;
 }
 
-export type IngredientUnit = "g" | "oz" | "cup" | "tbsp" | "tsp" | "piece";
+export type IngredientUnit =
+  | "g"
+  | "kg"
+  | "mg"
+  | "oz"
+  | "lb"
+  | "cup"
+  | "tbsp"
+  | "tsp"
+  | "ml"
+  | "l"
+  | "pint"
+  | "quart"
+  | "gallon"
+  | "piece";
 
 export interface RecipeIngredient {
   id: string;
@@ -145,23 +159,56 @@ export const FOODS: Food[] = [
   f("honey", "Honey", 304, 0.3, 82, 0),
 ];
 
+// Weight units convert through grams; volume units convert through milliliters (water-density
+// approximation, same as the rest of the editor's weight-based nutrition math).
 const UNIT_G: Record<Exclude<IngredientUnit, "piece">, number> = {
   g: 1,
+  kg: 1000,
+  mg: 0.001,
   oz: 28.3495,
+  lb: 453.592,
   cup: 240,
   tbsp: 15,
   tsp: 5,
+  ml: 1,
+  l: 1000,
+  pint: 473.176,
+  quart: 946.353,
+  gallon: 3785.41,
 };
 
 export const UNIT_LABEL: Record<IngredientUnit, string> = {
   g: "grams",
+  kg: "kilograms",
+  mg: "milligrams",
   oz: "ounces",
+  lb: "pounds",
   cup: "cups",
   tbsp: "tablespoons",
   tsp: "teaspoons",
+  ml: "milliliters",
+  l: "liters",
+  pint: "pints",
+  quart: "quarts",
+  gallon: "gallons",
   piece: "pieces",
 };
-export const UNITS: IngredientUnit[] = ["g", "oz", "cup", "tbsp", "tsp", "piece"];
+export const UNITS: IngredientUnit[] = [
+  "g",
+  "kg",
+  "mg",
+  "oz",
+  "lb",
+  "cup",
+  "tbsp",
+  "tsp",
+  "ml",
+  "l",
+  "pint",
+  "quart",
+  "gallon",
+  "piece",
+];
 
 /* ---- foods from the API's database (`/api/foods`), cached so saved ingredients keep their estimate ---- */
 
@@ -247,7 +294,7 @@ export function parseIngredients(text: string): RecipeIngredient[] {
     const line = raw.trim().replace(/^[-*•]\s*/, "");
     if (!line) continue;
     const m =
-      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(grams?|g|ounces?|oz|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
+      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(kilograms?|kg|milligrams?|mg|grams?|g|pounds?|lbs?|ounces?|oz|gallons?|gal|quarts?|qt|pints?|pt|liters?|litres?|l|milliliters?|millilitres?|ml|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
         line,
       );
     const qty = m
@@ -256,19 +303,35 @@ export function parseIngredients(text: string): RecipeIngredient[] {
         : Number(m[1])
       : null;
     const u = (m?.[2] ?? "").toLowerCase();
-    const unit: IngredientUnit = u.startsWith("g")
-      ? "g"
-      : u.startsWith("o")
-        ? "oz"
-        : u.startsWith("c")
-          ? "cup"
-          : u.startsWith("tb")
-            ? "tbsp"
-            : u.startsWith("te") || u === "tsp"
-              ? "tsp"
-              : u
-                ? "piece"
-                : "piece";
+    const unit: IngredientUnit = u.startsWith("kg")
+      ? "kg"
+      : u.startsWith("mg")
+        ? "mg"
+        : u.startsWith("g")
+          ? "g"
+          : u.startsWith("lb")
+            ? "lb"
+            : u.startsWith("o")
+              ? "oz"
+              : u.startsWith("gal")
+                ? "gallon"
+                : u.startsWith("q")
+                  ? "quart"
+                  : u.startsWith("p")
+                    ? "pint"
+                    : u.startsWith("ml") || u.startsWith("milli")
+                      ? "ml"
+                      : u.startsWith("l")
+                        ? "l"
+                        : u.startsWith("c")
+                          ? "cup"
+                          : u.startsWith("tb")
+                            ? "tbsp"
+                            : u.startsWith("te") || u === "tsp"
+                              ? "tsp"
+                              : u
+                                ? "piece"
+                                : "piece";
     const name = (m ? m[3] : line).trim();
     const food =
       FOODS.find((x) =>
