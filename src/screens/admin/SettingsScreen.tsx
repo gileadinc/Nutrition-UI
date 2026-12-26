@@ -8,6 +8,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { CustomAllergens } from "./CustomAllergens";
+import { LeaveDialog, useLeaveGuard } from "./forkstudio/useLeaveGuard";
 import { Button, Field, Input } from "./primitives";
 import { NAME_MAX, saveDisplayName, useDisplayName } from "./shell/preferences";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type AdminSettings, type RuleKey } from "./settingsStore";
@@ -60,6 +61,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
   const [settings, setSettings] = useState(saved);
   const change = (patch: Partial<AdminSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+  const guard = useLeaveGuard(dirty);
 
   useEffect(() => {
     if (!dirty) return;
@@ -68,8 +70,19 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const save = () => {
+    updateSettings({ ...settings, houseStyle: settings.houseStyle.trim() || DEFAULT_SETTINGS.houseStyle });
+  };
+
   return (
     <div className="flex flex-col gap-5">
+      <LeaveDialog
+        guard={guard}
+        onSave={async () => {
+          save();
+          return true;
+        }}
+      />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl type-display text-brand-navy">Settings</h1>
@@ -81,11 +94,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
           <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setSettings(saved)}>
             Discard
           </Button>
-          <Button
-            size="sm"
-            disabled={!dirty}
-            onClick={() => updateSettings({ ...settings, houseStyle: settings.houseStyle.trim() || DEFAULT_SETTINGS.houseStyle })}
-          >
+          <Button size="sm" disabled={!dirty} onClick={save}>
             Save
           </Button>
         </div>

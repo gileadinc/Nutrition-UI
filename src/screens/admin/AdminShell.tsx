@@ -60,6 +60,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
       { label: "Support", icon: "adminSupport", to: ROUTES.adminSupport },
       { label: "Settings", icon: "adminSettings", to: ROUTES.adminSettings },
+      { label: "Design system", icon: "task", to: ROUTES.adminDesignSystem },
     ],
   },
 ];

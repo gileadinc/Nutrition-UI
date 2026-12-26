@@ -40,6 +40,8 @@ export function crumbsFor(pathname: string, search = ""): Crumb[] {
       return [{ label: "Support" }];
     case "settings":
       return [{ label: "Settings" }];
+    case "design-system":
+      return [{ label: "Design system" }];
     case "import":
       return [content, { label: "Bulk import" }];
     case "create":
