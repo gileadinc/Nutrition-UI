@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
 import { PageContainer } from "@/components/Layout";
 import { ConfirmDialog } from "@/components/Collections";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
 import { Segmented } from "@/components/Segmented";
+import { Sheet } from "@/components/Sheet/Sheet";
 import { CenteredShell, StatePanel } from "@/components/Feedback";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
 import {
+  ChipRow,
   DayGroupedList,
   HistoryHeader,
   MultiChipRow,
@@ -44,24 +46,114 @@ const useHydrated = () =>
   );
 
 const WHEN = ["8:00 AM", "12:00 PM", "6:00 PM", "9:00 PM"] as const;
+const COMMON_MEDICATIONS = [
+  "Vitamin D",
+  "Vitamin B12",
+  "Iron",
+  "Omega-3",
+  "Multivitamin",
+  "Magnesium",
+] as const;
+const DOSE_UNITS = ["mg", "mcg", "IU", "tablet", "capsule"] as const;
+type DoseUnit = (typeof DOSE_UNITS)[number];
+const pluralUnit = (unit: string, amount: string) =>
+  (unit === "tablet" || unit === "capsule") && amount.trim() !== "1" ? `${unit}s` : unit;
 
-/** "9:00 AM" -> "09:00", for the native time picker; "" when it doesn't parse. */
-function to24h(t: string): string {
-  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(t.trim());
-  if (!m) return "";
-  let h = Number(m[1]) % 12;
-  if (m[3].toUpperCase() === "PM") h += 12;
-  return `${String(h).padStart(2, "0")}:${m[2]}`;
+/** "500 mg" / "2 tablets" -> { amount: "500", unit: "mg" } (singularizing tablet/capsule). */
+function splitDose(dose: string): { amount: string; unit: DoseUnit | "" } {
+  const m = /^([\d.]+)\s*([A-Za-z]+?)s?$/.exec(dose.trim());
+  if (!m) return { amount: "", unit: "" };
+  const unit = DOSE_UNITS.find((u) => u.toLowerCase() === m[2].toLowerCase()) ?? "";
+  return { amount: m[1], unit };
 }
+const joinDose = (amount: string, unit: string) =>
+  amount.trim() && unit ? `${amount.trim()} ${pluralUnit(unit, amount)}` : amount.trim();
 
-/** "09:00" (from <input type="time">) -> "9:00 AM". */
-function from24h(t: string): string {
-  const m = /^(\d{2}):(\d{2})$/.exec(t);
-  if (!m) return "";
-  const h24 = Number(m[1]);
-  const period = h24 >= 12 ? "PM" : "AM";
-  const h12 = h24 % 12 || 12;
-  return `${h12}:${m[2]} ${period}`;
+/**
+ * "Set reminder time" sheet (forkthis-web `MedicationScreens`): separate hour/minute digit
+ * entry plus an AM/PM toggle, instead of the platform's native time picker.
+ */
+function TimeEntrySheet({
+  initial,
+  onClose,
+  onUse,
+}: {
+  initial: string;
+  onClose: () => void;
+  onUse: (time: string) => void;
+}) {
+  const titleId = useId();
+  const parsed = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(initial.trim());
+  const [hour, setHour] = useState(parsed ? parsed[1] : "");
+  const [minute, setMinute] = useState(parsed ? parsed[2] : "");
+  const [period, setPeriod] = useState<"AM" | "PM">(
+    parsed ? (parsed[3].toUpperCase() as "AM" | "PM") : "AM",
+  );
+  const h = Number(hour);
+  const m = Number(minute);
+  const valid = hour !== "" && minute !== "" && h >= 1 && h <= 12 && m >= 0 && m <= 59;
+
+  return (
+    <Sheet labelledBy={titleId} closeLabel="Close set reminder time" onClose={onClose}>
+      <header className="pt-3 md:pt-7">
+        <h2
+          id={titleId}
+          className="text-xl type-section-title leading-7 tracking-[-0.9px] text-brand-navy"
+        >
+          Set reminder time
+        </h2>
+        <p className="mt-1 text-sm text-text-secondary">
+          Enter the hour (1–12) and minute (0–59), then choose AM or PM.
+        </p>
+      </header>
+      <div className="mt-5 flex items-end gap-3">
+        <AppTextField
+          label="Hour"
+          value={hour}
+          onChange={(v) => setHour(v.replace(/\D/g, "").slice(0, 2))}
+          placeholder="9"
+        />
+        <span className="pb-3.5 text-xl text-text-secondary">:</span>
+        <AppTextField
+          label="Minute"
+          value={minute}
+          onChange={(v) => setMinute(v.replace(/\D/g, "").slice(0, 2))}
+          placeholder="00"
+        />
+        <div className="flex shrink-0 gap-1.5 pb-1">
+          {(["AM", "PM"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={period === p}
+              onClick={() => setPeriod(p)}
+              className={cn(
+                "tap-44 relative flex h-11 w-12 items-center justify-center rounded-xl border text-[13px] type-button transition-colors",
+                period === p
+                  ? "border-brand-navy bg-brand-navy text-white"
+                  : "border-border-default text-text-secondary hover:border-text-neutral-400",
+              )}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-6 flex gap-3 pb-1">
+        <SecondaryButton label="Cancel" onPress={onClose} className="flex-1" />
+        <PrimaryButton
+          label="Use this time"
+          disabled={!valid}
+          onPress={() => {
+            if (!valid) return;
+            onUse(`${h}:${String(m).padStart(2, "0")} ${period}`);
+            onClose();
+          }}
+          className="flex-1"
+        />
+      </div>
+    </Sheet>
+  );
 }
 
 const clock = (iso: string) =>
@@ -332,13 +424,16 @@ function MedicationForm({
   const requireAccount = useRequireAccount();
   const { meds, add, update } = useMedications();
   const [name, setName] = useState(existing?.name ?? "");
-  const [dose, setDose] = useState(existing?.dose ?? "");
+  const initialDose = splitDose(existing?.dose ?? "");
+  const [amount, setAmount] = useState(initialDose.amount);
+  const [unit, setUnit] = useState<DoseUnit | "">(initialDose.unit);
   const initialTimes = existingTimes?.length
     ? existingTimes
     : existing?.time
       ? [existing.time]
       : [""];
   const [times, setTimes] = useState<string[]>(initialTimes);
+  const [timeSheetAt, setTimeSheetAt] = useState<number | null>(null);
   const [errors, setErrors] = useState<{ name?: string; dose?: string; time?: string }>({});
 
   const setCount = (raw: string) => {
@@ -361,13 +456,14 @@ function MedicationForm({
     const cleaned = times.map((t) => t.trim().toUpperCase());
     const timeBad = cleaned.some((t) => !/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(t));
     const timeDup = new Set(cleaned).size !== cleaned.length;
+    const dose = joinDose(amount, unit);
     const next = {
       name: n
         ? dup
           ? "That medication is already on today’s list."
           : undefined
         : "Name the medication.",
-      dose: dose.trim() ? undefined : "Enter the dose, e.g. 200 mg.",
+      dose: amount.trim() ? undefined : "Enter the amount, e.g. 200.",
       time: timeBad
         ? "Enter a scheduled time, e.g. 9:00 AM."
         : timeDup
@@ -376,12 +472,12 @@ function MedicationForm({
     };
     setErrors(next);
     if (Object.values(next).some(Boolean) || !requireAccount("Tracking")) return;
-    const input = { name: n, dose: dose.trim(), times: cleaned };
+    const input = { name: n, dose, times: cleaned };
     if (existing) {
       if (!(await update(existing.id, input))) return;
     } else {
       if (!(await add(input))) return;
-      toast.success(`${n} added`, { body: `${input.dose} at ${cleaned.join(", ")}` });
+      toast.success(`${n} added`, { body: `${dose} at ${cleaned.join(", ")}` });
     }
     navigate("/track/medication");
   };
@@ -417,13 +513,22 @@ function MedicationForm({
           error={errors.name}
           onChange={setName}
         />
+        {mode === "add" && (
+          <ChipRow
+            label="Common medications"
+            options={COMMON_MEDICATIONS}
+            value={(COMMON_MEDICATIONS as readonly string[]).includes(name) ? name : ""}
+            onChange={setName}
+          />
+        )}
         <AppTextField
-          label="Dose"
-          value={dose}
-          placeholder={mode === "add" ? "e.g. 500mg" : "e.g. 2000 IU"}
+          label="Amount"
+          value={amount}
+          placeholder="e.g. 500"
           error={errors.dose}
-          onChange={setDose}
+          onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))}
         />
+        <ChipRow label="Unit" options={DOSE_UNITS} value={unit} onChange={setUnit} />
         <AppTextField
           label="Times per day"
           type="number"
@@ -437,27 +542,38 @@ function MedicationForm({
           onToggle={toggleWhen}
         />
         {times.map((t, i) => (
-          <label key={i} className="flex flex-col gap-1.5">
+          <div key={i} className="flex flex-col gap-1.5">
             <span className="text-sm type-item-title text-text-primary">
               {times.length === 1 ? "Scheduled time" : `Dose ${i + 1} time`}
             </span>
-            <input
-              type="time"
-              value={to24h(t)}
-              onChange={(e) => setTimeAt(i, e.target.value ? from24h(e.target.value) : "")}
+            <button
+              type="button"
+              onClick={() => setTimeSheetAt(i)}
               aria-invalid={i === 0 && errors.time ? true : undefined}
               className={cn(
-                "panel h-12 w-full px-4 text-sm text-text-primary outline-none hover:border-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15",
+                "panel flex h-12 w-full items-center justify-between px-4 text-left text-sm text-text-primary outline-none hover:border-text-neutral-400 focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-focus/15",
                 i === 0 && errors.time && "border-error-red",
               )}
-            />
+            >
+              <span className={t.trim() ? undefined : "text-text-secondary"}>
+                {t.trim() || "Set reminder time"}
+              </span>
+              <Icon name="clock" size={18} color="var(--color-text-secondary)" />
+            </button>
             {i === 0 && errors.time && (
               <p role="alert" className="text-xs type-meta text-error-red">
                 {errors.time}
               </p>
             )}
-          </label>
+          </div>
         ))}
+        {timeSheetAt != null && (
+          <TimeEntrySheet
+            initial={times[timeSheetAt] ?? ""}
+            onClose={() => setTimeSheetAt(null)}
+            onUse={(time) => setTimeAt(timeSheetAt, time)}
+          />
+        )}
         <PrimaryButton type="submit" label={mode === "add" ? "Add medication" : "Save changes"} />
       </form>
     </TrackLogLayout>
