@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
-  CategoryPills,
   CenteredShell,
   ChipGroup,
   EmptyState,
@@ -13,7 +12,6 @@ import {
   Icon,
   ListPageSkeleton,
   PageContainer,
-  QuickPicks,
   RangeSlider,
   StatePanel,
   matchesGroups,
@@ -66,7 +64,6 @@ const GROUPS: Record<string, string[]> = {
   diet: [RECIPE_FILTER.highProtein, RECIPE_FILTER.underCalories, RECIPE_FILTER.veggie],
   effort: [RECIPE_FILTER.quickEasy, RECIPE_FILTER.mealPrep],
 };
-const MEALS = ["breakfast", "lunch", "dinner", "snack", "dessert"] as const;
 /** `maxIngredients` at DEF means "Any" (no limit); the filter only applies below it. */
 const DEF = { maxMinutes: 999, maxCalories: 800, minProtein: 0, maxIngredients: 12 };
 const SPARSE = 2;
@@ -197,23 +194,10 @@ export function RecipesScreen() {
   const panel = (p: string) => (
     <>
       <FilterSection
-        title="Meal type"
-        summary={summary([cur.category || false])}
-        active={cur.category !== null}
-      >
-        <CategoryPills
-          selected={cur.category}
-          onSelect={(c) => f.set("meal", c)}
-          counts={{
-            all: countWith({ category: null }),
-            ...Object.fromEntries(MEALS.map((m) => [m, countWith({ category: m })])),
-          }}
-        />
-      </FilterSection>
-      <FilterSection
-        title="Sort By"
+        title="Sort by"
         summary={SORTS.find((o) => o.value === sort)?.label ?? SORTS[0].label}
         active={sort !== SORTS[0].value}
+        defaultOpen
       >
         <div className="flex flex-wrap gap-2">
           {SORTS.map((o) => (
@@ -241,34 +225,6 @@ export function RecipesScreen() {
         over={budget.calories.over}
         goal={budget.calories.goal}
         onChange={(on) => f.set("fits", on ? "1" : null)}
-      />
-      <QuickPicks
-        options={[
-          {
-            label: "30g+ protein",
-            pressed: cur.minProtein === 30,
-            count: countWith({ minProtein: 30 }),
-            onPress: () => f.setNumber("protein", cur.minProtein === 30 ? 0 : 30, DEF.minProtein),
-          },
-          {
-            label: "Under 500 kcal",
-            pressed: cur.maxCalories === 500,
-            count: countWith({ maxCalories: 500 }),
-            onPress: () =>
-              f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories),
-          },
-          {
-            label: "8 ingredients or fewer",
-            pressed: cur.maxIngredients === 8,
-            count: countWith({ maxIngredients: 8 }),
-            onPress: () =>
-              f.setNumber(
-                "items",
-                cur.maxIngredients === 8 ? DEF.maxIngredients : 8,
-                DEF.maxIngredients,
-              ),
-          },
-        ]}
       />
       <FilterSection
         title="Diet & Goals"

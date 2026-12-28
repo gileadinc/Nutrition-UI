@@ -153,44 +153,36 @@ function SheetBody({
             aria-hidden
             className="mx-auto mt-2.5 block h-1 w-9 rounded-full bg-border-default md:hidden"
           />
-          <div className="flex min-h-14 items-center gap-3 pt-1 md:pt-3">
-            <span
-              aria-hidden
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft"
+          <div className="flex min-h-14 items-center gap-2 pt-1 md:pt-3">
+            <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl leading-6 type-section-title text-brand-navy">
+              Filters &amp; sort
+              {activeCount > 0 && <CountBadge count={activeCount} />}
+            </h2>
+            <button
+              type="button"
+              onClick={onReset}
+              disabled={activeCount === 0}
+              className="min-h-11 shrink-0 px-2 text-[13px] type-button text-primary disabled:cursor-not-allowed disabled:text-text-neutral-500"
             >
-              <Icon name="filterSliders" size={20} color="var(--color-primary)" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="flex items-center gap-2 text-[20px] leading-6 type-section-title tracking-[-0.9px] text-brand-navy">
-                Filters &amp; sort
-                {activeCount > 0 && <CountBadge count={activeCount} />}
-              </h2>
-              <p className="truncate text-[12px] type-meta text-text-secondary">
-                {resultLabel.replace(/^Show /, "")}
-              </p>
-            </div>
+              Clear all
+            </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-warm-gray"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-soft"
             >
               <Icon name="close" size={16} color="var(--color-text-primary)" />
             </button>
           </div>
+          <p className="text-[13px] type-meta leading-5 text-text-secondary">
+            Changes apply when you’re ready.
+          </p>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-brand-cream px-5 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-5 pb-4">
           {children}
         </div>
         <footer className="flex shrink-0 items-center gap-3 border-t border-border-divider bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={activeCount === 0}
-            className="tap-44 relative flex min-h-11 shrink-0 items-center px-2 text-[14px] type-button text-primary disabled:cursor-not-allowed disabled:text-text-neutral-500"
-          >
-            Reset
-          </button>
           <div className="min-w-0 flex-1">
             <PrimaryButton label={resultLabel} onPress={onClose} />
           </div>
@@ -202,15 +194,6 @@ function SheetBody({
     </div>
   );
 }
-
-const SECTION_ICONS: Record<string, IconName> = {
-  Restaurant: "restaurant",
-  "Meal type": "forkSpoon",
-  "Goal focus": "target",
-  Nutrition: "fire",
-  "Diet & goals": "leaf",
-  "Nutrition & Shopping": "shoppingCart",
-};
 
 /** Collapsible card section inside the filter sheet / sidebar. */
 export function FilterSection({
@@ -230,32 +213,19 @@ export function FilterSection({
 }) {
   const [open, setOpen] = useState(defaultOpen || !!active);
   const id = useId();
-  const iconName = icon ?? SECTION_ICONS[title] ?? "filterSliders";
+  void icon;
   return (
-    <section className="mt-3 overflow-hidden rounded-2xl border border-border-divider bg-white">
+    <section className="border-b border-border-divider last:border-b-0">
       <h3>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          className="flex min-h-12 w-full items-center gap-3 py-2 text-left"
         >
-          <span
-            aria-hidden
-            className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-full",
-              active ? "bg-primary-soft" : "bg-brand-cream",
-            )}
-          >
-            <Icon
-              name={iconName}
-              size={18}
-              color={active ? "var(--color-primary)" : "var(--color-brand-navy)"}
-            />
-          </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] type-item-title tracking-[-0.4px] text-brand-navy">
+            <span className="block text-sm type-section-title text-brand-navy">
               {title}
             </span>
             {!open && (
@@ -281,7 +251,7 @@ export function FilterSection({
         </button>
       </h3>
       {open && (
-        <div id={id} className="flex flex-col gap-5 border-t border-border-divider px-4 pt-4 pb-4">
+        <div id={id} className="flex flex-col gap-5 pb-4 pt-1">
           {children}
         </div>
       )}
@@ -442,54 +412,6 @@ export function ChipGroup({
             </button>
           );
         })}
-      </div>
-    </fieldset>
-  );
-}
-
-/** "Quick picks": a few one-tap numeric filters shown at the top of the filter sheet. */
-export function QuickPicks({
-  options,
-}: {
-  options: { label: string; pressed: boolean; count: number; onPress: () => void }[];
-}) {
-  return (
-    <fieldset className="pt-5">
-      <legend className="sr-only">Quick Picks</legend>
-      <p
-        aria-hidden
-        className="flex items-center gap-1.5 text-[12px] uppercase tracking-[0.08em] type-item-title text-text-secondary"
-      >
-        <Icon name="bolt" size={13} color="currentColor" />
-        Quick Picks
-      </p>
-      <div aria-label="Quick filters" className="mt-2.5 flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            aria-pressed={o.pressed}
-            onClick={o.onPress}
-            className={cn(
-              "tap-44 relative flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-              o.pressed
-                ? cn(SELECTED_CHIP, "type-button")
-                : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400 hover:bg-brand-cream",
-            )}
-          >
-            {o.pressed && <CheckMark size={12} />}
-            {o.label}
-            <span
-              aria-hidden
-              className={cn(
-                "rounded-full px-1.5 text-[12px] tabular-nums",
-                o.pressed ? "bg-white/20 text-on-selected" : "bg-brand-cream text-text-secondary",
-              )}
-            >
-              {o.count}
-            </span>
-          </button>
-        ))}
       </div>
     </fieldset>
   );

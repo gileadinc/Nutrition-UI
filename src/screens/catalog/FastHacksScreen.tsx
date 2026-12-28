@@ -12,7 +12,6 @@ import {
   FitsTodayToggle,
   ListPageSkeleton,
   PageContainer,
-  QuickPicks,
   RangeSlider,
   StatePanel,
 } from "@/components";
@@ -139,12 +138,6 @@ export function FastHacksScreen() {
     label: v,
     count: countWith({ goals: [...cur.goals.filter((g) => g !== v), v] }),
   }));
-  const mealOptions = MEALS.map((m) => ({
-    value: m.value,
-    label: m.label,
-    icon: m.icon,
-    count: countWith({ meal: m.value }),
-  }));
   const restaurantOptions = [...new Set(all.map((h) => h.restaurant).filter(Boolean))]
     .sort()
     .map((r) => ({ value: r, label: r, count: countWith({ restaurants: [r] }) }));
@@ -180,7 +173,7 @@ export function FastHacksScreen() {
   const panel = (p: string) => (
     <>
       <FilterSection
-        title="Sort By"
+        title="Sort by"
         summary={SORTS.find((o) => o.value === sort)?.label ?? "Recommended"}
         active={sort !== "recommended"}
         defaultOpen
@@ -200,23 +193,6 @@ export function FastHacksScreen() {
         goal={budget.calories.goal}
         onChange={(on) => f.set("fits", on ? "1" : null)}
       />
-      <QuickPicks
-        options={[
-          {
-            label: "30g+ protein",
-            pressed: cur.minProtein === 30,
-            count: countWith({ minProtein: 30 }),
-            onPress: () => f.setNumber("protein", cur.minProtein === 30 ? 0 : 30, DEF.minProtein),
-          },
-          {
-            label: "Under 600 kcal",
-            pressed: cur.maxCalories === 600,
-            count: countWith({ maxCalories: 600 }),
-            onPress: () =>
-              f.setNumber("kcal", cur.maxCalories === 600 ? DEF.maxCalories : 600, DEF.maxCalories),
-          },
-        ]}
-      />
       {restaurantOptions.length > 0 && (
         <FilterSection
           title="Restaurant"
@@ -235,26 +211,13 @@ export function FastHacksScreen() {
         </FilterSection>
       )}
       <FilterSection
-        title="Meal type"
-        summary={summary([MEALS.find((m) => m.value === cur.meal)?.label ?? false])}
-        active={cur.meal !== null}
-        defaultOpen
-      >
-        <ChipGroup
-          legend="Meal type"
-          options={mealOptions}
-          selected={cur.meal ? [cur.meal] : []}
-          onToggle={(v) => f.set("meal", cur.meal === v ? null : v)}
-        />
-      </FilterSection>
-      <FilterSection
-        title="Goal focus"
+        title="Diet & Preferences"
         summary={summary([cur.goals.join(", ")])}
         active={cur.goals.length > 0}
         defaultOpen
       >
         <ChipGroup
-          legend="Goal focus"
+          legend="Diet & Preferences"
           options={goalOptions}
           selected={cur.goals}
           onToggle={(v) => f.toggle("goal", v)}
