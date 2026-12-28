@@ -6,7 +6,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { AppTextField } from "@/components/TextField";
 import { SheetFrame } from "@/components/Track/LogSheet";
-import { CenteredShell, StatePanel, NutritionLine } from "@/components";
+import { CenteredShell, StatePanel } from "@/components";
 import { useNavigate, useParams, useSearchParams } from "@/lib/nav";
 import {
   UNIT_LABEL,
@@ -47,6 +47,34 @@ const MAX_PHOTO = 12 * 1024 * 1024;
 const STEP_LABELS = ["Basics", "Ingredients", "Steps", "Review"];
 const LAST_STEP = STEP_LABELS.length - 1;
 const MAX_STEPS = 30;
+const CARD = "rounded-[20px] border border-border-default bg-white shadow-card";
+
+/* An unfinished recipe the person chose to keep, on this device only. */
+const DRAFT_KEY = "forkthis.recipeDraft.";
+function readDraft(key: string): CustomRecipe | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY + key);
+    const d = raw ? (JSON.parse(raw) as CustomRecipe) : null;
+    return d && Array.isArray(d.ingredients) && Array.isArray(d.steps) ? d : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(key: string, draft: CustomRecipe) {
+  try {
+    window.localStorage.setItem(DRAFT_KEY + key, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function clearDraft(key: string) {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY + key);
+  } catch {
+    /* Storage is unavailable; there is nothing to clear. */
+  }
+}
 
 /** Downscale a chosen photo to a small JPEG data URL so it fits in local storage. */
 async function readPhoto(
@@ -104,7 +132,8 @@ export function CustomRecipeEditorScreen() {
         />
       </CenteredShell>
     );
-  return <Editor key={id ?? `new-${params.get("fromMeal") ?? ""}`} existing={existing} />;
+  const key = id ?? `new-${params.get("fromMeal") ?? ""}`;
+  return <Editor key={key} draftKey={key} existing={existing} />;
 }
 
 function Notice({ children }: { children: ReactNode }) {
@@ -125,15 +154,25 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-function Editor({ existing }: { existing: CustomRecipe | undefined }) {
+function Editor({
+  existing,
+  draftKey,
+}: {
+  existing: CustomRecipe | undefined;
+  draftKey: string;
+}) {
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
   const editing = existing !== undefined;
-  const [draft, setDraft] = useState<CustomRecipe>(() =>
+  const [blank] = useState<CustomRecipe>(() =>
     existing
       ? { ...existing, steps: Array.isArray(existing.steps) ? existing.steps : [] }
       : emptyRecipe(),
   );
+  const [stored] = useState(() => (typeof window === "undefined" ? null : readDraft(draftKey)));
+  const [restored, setRestored] = useState(stored !== null);
+  const [draftStatus, setDraftStatus] = useState<"saved" | "failed" | null>(null);
+  const [draft, setDraft] = useState<CustomRecipe>(stored ?? blank);
   const [servings, setServings] = useState(String(draft.servings));
   const [finished, setFinished] = useState(
     draft.finishedGrams === null ? "" : String(draft.finishedGrams),
@@ -142,7 +181,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(editing ? LAST_STEP : 0);
   const [leaving, setLeaving] = useState(false);
-  const [initial] = useState(() => JSON.stringify(draft));
+  const [initial] = useState(() => JSON.stringify(blank));
   const scroller = useRef<HTMLDivElement>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -242,6 +281,19 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   };
   const leave = () => navigate(-1);
   const back = () => (JSON.stringify(draft) !== initial ? setLeaving(true) : leave());
+  const saveDraft = () => {
+    const ok = writeDraft(draftKey, draft);
+    setDraftStatus(ok ? "saved" : "failed");
+    return ok;
+  };
+  const discardDraft = () => {
+    clearDraft(draftKey);
+    setDraft(blank);
+    setServings(String(blank.servings));
+    setFinished(blank.finishedGrams === null ? "" : String(blank.finishedGrams));
+    setRestored(false);
+    setDraftStatus(null);
+  };
 
   const onServings = (v: string) => {
     setServings(v);
@@ -282,6 +334,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
     if (problems.includes("title") || problems.includes("servings") || weightError) return goTo(0);
     if (problems.includes("ingredients")) return goTo(1);
     if (problems.length > 0 || !requireAccount("Saving recipes")) return;
+    clearDraft(draftKey);
     const saved = saveCustomRecipe({ ...draft, steps: stepsOf(draft).map((s) => s.trim()) });
     toast.success(editing ? `${saved.title} updated` : `${saved.title} saved`, {
       body: editing
@@ -292,6 +345,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
   };
   const remove = () => {
     if (!existing) return;
+    clearDraft(draftKey);
     deleteCustomRecipe(existing.id);
     toast.success(`${existing.title} deleted`, {
       body: "Meals you logged from it are still in your log.",
@@ -303,24 +357,26 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
 
   return (
     <SheetFrame labelledBy={titleId} onClose={back} fullScreen>
-      <header className="relative flex h-14 shrink-0 items-center justify-center px-2">
-        <button
-          type="button"
-          aria-label="Go back"
-          onClick={back}
-          className="absolute left-2 flex size-11 items-center justify-center rounded-full"
-        >
-          <Icon name="arrowBack" size={22} color="var(--color-text-primary)" />
-        </button>
-        <h1 id={titleId} className="text-[22px] leading-7 text-brand-navy">
-          {editing ? "Edit Recipe" : "Create a Recipe"}
-        </h1>
+      <header className="shrink-0 border-b border-border-divider bg-white">
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-center px-4 md:justify-start md:gap-4 md:px-8">
+          <button
+            type="button"
+            aria-label="Go back"
+            onClick={back}
+            className="absolute left-2 flex size-11 items-center justify-center rounded-full hover:bg-navy-soft md:static md:border md:border-border-default"
+          >
+            <Icon name="arrowBack" size={22} color="var(--color-text-primary)" />
+          </button>
+          <h1 id={titleId} className="text-xl leading-7 type-display text-brand-navy md:text-2xl">
+            {editing ? "Edit Recipe" : "Create a Recipe"}
+          </h1>
+        </div>
       </header>
       <nav
         aria-label="Recipe progress"
-        className="shrink-0 border-b border-border-divider bg-navy-soft px-3 pt-1"
+        className="shrink-0 border-b border-border-divider bg-white px-4 py-2 md:px-8"
       >
-        <ol className="mx-auto grid max-w-xl grid-cols-4">
+        <ol className="mx-auto grid max-w-5xl grid-cols-4 gap-1 md:gap-3">
           {STEP_LABELS.map((label, i) => (
             <li key={label}>
               <button
@@ -329,23 +385,23 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                 aria-current={i === step ? "step" : undefined}
                 aria-label={`Step ${i + 1} of 4, ${label}`}
                 onClick={() => goTo(i)}
-                className="flex min-h-[52px] w-full flex-col items-stretch justify-center px-1"
+                className={cn(
+                  "flex min-h-[52px] w-full flex-col items-stretch justify-center rounded-xl px-1.5 py-2 motion-safe:transition-colors",
+                  i === step ? "bg-navy-soft" : i <= reached && "hover:bg-navy-soft/60",
+                )}
               >
                 <span
+                  aria-hidden
                   className={cn(
-                    "h-1.5 rounded-full motion-safe:transition-colors",
-                    i === step
-                      ? "bg-accent"
-                      : i < step
-                        ? "bg-primary"
-                        : i <= reached
-                          ? "bg-primary/35"
-                          : "bg-border-divider",
+                    "text-center text-[11px] type-button tabular-nums",
+                    i === step ? "text-accent-ink" : "text-text-secondary",
                   )}
-                />
+                >
+                  {i + 1}
+                </span>
                 <span
                   className={cn(
-                    "mt-2 text-center text-[13px] leading-[17px]",
+                    "mt-1.5 text-center text-[13px] leading-[17px] md:text-sm",
                     i === step
                       ? "font-bold text-primary"
                       : i <= reached
@@ -370,24 +426,47 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
         }}
       >
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 pb-6 pt-5">
+          <div
+            className={cn(
+              "mx-auto grid max-w-6xl grid-cols-1 items-start gap-5 px-4 pb-8 pt-5 sm:px-6 md:pt-8 lg:gap-8 lg:px-8",
+              step < LAST_STEP && "lg:grid-cols-[minmax(0,1fr)_20rem]",
+            )}
+          >
+          <div className={cn("flex min-w-0 flex-col gap-4", step === LAST_STEP && "mx-auto w-full max-w-3xl")}>
+            {restored && (
+              <section
+                aria-label="Restored recipe draft"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-default bg-navy-soft px-4 py-2"
+              >
+                <div>
+                  <p className="text-sm type-section-title text-brand-navy">Draft restored</p>
+                  <p className="text-xs type-meta text-text-secondary">Saved on this device.</p>
+                </div>
+                <button type="button" onClick={discardDraft} className="min-h-11 px-3 text-sm type-button text-primary">
+                  Discard draft
+                </button>
+              </section>
+            )}
             {step === 0 && (
               <>
                 <StepHeading
-                  title="Recipe"
+                  eyebrow="Step 1 of 4"
+                  title="Recipe Details"
                   subtitle="Name your recipe and tell us how many servings it makes. Add a photo if you like."
                 />
-                <section aria-label="Recipe" className="panel flex flex-col gap-4 p-4">
+                <section aria-label="Recipe" className={cn(CARD, "grid gap-5 p-4 sm:p-6 md:grid-cols-2")}>
+                  <div className="md:col-span-2">
+                    <AppTextField
+                      labelAbove
+                      label="Recipe name"
+                      value={draft.title}
+                      onChange={(v) => patch({ title: v })}
+                      error={err("title")}
+                      placeholder="My everyday breakfast"
+                    />
+                  </div>
                   <AppTextField
-                    underline
-                    label="Recipe name"
-                    value={draft.title}
-                    onChange={(v) => patch({ title: v })}
-                    error={err("title")}
-                    placeholder="My everyday breakfast"
-                  />
-                  <AppTextField
-                    underline
+                    labelAbove
                     label="Serving size"
                     type="number"
                     value={servings}
@@ -396,7 +475,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                     hint="Choose how many servings you ate when logging."
                   />
                   <AppTextField
-                    underline
+                    labelAbove
                     label="Finished weight in grams (optional)"
                     type="number"
                     value={finished}
@@ -404,72 +483,6 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                     error={tried ? weightError : undefined}
                     hint="Used when logging by weight."
                   />
-                </section>
-                <section aria-label="Photo" className="panel flex flex-col gap-2 p-3">
-                  {draft.photo ? (
-                    <AppImage
-                      src={draft.photo}
-                      alt=""
-                      className="h-[180px] w-full rounded-xl object-cover"
-                    />
-                  ) : (
-                    <div className="flex items-center gap-3.5">
-                      <span
-                        aria-hidden
-                        className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-navy-soft"
-                      >
-                        <Icon name="image" size={26} color="var(--color-primary)" />
-                      </span>
-                      <span>
-                        <span className="block text-sm type-section-title text-text-primary">
-                          Cover photo
-                        </span>
-                        <span className="block text-[13px] type-meta text-text-secondary">
-                          Optional. Makes it easy to spot.
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                  <SecondaryButton
-                    label={
-                      <span className="inline-flex items-center gap-2">
-                        <Icon name="image" size={16} color="currentColor" />
-                        {draft.photo ? "Replace photo" : "Add a photo (optional)"}
-                      </span>
-                    }
-                    className="h-11 text-onb-body"
-                    onPress={() => fileRef.current?.click()}
-                  />
-                  {draft.photo && (
-                    <button
-                      type="button"
-                      className="min-h-11 self-center text-sm type-button text-primary"
-                      onClick={() => patch({ photo: null })}
-                    >
-                      Remove photo
-                    </button>
-                  )}
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    aria-label="Choose a recipe photo"
-                    tabIndex={-1}
-                    onChange={(e) => {
-                      void onPhoto(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  {photoError && (
-                    <p
-                      role="alert"
-                      className="flex items-center gap-1.5 text-xs type-meta text-error-red"
-                    >
-                      <Icon name="alert" size={14} color="currentColor" />
-                      {photoError}
-                    </p>
-                  )}
                 </section>
               </>
             )}
@@ -500,7 +513,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                     </p>
                   )}
                 </div>
-                <section aria-labelledby="ingredients-heading" className="panel p-4 md:p-5">
+                <section aria-labelledby="ingredients-heading" className={cn(CARD, "p-4 sm:p-6")}>
                   <div className="flex items-baseline gap-2">
                     <h2
                       id="ingredients-heading"
@@ -702,8 +715,31 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                     </div>
                   </div>
                 </ReviewCard>
-                <section aria-label="Nutrition" className="panel flex flex-col gap-3 p-4">
-                  <NutritionLine {...perServing} label="Nutrition per Serving" />
+                <section aria-label="Nutrition" className={cn(CARD, "flex flex-col gap-3 p-4")}>
+                  <p className="onb-eyebrow">Nutrition per Serving</p>
+                  <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {(
+                      [
+                        ["Calories", perServing.calories, "kcal"],
+                        ["Protein", perServing.protein, "g"],
+                        ["Carbs", perServing.carbs, "g"],
+                        ["Fat", perServing.fat, "g"],
+                      ] as const
+                    ).map(([label, value, unit], i) => (
+                      <div
+                        key={label}
+                        className={cn("min-w-0 rounded-xl px-2.5 py-3", i === 0 ? "bg-primary text-white" : "bg-navy-soft")}
+                      >
+                        <dt className={cn("truncate text-xs leading-4", i === 0 ? "text-white" : "text-text-secondary")}>
+                          {label}
+                        </dt>
+                        <dd className={cn("mt-0.5 whitespace-nowrap text-lg type-numeral tabular-nums", i === 0 ? "text-white" : "text-primary")}>
+                          {value}
+                          <span className="text-xs type-meta">{unit}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                   <p className="text-onb-meta type-meta text-text-secondary">
                     Whole recipe: {nutrition.total.calories.toLocaleString("en-US")} kcal ·{" "}
                     {nutrition.total.protein}g protein · {nutrition.total.carbs}g carbs ·{" "}
@@ -835,7 +871,7 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                   <div
                     role="alertdialog"
                     aria-label="Delete This Recipe?"
-                    className="panel flex flex-col gap-3 p-4"
+                    className={cn(CARD, "flex flex-col gap-3 p-4")}
                   >
                     <p className="text-onb-body text-text-primary">
                       Delete “{existing?.title}”? Meals you already logged from it stay in your log
@@ -850,6 +886,111 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
               </>
             )}
           </div>
+          {step < LAST_STEP && (
+            <aside
+              aria-label={step === 0 ? "Recipe photo" : "Recipe draft summary"}
+              className={cn("min-w-0 lg:sticky lg:top-0 lg:pt-[110px]", step > 0 && "hidden lg:block")}
+            >
+              {step === 0 ? (
+                <section aria-label="Photo" className={cn(CARD, "flex flex-col gap-4 p-4 sm:p-5")}>
+                  {draft.photo ? (
+                    <AppImage
+                      src={draft.photo}
+                      alt=""
+                      className="aspect-[4/3] w-full rounded-2xl object-cover"
+                    />
+                  ) : (
+                    <div className="flex min-h-44 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border-default bg-navy-soft/45 px-4 py-5 text-center">
+                      <span
+                        aria-hidden
+                        className="flex size-14 items-center justify-center rounded-full bg-white"
+                      >
+                        <Icon name="image" size={26} color="var(--color-primary)" />
+                      </span>
+                      <span>
+                        <span className="block text-sm type-section-title text-text-primary">
+                          Cover photo
+                        </span>
+                        <span className="block text-[13px] type-meta text-text-secondary">
+                          Optional. Makes it easy to spot.
+                        </span>
+                      </span>
+                    </div>
+                  )}
+                  <SecondaryButton
+                    label={
+                      <span className="inline-flex items-center gap-2">
+                        <Icon name="image" size={16} color="currentColor" />
+                        {draft.photo ? "Replace photo" : "Add a photo (optional)"}
+                      </span>
+                    }
+                    className="h-11 text-onb-body"
+                    onPress={() => fileRef.current?.click()}
+                  />
+                  {draft.photo && (
+                    <button
+                      type="button"
+                      className="min-h-11 self-center text-sm type-button text-primary"
+                      onClick={() => patch({ photo: null })}
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    aria-label="Choose a recipe photo"
+                    tabIndex={-1}
+                    onChange={(e) => {
+                      void onPhoto(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  {photoError && (
+                    <p
+                      role="alert"
+                      className="flex items-center gap-1.5 text-xs type-meta text-error-red"
+                    >
+                      <Icon name="alert" size={14} color="currentColor" />
+                      {photoError}
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <section className={cn(CARD, "overflow-hidden")}>
+                  {draft.photo && (
+                    <AppImage src={draft.photo} alt="" className="aspect-[4/3] w-full object-cover" />
+                  )}
+                  <div className="p-5">
+                    <p className="text-sm type-item-title text-text-secondary">Recipe draft</p>
+                    <p className="mt-1 break-words text-xl type-display text-brand-navy">
+                      {draft.title.trim() || "Untitled recipe"}
+                    </p>
+                    <dl className="mt-4 flex flex-col divide-y divide-border-divider">
+                      {(
+                        [
+                          ["Servings", draft.servings],
+                          ["Ingredients", draft.ingredients.length],
+                          ["Cooking steps", stepsOf(draft).length],
+                        ] as const
+                      ).map(([label, amount]) => (
+                        <div key={label} className="flex items-center justify-between gap-3 py-3">
+                          <dt className="text-sm type-meta text-text-secondary">{label}</dt>
+                          <dd className="type-section-title tabular-nums text-brand-navy">{amount}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="mt-3 rounded-xl bg-navy-soft px-3 py-3 text-xs leading-5 text-text-secondary">
+                      Only you can see your own recipes. Review and save when you’re ready.
+                    </p>
+                  </div>
+                </section>
+              )}
+            </aside>
+          )}
+          </div>
         </div>
         <div className="shrink-0 border-t border-border-divider bg-white px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {leaving ? (
@@ -857,6 +998,15 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
               <p className="text-sm text-text-primary">
                 Leave without saving? What you added to this recipe will be lost.
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (saveDraft()) leave();
+                }}
+                className="min-h-11 text-sm type-button text-primary"
+              >
+                Save draft and leave
+              </button>
               <div className="mt-3 flex gap-3">
                 <SecondaryButton
                   label="Keep editing"
@@ -867,22 +1017,41 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
               </div>
             </div>
           ) : (
-            <div className="mx-auto flex max-w-xl gap-3">
-              {step > 0 && (
-                <SecondaryButton
-                  label="Back"
-                  onPress={() => {
-                    setTried(false);
-                    goTo(step - 1);
-                  }}
-                  className="h-14 flex-[2]"
+            <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:justify-start sm:gap-5">
+                <div className="min-w-0">
+                  <p className="hidden text-sm type-section-title text-brand-navy sm:block">
+                    Step {step + 1} of 4
+                  </p>
+                  <p role="status" className="text-xs type-meta text-text-secondary">
+                    {draftStatus === "saved"
+                      ? "Saved on this device"
+                      : draftStatus === "failed"
+                        ? "Draft not saved"
+                        : "Draft stays on this device"}
+                  </p>
+                </div>
+                <button type="button" onClick={saveDraft} className="min-h-11 whitespace-nowrap px-2 text-sm type-button text-primary">
+                  Save draft
+                </button>
+              </div>
+              <div className="flex items-center gap-3">
+                {step > 0 && (
+                  <SecondaryButton
+                    label="Back"
+                    onPress={() => {
+                      setTried(false);
+                      goTo(step - 1);
+                    }}
+                    className="h-14 flex-[2] sm:w-36 sm:flex-none"
+                  />
+                )}
+                <PrimaryButton
+                  type="submit"
+                  label={step < LAST_STEP ? "Continue" : editing ? "Save changes" : "Save recipe"}
+                  className="h-14 flex-[3] sm:w-56 sm:flex-none"
                 />
-              )}
-              <PrimaryButton
-                type="submit"
-                label={step < LAST_STEP ? "Continue" : editing ? "Save changes" : "Save recipe"}
-                className="h-14 flex-[3]"
-              />
+              </div>
             </div>
           )}
         </div>
@@ -921,7 +1090,7 @@ function ReviewCard({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="panel pb-4 pl-4 pr-2 pt-1.5">
+    <section aria-label={title} className={cn(CARD, "p-4 sm:p-5")}>
       <div className="flex items-center gap-2">
         <h3 className="flex-1 text-sm type-section-title text-text-primary">{title}</h3>
         <button
