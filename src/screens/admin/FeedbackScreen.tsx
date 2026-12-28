@@ -156,16 +156,49 @@ export function FeedbackScreen() {
   const selected = filtered.find((i) => i.feedbackId === selectedId) ?? filtered[0];
   const count = (s: FeedbackStatus) => items.filter((i) => i.status === s).length;
 
+  const header = (
+    <PageHeader
+      title="Feedback"
+      subtitle="Find patterns in product feedback, review incoming items, and track what the team has addressed."
+    />
+  );
+
+  // Until a list has arrived there is nothing to count, so no zeros or "no feedback" here.
+  if (!res.data) {
+    return (
+      <div className="min-w-0">
+        {header}
+        {res.error ? (
+          <div role="alert" className={cn(PANEL, "mt-4")}>
+            <EmptyState
+              kind="error"
+              icon="alert"
+              title="Feedback didn’t load"
+              description={res.error}
+              actions={
+                <Button variant="secondary" onClick={res.refetch}>
+                  Try again
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <Loading label="Loading feedback" />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="min-w-0">
-      <PageHeader
-        title="Feedback"
-        subtitle="Find patterns in product feedback, review incoming items, and track what the team has addressed."
-      />
+      {header}
       {res.error && (
-        <p role="alert" className="mt-4 text-sm text-error-ink">
-          {res.error}
-        </p>
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-error-ink">
+          <p>Couldn’t refresh the list, so it may be out of date. {res.error}</p>
+          <Button variant="secondary" size="sm" onClick={res.refetch}>
+            Try again
+          </Button>
+        </div>
       )}
 
       <section className="mb-5 mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Feedback metrics">
@@ -255,9 +288,7 @@ export function FeedbackScreen() {
               </Field>
             </div>
           </div>
-          {res.isLoading && !res.data ? (
-            <Loading />
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <EmptyState
               icon="shareEmail"
               title={items.length ? "No matching items" : "No feedback here yet"}
