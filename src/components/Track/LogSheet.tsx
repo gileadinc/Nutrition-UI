@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,14 +15,11 @@ import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
 import { Segmented } from "@/components/Segmented";
-import { FoodThumb } from "./FoodThumb";
 import { useNavigate, useSearchParams } from "@/lib/nav";
 import { mealApi, mealLabel, type MealLabel } from "@/lib/nutrition";
 import {
   toast,
   useActivity,
-  useFastHacks,
-  useRecipes,
   useRequireAccount,
   useTrackingActions,
   useWeight,
@@ -31,6 +27,7 @@ import {
 import { dayCalories, dayWaterOz, useTrackDays } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
+import { MealPanel } from "./MealPanel";
 import { ActivityPanel, Footer, WaterPanel, WeightPanel, type Result } from "./LogPanels";
 export { WaterBottle } from "./LogPanels";
 
@@ -313,7 +310,6 @@ function LogSheet({
               <MealPanel
                 initialMeal={initialMeal}
                 report={setResult}
-                onMacros={() => setByHand(true)}
               />
             )}
             {flow === "meal" && byHand && (
@@ -812,218 +808,6 @@ const mealForNow = (): MealLabel => {
   const h = new Date().getHours();
   return h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 21 ? "Dinner" : "Snack";
 };
-
-interface CatalogItem {
-  key: string;
-  title: string;
-  source: string;
-  image?: string | null;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  sourceType: "fast_hack" | "recipe";
-  sourceItemId: string;
-}
-
-function useCatalogue(): { items: CatalogItem[]; loading: boolean } {
-  const hacks = useFastHacks({ limit: 30 });
-  const recipes = useRecipes({ limit: 30 });
-  const items = useMemo<CatalogItem[]>(
-    () => [
-      ...(hacks.data?.items ?? []).map((h) => ({
-        key: `hack-${h.id}`,
-        title: h.title,
-        source: String(h.restaurantName ?? h.restaurant ?? "Fast hack"),
-        image: h.imageUrl,
-        calories: Math.round(h.calories ?? 0),
-        protein: Math.round(h.protein ?? 0),
-        carbs: Math.round(Number(h.carbs ?? 0)),
-        fat: Math.round(Number(h.fat ?? 0)),
-        sourceType: "fast_hack" as const,
-        sourceItemId: h.id,
-      })),
-      ...(recipes.data?.items ?? []).map((r) => ({
-        key: `recipe-${r.id}`,
-        title: r.title,
-        source: `${r.prepTimeMinutes} min`,
-        image: r.imageUrl,
-        calories: Math.round(r.calories),
-        protein: Math.round(r.protein),
-        carbs: Math.round(r.carbs),
-        fat: Math.round(r.fat),
-        sourceType: "recipe" as const,
-        sourceItemId: r.id,
-      })),
-    ],
-    [hacks.data, recipes.data],
-  );
-  return { items, loading: hacks.isLoading || recipes.isLoading };
-}
-
-function MealPanel({
-  initialMeal,
-  report,
-  onMacros,
-}: {
-  initialMeal: string | null;
-  report: (r: Result) => void;
-  onMacros: () => void;
-}) {
-  const requireAccount = useRequireAccount();
-  const { log, remove } = useTrackingActions();
-  const { days } = useTrackDays(1);
-  const day = days[days.length - 1];
-  const eaten = day ? dayCalories(day) : 0;
-  const goal = day?.calorieGoal ?? 2100;
-  const left = Math.max(0, goal - eaten);
-  const { items, loading } = useCatalogue();
-  const [q, setQ] = useState("");
-  const [meal, setMeal] = useState<MealLabel>(
-    (initialMeal && MEAL_TYPES.find((m) => m.toLowerCase() === initialMeal.toLowerCase())) ||
-      mealForNow(),
-  );
-  const [tabKey, setTabKey] = useState<"Fits your day" | "Recent" | "All">("Fits your day");
-  const recent = useMemo(() => {
-    const seen = new Set<string>();
-    const out: CatalogItem[] = [];
-    for (const m of [...(day?.meals ?? [])].reverse()) {
-      const hit = items.find((i) => i.sourceItemId === m.sourceItemId);
-      if (hit && !seen.has(hit.key)) {
-        seen.add(hit.key);
-        out.push(hit);
-      }
-    }
-    return out;
-  }, [day, items]);
-
-  const shown = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    let list =
-      tabKey === "Fits your day"
-        ? items.filter((i) => i.calories <= left || left === 0).sort((a, b) => b.protein - a.protein)
-        : tabKey === "Recent"
-          ? recent
-          : items;
-    if (term) list = list.filter((i) => `${i.title} ${i.source}`.toLowerCase().includes(term));
-    return list.slice(0, 12);
-  }, [items, q, tabKey, left, recent]);
-
-  const pick = async (it: CatalogItem) => {
-    if (!requireAccount("Tracking")) return;
-    try {
-      const entry = await log({
-        mealType: mealApi(meal),
-        sourceType: it.sourceType,
-        sourceItemId: it.sourceItemId,
-        calories: it.calories,
-        protein: it.protein,
-        carbs: it.carbs,
-        fat: it.fat,
-        notes: it.title,
-      });
-      report({
-        title: it.title,
-        hero: { value: fmt(it.calories), unit: "kcal" },
-        chips: [meal, `${it.protein} g protein`],
-        progress: { value: eaten + it.calories, goal, label: `of ${fmt(goal)} kcal today` },
-        undo: () => void remove(entry.entryId),
-      });
-    } catch {
-      toast.error("That did not log", { body: "Nothing was added. Please try again." });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2">
-        <label className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-border-default bg-white px-4 focus-within:border-focus">
-          <Icon name="search" size={18} color="var(--color-text-secondary)" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search meals"
-            aria-label="Search meals"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-text-primary outline-none placeholder:text-text-neutral-500"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={onMacros}
-          aria-label="Enter by hand"
-          title="Enter by hand"
-          className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-border-default bg-white hover:border-text-neutral-400"
-        >
-          <Icon name="pencilEdit" size={18} color="var(--color-primary)" />
-        </button>
-      </div>
-      <div>
-        <p className="mb-2 text-[14px] type-item-title text-text-primary">What Are You Logging?</p>
-        <div role="radiogroup" aria-label="Meal" className="flex flex-wrap gap-2">
-          {MEAL_TYPES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={meal === m}
-              onClick={() => setMeal(m)}
-              className={cn(
-                "tap-44 relative h-9 rounded-full border px-4 text-[13px]",
-                pillTone(meal === m),
-              )}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Segmented
-        label="Show"
-        value={tabKey}
-        options={["Fits your day", "Recent", "All"]}
-        onChange={setTabKey}
-      />
-      {tabKey === "Fits your day" && !q && (
-        <p className="-mt-2 text-[12px] type-meta text-text-secondary">
-          {fmt(left)} kcal left today. Most protein first.
-        </p>
-      )}
-      {loading && items.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-text-secondary">Loading meals…</p>
-      ) : shown.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-text-secondary">
-          {tabKey === "Recent" && !q ? "Meals you log will show up here." : "No meals match that."}
-        </p>
-      ) : (
-        <ul className="-mt-1 flex flex-col">
-          {shown.map((it) => (
-            <li key={it.key}>
-              <button
-                type="button"
-                onClick={() => void pick(it)}
-                className="tap-44 flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left hover:bg-brand-warm-gray/60"
-              >
-                <FoodThumb src={it.image} seed={it.title} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] type-item-title text-text-primary">
-                    {it.title}
-                  </span>
-                  <span className="block truncate text-[12px] type-meta text-text-secondary">
-                    {it.source} · {it.protein}g protein
-                  </span>
-                </span>
-                <span className="shrink-0 text-[15px] type-row-figure tabular-nums text-brand-navy">
-                  {fmt(it.calories)}{" "}
-                  <span className="text-[11px] type-body text-text-secondary">kcal</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** Typical plates, as macros (4 kcal/g protein and carbs, 9 kcal/g fat) that add up to the kcal shown. */
 const HAND_PRESETS = [
