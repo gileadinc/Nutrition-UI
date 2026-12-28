@@ -14,9 +14,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
-import { Segmented } from "@/components/Segmented";
 import { useSearchParams } from "@/lib/nav";
-import { mealApi, mealLabel, type MealLabel } from "@/lib/nutrition";
 import {
   toast,
   useActivity,
@@ -27,6 +25,7 @@ import {
 import { dayCalories, dayWaterOz, useTrackDays } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
+import { DirectMacros, ManualFood } from "./MacroEntry";
 import { MealPanel } from "./MealPanel";
 import { MedicationPanel } from "./MedicationPanel";
 import { ActivityPanel, Footer, WaterPanel, WeightPanel, type Result } from "./LogPanels";
@@ -243,9 +242,16 @@ function LogSheet({
     setByHand(false);
     switchTo("home");
   };
-  const back = () => (byHand && flow === "meal" ? setByHand(false) : goHome());
+  const fromMeal = byHand && flow === "meal" && tab !== "macros";
+  const back = () => (fromMeal ? setByHand(false) : goHome());
   const title =
-    flow === "home" ? "What Are You Logging?" : byHand ? "Enter by hand" : (meta?.label ?? "");
+    flow === "home"
+      ? "What Are You Logging?"
+      : byHand
+        ? tab === "macros"
+          ? "Macros"
+          : "Enter by Hand"
+        : (meta?.label ?? "");
 
   return (
     <SheetFrame labelledBy={id} onClose={onClose} className={
@@ -256,7 +262,7 @@ function LogSheet({
           <button
             type="button"
             onClick={back}
-            aria-label={byHand ? "Back to search meals" : "Back to all logs"}
+            aria-label={fromMeal ? "Back to search meals" : "Back to all logs"}
             className={CIRCLE_BTN}
           >
             <Icon name="arrowBack" size={18} color="var(--color-text-primary)" />
@@ -310,7 +316,11 @@ function LogSheet({
               />
             )}
             {flow === "meal" && byHand && (
-              <ByHandPanel initialMeal={initialMeal} report={setResult} />
+              (tab === "macros" ? (
+              <DirectMacros initialMeal={initialMeal} report={setResult} />
+            ) : (
+              <ManualFood initialMeal={initialMeal} report={setResult} />
+            ))
             )}
             {flow === "water" && <WaterPanel />}
             {flow === "activity" && <ActivityPanel report={setResult} />}
@@ -612,11 +622,6 @@ function ResultCard({
 
 /* ------------------------------------------------------------ small parts */
 
-const pillTone = (on: boolean) =>
-  on
-    ? "border-brand-navy bg-brand-navy text-white type-button"
-    : "border-border-default bg-white text-text-secondary type-button-secondary hover:border-text-neutral-400";
-
 /* ------------------------------------------------- steps, sleep & others */
 
 const FEELINGS: { key: string; label: string; icon: IconName }[] = [
@@ -796,307 +801,5 @@ function BodyPanel({
         />
       </Footer>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------- meals */
-
-const MEAL_TYPES: MealLabel[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
-const mealForNow = (): MealLabel => {
-  const h = new Date().getHours();
-  return h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 21 ? "Dinner" : "Snack";
-};
-
-/** Typical plates, as macros (4 kcal/g protein and carbs, 9 kcal/g fat) that add up to the kcal shown. */
-const HAND_PRESETS = [
-  { label: "Snack", kcal: 145, protein: 5, carbs: 20, fat: 5 },
-  { label: "Protein Shake", kcal: 167, protein: 27, carbs: 8, fat: 3 },
-  { label: "Light Meal", kcal: 330, protein: 30, carbs: 30, fat: 10 },
-  { label: "Regular Meal", kcal: 560, protein: 40, carbs: 55, fat: 20 },
-  { label: "Big Meal", kcal: 820, protein: 50, carbs: 92, fat: 28 },
-] as const;
-
-const MORE_NUTRIENTS = [
-  { key: "fiber", label: "Fibre (g)", note: "fibre", unit: "g" },
-  { key: "sugar", label: "Sugar (g)", note: "sugar", unit: "g" },
-  { key: "satFat", label: "Saturated fat (g)", note: "saturated fat", unit: "g" },
-  { key: "sodium", label: "Sodium (mg)", note: "sodium", unit: "mg" },
-] as const;
-
-type HandMode = "Build it" | "Type numbers";
-
-function MacroStepper({
-  label,
-  dot,
-  value,
-  onChange,
-}: {
-  label: string;
-  dot: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const n = Number(value) || 0;
-  const set = (x: number) => onChange(String(Math.max(0, Math.min(999, Math.round(x)))));
-  return (
-    <div className="flex items-center gap-3">
-      <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: dot }} />
-      <span className="flex-1 text-[14px] type-item-title text-text-primary">{label}</span>
-      <button
-        type="button"
-        aria-label={`Less ${label.toLowerCase()}`}
-        disabled={n <= 0}
-        onClick={() => set(n - 5)}
-        className="tap-44 relative flex size-9 items-center justify-center rounded-full border border-border-default bg-white text-[18px] leading-none text-text-primary disabled:opacity-40"
-      >
-        −
-      </button>
-      <span className="flex w-16 items-baseline justify-center gap-0.5">
-        <input
-          aria-label={`${label} (g)`}
-          inputMode="numeric"
-          value={value === "" ? "0" : value}
-          onChange={(e) => {
-            const d = e.target.value.replace(/\D/g, "").slice(0, 3);
-            onChange(d === "" ? "" : String(Number(d)));
-          }}
-          className="w-9 bg-transparent text-right text-[20px] type-row-figure tabular-nums text-brand-navy outline-none focus-visible:outline-2 focus-visible:outline-focus"
-        />
-        <span className="text-[12px] type-meta text-text-secondary">g</span>
-      </span>
-      <button
-        type="button"
-        aria-label={`More ${label.toLowerCase()}`}
-        onClick={() => set(n + 5)}
-        className="tap-44 relative flex size-9 items-center justify-center rounded-full border border-border-default bg-white text-[18px] leading-none text-text-primary"
-      >
-        +
-      </button>
-    </div>
-  );
-}
-
-function ByHandPanel({
-  initialMeal,
-  report,
-}: {
-  initialMeal: string | null;
-  report: (r: Result) => void;
-}) {
-  const requireAccount = useRequireAccount();
-  const { log, remove } = useTrackingActions();
-  const { days } = useTrackDays(1);
-  const day = days[days.length - 1];
-  const eaten = day ? dayCalories(day) : 0;
-  const goal = day?.calorieGoal ?? 2100;
-  const [mode, setMode] = useState<HandMode>("Build it");
-  const [meal, setMeal] = useState<MealLabel>(
-    (initialMeal && MEAL_TYPES.find((m) => m.toLowerCase() === initialMeal.toLowerCase())) ||
-      mealLabel(mealForNow()),
-  );
-  const [name, setName] = useState("");
-  const [f, setF] = useState({ calories: "", protein: "", carbs: "", fat: "" });
-  const [more, setMore] = useState<Record<string, string>>({});
-  const [moreOpen, setMoreOpen] = useState(false);
-  const built = Math.round(
-    4 * (Number(f.protein) || 0) + 4 * (Number(f.carbs) || 0) + 9 * (Number(f.fat) || 0),
-  );
-  const kcal = mode === "Build it" ? built : Math.round(Number(f.calories));
-  const ok = Number.isFinite(kcal) && kcal > 0 && kcal <= 5000;
-  const activePreset = HAND_PRESETS.find(
-    (p) =>
-      mode === "Build it" &&
-      Number(f.protein) === p.protein &&
-      Number(f.carbs) === p.carbs &&
-      Number(f.fat) === p.fat,
-  );
-
-  const submit = async () => {
-    if (!ok || !requireAccount("Tracking")) return;
-    const extras = MORE_NUTRIENTS.filter((n) => Number(more[n.key]) > 0).map(
-      (n) => `${n.note} ${Number(more[n.key])} ${n.unit}`,
-    );
-    const title = name.trim() || "Meal";
-    try {
-      const entry = await log({
-        mealType: mealApi(meal),
-        sourceType: "custom",
-        calories: kcal,
-        protein: Number(f.protein) || 0,
-        carbs: Number(f.carbs) || 0,
-        fat: Number(f.fat) || 0,
-        notes: extras.length ? `${title} (${extras.join(", ")})` : title,
-      });
-      report({
-        title,
-        hero: { value: fmt(kcal), unit: "kcal" },
-        chips: [meal],
-        progress: { value: eaten + kcal, goal, label: `of ${fmt(goal)} kcal today` },
-        undo: () => void remove(entry.entryId),
-      });
-    } catch {
-      toast.error("That did not log", { body: "Nothing was added. Please try again." });
-    }
-  };
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <Segmented
-        label="How to enter it"
-        value={mode}
-        options={["Build it", "Type numbers"]}
-        onChange={setMode}
-      />
-      <div role="radiogroup" aria-label="Meal" className="flex flex-wrap gap-2">
-        {MEAL_TYPES.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={meal === m}
-            onClick={() => setMeal(m)}
-            className={cn(
-              "tap-44 relative h-9 rounded-full border px-4 text-[13px]",
-              pillTone(meal === m),
-            )}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-      {mode === "Build it" ? (
-        <>
-          <div role="group" aria-label="Quick amounts" className="flex flex-wrap gap-2">
-            {HAND_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                aria-pressed={activePreset === p}
-                onClick={() =>
-                  setF({
-                    calories: "",
-                    protein: String(p.protein),
-                    carbs: String(p.carbs),
-                    fat: String(p.fat),
-                  })
-                }
-                className={cn(
-                  "tap-44 relative h-8 rounded-full border px-3 text-[12px] tabular-nums",
-                  pillTone(activePreset === p),
-                )}
-              >
-                {p.label} <span className="opacity-70">{p.kcal}</span>
-              </button>
-            ))}
-          </div>
-          <div aria-live="polite">
-            <span className="text-[48px] leading-none type-numeral tabular-nums tracking-[-2px] text-brand-navy">
-              {fmt(built)}
-            </span>
-            <span className="ml-1 text-[13px] type-meta text-text-secondary">kcal</span>
-            <p className="mt-1 text-[12px] type-meta text-text-secondary">
-              worked out from your macros
-            </p>
-          </div>
-          <div className="flex flex-col gap-3">
-            <MacroStepper
-              label="Protein"
-              dot="var(--color-design-orange)"
-              value={f.protein}
-              onChange={(v) => setF({ ...f, protein: v })}
-            />
-            <MacroStepper
-              label="Carbs"
-              dot="var(--color-design-orange)"
-              value={f.carbs}
-              onChange={(v) => setF({ ...f, carbs: v })}
-            />
-            <MacroStepper
-              label="Fat"
-              dot="var(--color-orange-300)"
-              value={f.fat}
-              onChange={(v) => setF({ ...f, fat: v })}
-            />
-          </div>
-          <div>
-            <button
-              type="button"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((v) => !v)}
-              className="tap-44 relative flex items-center gap-1.5 text-[13px] type-button text-primary"
-            >
-              <Icon name="plusSign" size={14} color="currentColor" />
-              More Nutrients
-            </button>
-            {moreOpen && (
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                {MORE_NUTRIENTS.map((n) => (
-                  <AppTextField
-                    key={n.key}
-                    label={n.label}
-                    type="number"
-                    value={more[n.key] ?? ""}
-                    onChange={(v) => setMore({ ...more, [n.key]: v })}
-                  />
-                ))}
-                <p className="col-span-2 text-[12px] type-meta text-text-secondary">
-                  Kept in this meal&apos;s note. They don&apos;t count toward your daily limits yet.
-                </p>
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <AppTextField
-            label="Calories (kcal)"
-            type="number"
-            value={f.calories}
-            onChange={(v) => setF({ ...f, calories: v })}
-          />
-          <div className="grid grid-cols-3 gap-3">
-            <AppTextField
-              label="Protein (g)"
-              type="number"
-              value={f.protein}
-              onChange={(v) => setF({ ...f, protein: v })}
-            />
-            <AppTextField
-              label="Carbs (g)"
-              type="number"
-              value={f.carbs}
-              onChange={(v) => setF({ ...f, carbs: v })}
-            />
-            <AppTextField
-              label="Fat (g)"
-              type="number"
-              value={f.fat}
-              onChange={(v) => setF({ ...f, fat: v })}
-            />
-          </div>
-        </>
-      )}
-      <AppTextField
-        label="What did you eat? (optional)"
-        value={name}
-        onChange={setName}
-        placeholder="e.g. Protein bar"
-      />
-      <Footer
-        note={ok ? `Today: ${fmt(eaten)} → ${fmt(eaten + kcal)} of ${fmt(goal)} kcal` : undefined}
-      >
-        <PrimaryButton
-          type="submit"
-          label={ok ? `Log ${fmt(kcal)} kcal` : "Log meal"}
-          disabled={!ok}
-        />
-      </Footer>
-    </form>
   );
 }
