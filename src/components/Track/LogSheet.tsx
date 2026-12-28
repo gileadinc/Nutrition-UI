@@ -13,7 +13,6 @@ import {
 import { Icon, type IconName } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
-import { AppTextField } from "@/components/TextField";
 import { useSearchParams } from "@/lib/nav";
 import {
   toast,
@@ -25,10 +24,11 @@ import {
 import { dayCalories, dayWaterOz, useTrackDays } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
+import { BodyFatPanel, FeelingsPanel, SleepPanel, StepsPanel } from "./CheckInPanels";
 import { DirectMacros } from "./MacroEntry";
 import { MealPanel } from "./MealPanel";
 import { MedicationPanel } from "./MedicationPanel";
-import { ActivityPanel, Footer, WaterPanel, WeightPanel, type Result } from "./LogPanels";
+import { ActivityPanel, WaterPanel, WeightPanel, type Result } from "./LogPanels";
 export { WaterBottle } from "./LogPanels";
 
 /* --------------------------------------------------------------- routing */
@@ -318,9 +318,10 @@ function LogSheet({
             {flow === "activity" && <ActivityPanel report={setResult} />}
             {flow === "weight" && <WeightPanel report={setResult} />}
             {flow === "medication" && <MedicationPanel onClose={onClose} report={setResult} />}
-            {(flow === "steps" || flow === "sleep" || flow === "feelings" || flow === "body") && (
-              <BodyPanel kind={flow} report={setResult} />
-            )}
+            {flow === "steps" && <StepsPanel report={setResult} />}
+            {flow === "sleep" && <SleepPanel report={setResult} />}
+            {flow === "feelings" && <FeelingsPanel report={setResult} />}
+            {flow === "body" && <BodyFatPanel report={setResult} />}
           </div>
         )}
       </div>
@@ -340,45 +341,47 @@ function useStatus() {
   const waterGoal = day?.waterGoalOz ?? 64;
   const eaten = day ? dayCalories(day) : 0;
   const meals = day?.meals.length ?? 0;
-  const line: Record<string, { line: string }> = {
-    meal: { line: meals === 0 ? "Nothing yet" : `${meals} logged · ${fmt(eaten)} kcal` },
-    water: { line: water === 0 ? "Nothing yet" : `${fmt(water)} of ${fmt(waterGoal)} oz` },
+  const left = (day?.calorieGoal ?? 2100) - eaten;
+  const line: Record<string, { line: string; caption: string }> = {
+    meal: {
+      line: meals === 0 ? "Nothing yet" : `${meals} logged · ${fmt(eaten)} kcal`,
+      caption: left >= 0 ? `${fmt(left)} kcal left today` : `${meals} logged today`,
+    },
+    macros: { line: "Protein, carbs and fat", caption: "Protein, carbs & fat" },
+    water: {
+      line: water === 0 ? "Nothing yet" : `${fmt(water)} of ${fmt(waterGoal)} oz`,
+      caption: `${fmt(water)} of ${fmt(waterGoal)}oz`,
+    },
     activity: {
       line: activity.todayMinutes === 0 ? "Nothing yet" : `${activity.todayMinutes} min today`,
+      caption: activity.todayMinutes === 0 ? "of 30 active min" : `${activity.todayMinutes} active min today`,
     },
-    steps: { line: body.today.steps ? `${fmt(body.today.steps)} steps` : "Not logged" },
-    weight: { line: weight.todayReading ? "Weighed today" : "Not weighed" },
-    body: { line: body.today.measurements ? "Measured today" : "Optional" },
-    sleep: { line: body.today.sleepHours ? `${body.today.sleepHours} h` : "Not logged" },
-    feelings: { line: body.today.feeling ? "Checked in" : "Not checked in" },
-    medication: { line: "Open schedule" },
+    weight: weight.todayReading
+      ? { line: "Weighed today", caption: "Weighed today" }
+      : { line: "Not weighed", caption: "No weigh-in today" },
+    medication: { line: "Open schedule", caption: "Tick off today’s doses" },
+    steps: { line: body.today.steps ? `${fmt(body.today.steps)} steps` : "Not logged", caption: "" },
+    body: { line: body.today.bodyFat ? `${body.today.bodyFat}% body fat` : "Optional", caption: "" },
+    sleep: { line: body.today.sleepHours ? `${body.today.sleepHours} h` : "Not logged", caption: "" },
+    feelings: { line: body.today.feeling || body.today.energy ? "Checked in" : "Not checked in", caption: "" },
   };
   return line;
 }
 
-/** The launcher's three picture tiles, in the design's order. */
-const MAIN_TILES: { key: LogTab; title: string; art: string; tone: string }[] = [
-  { key: "meal", title: "Food", art: "/brand/log-modal-food.svg", tone: "bg-[#FFF0E3]" },
-  { key: "water", title: "Water", art: "/brand/log-modal-water.svg", tone: "bg-[#E7F4FF]" },
-  { key: "activity", title: "Activity", art: "/brand/log-modal-activity.svg", tone: "bg-[#E3F6F1]" },
+/** The launcher's six tinted tiles (forkthis-web `BentoLauncher`), then plain rows. */
+const MAIN_TILES: { key: LogTab; title: string; art?: string; icon: IconName; tone: string }[] = [
+  { key: "meal", title: "Meal", art: "/brand/log-modal-food.svg", icon: "forkSpoon", tone: "bg-[#FFF0E3]" },
+  { key: "macros", title: "Macros", icon: "calculator", tone: "bg-navy-soft" },
+  { key: "water", title: "Water", art: "/brand/log-modal-water.svg", icon: "droplet", tone: "bg-[#E7F4FF]" },
+  { key: "activity", title: "Activity", art: "/brand/log-modal-activity.svg", icon: "walking", tone: "bg-[#E3F6F1]" },
+  { key: "weight", title: "Weight", icon: "weightScale", tone: "bg-[#E8ECF5]" },
+  { key: "medication", title: "Medication", icon: "medication", tone: "bg-[#E8ECF5]" },
 ];
-const MORE_TILES: LogTab[] = [
-  "macros",
-  "steps",
-  "weight",
-  "body",
-  "sleep",
-  "feelings",
-  "medication",
-];
-/** Status lines that only say nothing is there yet; a tile leaves them out. */
-const EMPTY_LINES = [
-  "Nothing yet",
-  "Not logged",
-  "Not weighed",
-  "Optional",
-  "Not checked in",
-  "Open schedule",
+const MORE_TILES: { key: LogTab; title: string }[] = [
+  { key: "steps", title: "Steps" },
+  { key: "body", title: "Measurements" },
+  { key: "sleep", title: "Sleep" },
+  { key: "feelings", title: "Mood & energy" },
 ];
 const MORE_TILE =
   "flex min-h-16 w-full min-w-0 items-center gap-2 rounded-2xl border border-border-divider bg-white px-3 py-3 text-left text-brand-navy transition-colors hover:bg-brand-warm-gray focus-visible:outline-2 focus-visible:outline-focus";
@@ -423,10 +426,6 @@ function HomePanel({ onPick }: { onPick: (t: LogTab) => void }) {
   const requireAccount = useRequireAccount();
   const { addWater, remove } = useTrackingActions();
   const activity = useActivity();
-  const subtitle = (k: LogTab) => {
-    const text = line[k]?.line;
-    return text && !EMPTY_LINES.includes(text) ? text : null;
-  };
   const describe = (title: string, k: LogTab) => (line[k] ? `${title}. ${line[k].line}` : title);
 
   const quickWater = async (oz: number) => {
@@ -452,7 +451,7 @@ function HomePanel({ onPick }: { onPick: (t: LogTab) => void }) {
   return (
     <div data-testid="log-bento" className="flex flex-col gap-5">
       <div className="space-y-2.5">
-        <div role="group" aria-label="Main logging actions" className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Main logging actions" className="grid grid-cols-2 gap-2 md:grid-cols-3">
           {MAIN_TILES.map((t) => (
             <button
               key={t.key}
@@ -460,16 +459,20 @@ function HomePanel({ onPick }: { onPick: (t: LogTab) => void }) {
               onClick={() => onPick(t.key)}
               aria-label={describe(t.title, t.key)}
               className={cn(
-                "flex min-h-28 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl px-1 py-4 text-center text-brand-navy transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus",
+                "flex min-h-[78px] w-full min-w-0 flex-col justify-center gap-1.5 rounded-[14px] p-2.5 text-left text-brand-navy transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus",
                 t.tone,
               )}
             >
-              <AppImage src={t.art} alt="" className="size-12 shrink-0 object-contain md:size-14" />
+              {t.art ? (
+                <AppImage src={t.art} alt="" className="size-8 shrink-0 object-contain" />
+              ) : (
+                <Icon name={t.icon} size={26} color="currentColor" className="shrink-0" />
+              )}
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className="text-base type-section-title">{t.title}</span>
-                {subtitle(t.key) && (
-                  <span className="mt-1 block text-xs type-meta text-text-secondary">{subtitle(t.key)}</span>
-                )}
+                <span className="block text-[0.9375rem] type-button leading-5">{t.title}</span>
+                <span className="mt-[3px] block text-[0.625rem] type-meta leading-[13px] text-text-secondary">
+                  {line[t.key]?.caption}
+                </span>
               </span>
             </button>
           ))}
@@ -487,28 +490,12 @@ function HomePanel({ onPick }: { onPick: (t: LogTab) => void }) {
           More to log
         </h3>
         <div className="grid grid-cols-2 gap-2">
-          {MORE_TILES.map((k) => {
-            const f = FLOWS.find((x) => x.key === k)!;
+          {MORE_TILES.map(({ key, title }) => {
+            const f = FLOWS.find((x) => x.key === key)!;
             return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => onPick(k)}
-                aria-label={describe(f.label, k)}
-                className={cn(MORE_TILE, k === "medication" && "col-span-2")}
-              >
-                <Icon
-                  name={k === "macros" ? "pencilEdit" : f.icon}
-                  size={20}
-                  color={k === "medication" ? "var(--color-accent-ink)" : "var(--color-brand-navy)"}
-                  className="shrink-0"
-                />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <span className="block text-sm type-button text-text-primary">{f.label}</span>
-                  {subtitle(k) && (
-                    <span className="block text-xs type-meta text-text-secondary">{subtitle(k)}</span>
-                  )}
-                </span>
+              <button key={key} type="button" onClick={() => onPick(key)} aria-label={describe(title, key)} className={MORE_TILE}>
+                <Icon name={f.icon} size={20} color="var(--color-brand-navy)" className="shrink-0" />
+                <span className="min-w-0 text-sm type-button text-text-primary [overflow-wrap:anywhere]">{title}</span>
               </button>
             );
           })}
@@ -613,185 +600,3 @@ function ResultCard({
 }
 
 /* ------------------------------------------------------------ small parts */
-
-/* ------------------------------------------------- steps, sleep & others */
-
-const FEELINGS: { key: string; label: string; icon: IconName }[] = [
-  { key: "rough", label: "Rough", icon: "faceSad" },
-  { key: "low", label: "Low", icon: "faceNeutral" },
-  { key: "okay", label: "Okay", icon: "faceSmile" },
-  { key: "good", label: "Good", icon: "faceSmilePlus" },
-  { key: "great", label: "Great", icon: "faceGrinning" },
-];
-
-function BodyPanel({
-  kind,
-  report,
-}: {
-  kind: "steps" | "sleep" | "feelings" | "body";
-  report: (r: Result) => void;
-}) {
-  const log = useBodyLog();
-  const [steps, setSteps] = useState(String(log.today.steps ?? ""));
-  const [sleep, setSleep] = useState(log.today.sleepHours ?? 7.5);
-  const [feel, setFeel] = useState<string | null>(log.today.feeling ?? null);
-  const [m, setM] = useState({ waist: "", hips: "", chest: "" });
-
-  if (kind === "steps") {
-    const n = Number(steps);
-    const ok = Number.isFinite(n) && n > 0 && n <= 100000;
-    return (
-      <div className="flex flex-col gap-5">
-        <AppTextField
-          label="Steps today"
-          type="number"
-          value={steps}
-          onChange={setSteps}
-          hint="From your phone or watch."
-        />
-        <Footer>
-          <PrimaryButton
-            label="Save steps"
-            disabled={!ok}
-            onPress={() => {
-              const prev = log.today.steps ?? null;
-              log.set({ steps: Math.round(n) });
-              report({
-                title: "Steps saved",
-                hero: { value: fmt(n), unit: "steps" },
-                undo: () => log.set({ steps: prev }),
-              });
-            }}
-          />
-        </Footer>
-      </div>
-    );
-  }
-  if (kind === "sleep") {
-    return (
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center justify-center gap-6 py-2">
-          <button
-            type="button"
-            aria-label="Half an hour less"
-            onClick={() => setSleep((h) => Math.max(1, h - 0.5))}
-            className="tap-44 relative flex size-12 items-center justify-center rounded-full border border-border-default text-brand-navy hover:bg-brand-warm-gray"
-          >
-            <Icon name="minusSign" size={18} color="currentColor" />
-          </button>
-          <p aria-live="polite" className="min-w-[9rem] text-center">
-            <span className="text-[64px] leading-none type-numeral tabular-nums tracking-[-3px] text-brand-navy">
-              {sleep}
-            </span>
-            <span className="ml-1.5 text-[16px] text-text-secondary">h</span>
-          </p>
-          <button
-            type="button"
-            aria-label="Half an hour more"
-            onClick={() => setSleep((h) => Math.min(16, h + 0.5))}
-            className="tap-44 relative flex size-12 items-center justify-center rounded-full border border-border-default text-brand-navy hover:bg-brand-warm-gray"
-          >
-            <Icon name="plusSign" size={18} color="currentColor" />
-          </button>
-        </div>
-        <Footer>
-          <PrimaryButton
-            label={`Log ${sleep} h`}
-            onPress={() => {
-              const prev = log.today.sleepHours ?? null;
-              log.set({ sleepHours: sleep });
-              report({
-                title: "Sleep saved",
-                hero: { value: String(sleep), unit: "h" },
-                undo: () => log.set({ sleepHours: prev }),
-              });
-            }}
-          />
-        </Footer>
-      </div>
-    );
-  }
-  if (kind === "feelings") {
-    return (
-      <div className="flex flex-col gap-6">
-        <div role="radiogroup" aria-label="How you feel" className="grid grid-cols-5 gap-2">
-          {FEELINGS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              role="radio"
-              aria-checked={feel === f.key}
-              onClick={() => setFeel(f.key)}
-              className={cn(
-                "tap-44 relative flex flex-col items-center gap-1.5 rounded-2xl border py-3 text-[12px]",
-                feel === f.key
-                  ? "border-selected bg-brand-teal-soft text-brand-navy"
-                  : "border-border-default text-text-secondary",
-              )}
-            >
-              <Icon name={f.icon} size={26} color="currentColor" />
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <Footer>
-          <PrimaryButton
-            label="Save check-in"
-            disabled={!feel}
-            onPress={() => {
-              const prev = log.today.feeling ?? null;
-              log.set({ feeling: feel });
-              report({
-                title: "Checked in",
-                chips: [FEELINGS.find((f) => f.key === feel)?.label ?? ""],
-                undo: () => log.set({ feeling: prev }),
-              });
-            }}
-          />
-        </Footer>
-      </div>
-    );
-  }
-  const any = [m.waist, m.hips, m.chest].some((v) => Number(v) > 0);
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-3 gap-3">
-        <AppTextField
-          label="Waist (in)"
-          type="number"
-          value={m.waist}
-          onChange={(v) => setM({ ...m, waist: v })}
-        />
-        <AppTextField
-          label="Hips (in)"
-          type="number"
-          value={m.hips}
-          onChange={(v) => setM({ ...m, hips: v })}
-        />
-        <AppTextField
-          label="Chest (in)"
-          type="number"
-          value={m.chest}
-          onChange={(v) => setM({ ...m, chest: v })}
-        />
-      </div>
-      <Footer>
-        <PrimaryButton
-          label="Save measurements"
-          disabled={!any}
-          onPress={() => {
-            const prev = log.today.measurements ?? null;
-            log.set({
-              measurements: {
-                waist: Number(m.waist) || 0,
-                hips: Number(m.hips) || 0,
-                chest: Number(m.chest) || 0,
-              },
-            });
-            report({ title: "Measurements saved", undo: () => log.set({ measurements: prev }) });
-          }}
-        />
-      </Footer>
-    </div>
-  );
-}
