@@ -45,12 +45,17 @@ export function RemindersPanel() {
 
   return (
     <section className="panel p-4" aria-label="In-app reminder preferences">
-      <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
-        In-App Reminders
-      </h2>
-      <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
-        Choose which reminders and tracking updates appear in ForkThis.
-      </p>
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+          <Icon name="bell" size={20} color="currentColor" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base type-section-title leading-5 text-brand-navy">In-app preferences</h2>
+          <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
+            Choose what appears in your inbox. Changes save automatically.
+          </p>
+        </div>
+      </div>
       <div className="mt-2 divide-y divide-border-divider">
         {ROWS.map((row) => {
           const unavailable = "unavailable" in row;
@@ -87,12 +92,15 @@ export function RemindersPanel() {
               <span
                 aria-hidden
                 className={cn(
-                  "mr-1 flex h-8 w-[52px] shrink-0 items-center rounded-full px-1 transition-colors motion-reduce:transition-none",
+                  "flex h-8 w-[52px] shrink-0 items-center rounded-full px-1 transition-colors motion-reduce:transition-none",
                   on ? "justify-end bg-accent" : "bg-border-default",
                   !available && "opacity-60",
                 )}
               >
                 <span className={cn("rounded-full bg-white", on ? "size-6" : "ml-1 size-4")} />
+              </span>
+              <span aria-hidden className="w-8 shrink-0 text-[10px] type-meta text-text-secondary">
+                {unavailable ? "N/A" : on ? "On" : "Off"}
               </span>
             </button>
           );

@@ -124,6 +124,7 @@ export function DietaryPreferencesScreen() {
   const allergies = profile?.allergies ?? [];
   return (
     <ProfileLayout
+      large
       title="Food Preferences"
       subtitle="Saved as you tap. Recipes and Fast Hacks that conflict with these are hidden."
     >

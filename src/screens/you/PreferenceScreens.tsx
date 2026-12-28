@@ -74,7 +74,7 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
       title={isGoal ? "Goals" : "Activity Level"}
       subtitle={isGoal ? "Select all goals that apply." : "Pick the level that best describes your typical week."}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3 md:border-t md:border-border-divider md:pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 text-sm type-meta text-text-secondary">
             {isGoal ? "Goals update your daily plan." : "Changes apply when you save."}
           </p>
@@ -100,15 +100,16 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
         <GoalCards compact value={currentGoals} onChange={setGoals} labelledBy={uid} className="lg:grid-cols-4" />
       ) : (
         <OptionRadioGroup
+          settings
           options={options}
           value={currentActivity}
           onChange={setActivity}
           labelledBy={uid}
-          className="sm:grid sm:grid-cols-2 [&_button]:min-h-[96px]"
+          className="gap-2 md:grid md:grid-cols-2 md:gap-3"
         />
       )}
       {!isGoal && (
-        <p className="mt-4 rounded-xl bg-navy-soft p-3 text-[0.8125rem] type-meta text-brand-navy">
+        <p className="mt-4 rounded-xl border border-border-default bg-white p-3.5 text-sm type-meta leading-relaxed text-text-secondary">
           Activity contributes to your daily energy target. You can update it whenever your routine changes.
         </p>
       )}

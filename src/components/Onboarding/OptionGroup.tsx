@@ -121,7 +121,10 @@ export function OptionRadioGroup<T extends string>({
   labelledBy,
   describedBy,
   className,
+  settings,
 }: {
+  /** Account settings rows: leading icon tile and a tick mark. */
+  settings?: boolean;
   options: RadioOption<T>[];
   value: T | null;
   onChange: (next: T) => void;
@@ -171,17 +174,34 @@ export function OptionRadioGroup<T extends string>({
             tabIndex={o.value === tabbable ? 0 : -1}
             onClick={() => pick(o.value)}
             className={cn(
-              "relative flex min-h-[113px] w-full items-center gap-3 rounded-2xl border border-transparent px-4 py-3 text-left focus-visible:-outline-offset-2",
+              "relative flex w-full items-center gap-3 rounded-2xl border text-left focus-visible:-outline-offset-2",
+              settings
+                ? "min-h-20 px-3.5 py-3 md:gap-4 md:px-5"
+                : "min-h-[113px] border-transparent px-4 py-3",
               !reduced && "transition-colors",
               on
-                ? "border-selected bg-onboarding-choice"
-                : "bg-surface-card hover:border-border-default",
+                ? cn("border-selected", settings ? "bg-accent-soft" : "bg-onboarding-choice")
+                : cn("bg-surface-card", settings ? "border-border-default" : "hover:border-border-default"),
             )}
           >
+            {settings && (
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-11 shrink-0 items-center justify-center rounded-xl text-primary",
+                  on ? "bg-white" : "bg-navy-soft",
+                )}
+              >
+                {o.glyph ?? <Icon name={o.icon} size={23} color="currentColor" />}
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               <span
                 id={`${uid}-${i}-title`}
-                className="block text-[20px] type-section-title leading-6 tracking-[-1px] text-text-primary"
+                className={cn(
+                  "block text-text-primary",
+                  settings ? "text-base type-item-title leading-snug" : "text-[20px] type-section-title leading-6 tracking-[-1px]",
+                )}
               >
                 {o.title}
               </span>
@@ -192,15 +212,27 @@ export function OptionRadioGroup<T extends string>({
                 {o.subtitle}
               </span>
             </span>
-            <span
-              aria-hidden
-              className={cn(
-                "relative flex size-16 shrink-0 items-center justify-center",
-                on ? "text-brand-navy" : "text-text-neutral-500",
-              )}
-            >
-              {o.glyph ?? <Icon name={o.icon} size={36} color="currentColor" />}
-            </span>
+            {settings ? (
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px]",
+                  on ? "border-selected bg-selected text-white" : "border-border-default bg-white",
+                )}
+              >
+                {on && <Icon name="tick" size={15} color="currentColor" />}
+              </span>
+            ) : (
+              <span
+                aria-hidden
+                className={cn(
+                  "relative flex size-16 shrink-0 items-center justify-center",
+                  on ? "text-brand-navy" : "text-text-neutral-500",
+                )}
+              >
+                {o.glyph ?? <Icon name={o.icon} size={36} color="currentColor" />}
+              </span>
+            )}
           </button>
         );
       })}

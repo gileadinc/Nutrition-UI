@@ -151,11 +151,18 @@ export function NotificationsScreen() {
   ];
   return (
     <ProfileLayout
+      large
       title="Notifications"
       subtitle="Reminders and updates that help you stay on track."
       aside={
         <div className="flex flex-col gap-4">
           <RemindersPanel />
+          <Link
+            to="/you/reminders"
+            className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border-default bg-white px-4 text-sm type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            Manage reminder schedules <Icon name="chevronRight" size={18} className="shrink-0" />
+          </Link>
           <MedicationAlertSettings />
           {session.isSignedIn && <PrivacySettings />}
         </div>
@@ -171,15 +178,14 @@ export function NotificationsScreen() {
                 {n.unreadCount === 0 ? "No unread notifications" : `${n.unreadCount} unread`}
               </p>
             </div>
-            {n.unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={() => void n.markAllRead()}
-                className="min-h-11 rounded-full px-2 text-xs type-button text-brand-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                Mark all read
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={n.unreadCount === 0}
+              onClick={() => void n.markAllRead()}
+              className="min-h-11 rounded-full px-2 text-xs type-button text-brand-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+            >
+              Mark all read
+            </button>
           </div>
           <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
             {chips.map(([key, label]) => {
@@ -193,7 +199,7 @@ export function NotificationsScreen() {
                   className={cn(
                     "flex h-9 items-center rounded-full border px-3.5 text-xs type-button transition-colors",
                     on
-                      ? "border-brand-navy bg-brand-navy text-white"
+                      ? "border-selected bg-selected text-white"
                       : "border-border-default bg-white text-brand-navy hover:border-text-neutral-400",
                   )}
                 >
@@ -223,12 +229,6 @@ export function NotificationsScreen() {
           />
         )}
       </section>
-      <Link
-        to="/you/reminders"
-        className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border-default bg-white px-4 text-sm type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
-      >
-        Manage reminder schedules <Icon name="chevronRight" size={18} className="shrink-0" />
-      </Link>
     </ProfileLayout>
   );
 }

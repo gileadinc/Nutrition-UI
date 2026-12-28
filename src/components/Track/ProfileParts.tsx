@@ -21,6 +21,7 @@ export function ProfileLayout({
   children,
   footer,
   wide,
+  large: largeProp,
 }: {
   title: string;
   subtitle?: string;
@@ -32,7 +33,10 @@ export function ProfileLayout({
   footer?: ReactNode;
   /** Let the task use the full page, e.g. a row of cards or two form columns. */
   wide?: boolean;
+  /** The larger settings heading and boxed action bar; on by default for `wide` pages. */
+  large?: boolean;
 }) {
+  const large = largeProp ?? wide ?? false;
   const back = useBack("/you");
   // forkthis-web `SettingsFrame`: one header (back, title, a line under it), the task held to a
   // readable measure, an optional aside, and the page's one commit action pinned above the tab bar
@@ -42,7 +46,14 @@ export function ProfileLayout({
     <div className={cn("mx-auto w-full xl:mx-0", wide ? "max-w-none" : "max-w-2xl")}>
       {children}
       {footer && (
-        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-border-default bg-brand-cream px-5 py-3 md:static md:mt-6 md:border-t-0 md:bg-transparent md:px-0 md:py-0">
+        <div
+          className={cn(
+            "fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-border-default px-5 py-3 md:static",
+            large
+              ? "bg-white md:mt-5 md:rounded-2xl md:border md:px-4"
+              : "bg-brand-cream md:mt-6 md:border-t-0 md:bg-transparent md:px-0 md:py-0",
+          )}
+        >
           {footer}
         </div>
       )}
@@ -50,7 +61,7 @@ export function ProfileLayout({
   );
   return (
     <PageContainer className={cn("max-w-6xl", footer && "max-md:pb-28")}>
-      <header className="flex items-center gap-3">
+      <header className={cn("flex gap-3", large ? "items-start md:gap-4" : "items-center")}>
         <button
           type="button"
           aria-label="Go back"
@@ -60,11 +71,23 @@ export function ProfileLayout({
           <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
         </button>
         <div className="min-w-0">
-          <h1 className="truncate text-[1.375rem] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
+          <h1
+            className={cn(
+              "truncate type-display text-brand-navy",
+              large
+                ? "text-[1.75rem] leading-tight tracking-[-0.7px] md:text-[2rem]"
+                : "text-[1.375rem] leading-7 tracking-[-1px] md:text-2xl",
+            )}
+          >
             {title}
           </h1>
           {subtitle && (
-            <p className="line-clamp-2 type-meta text-[0.8125rem] leading-[calc(17/13)] text-text-secondary">
+            <p
+              className={cn(
+                "line-clamp-2 type-meta text-text-secondary",
+                large ? "mt-1.5 text-sm leading-relaxed md:text-base" : "text-[0.8125rem] leading-[calc(17/13)]",
+              )}
+            >
               {subtitle}
             </p>
           )}
