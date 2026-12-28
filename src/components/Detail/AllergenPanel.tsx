@@ -31,12 +31,10 @@ export function AllergenPanel({
   allergens,
   userAllergies,
   conflicts = [],
-  checkWith = "the label",
 }: {
   allergens: AllergenInfo | null;
   userAllergies: string[];
   conflicts?: string[];
-  checkWith?: "the label" | "the restaurant";
 }) {
   const status = allergens?.status ?? "unknown";
   const contains = allergens?.contains ?? [];
@@ -59,7 +57,7 @@ export function AllergenPanel({
     title = "Allergens not checked yet";
     lines.push("Don’t assume it is allergen-free.");
   }
-  lines.push(`Allergen information is a guide, not a guarantee. Check ${checkWith}.`);
+  lines.push("Allergen information is a guide, not a guarantee.");
 
   return (
     <div

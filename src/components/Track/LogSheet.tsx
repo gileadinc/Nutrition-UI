@@ -134,6 +134,11 @@ export function SheetFrame({
     () => true,
     () => false,
   );
+  // Callers pass a new function on most renders; the effect below must not re-run (and move focus) for that.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
   useEffect(() => {
     if (!mounted) return;
     const prev = document.body.style.overflow;
@@ -141,7 +146,7 @@ export function SheetFrame({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        close.current();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -150,7 +155,7 @@ export function SheetFrame({
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose, mounted]);
+  }, [mounted]);
   if (!mounted) return null;
   return createPortal(
     <div

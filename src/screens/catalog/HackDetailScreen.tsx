@@ -236,7 +236,7 @@ export function HackDetailScreen() {
         {isDesktop ? (
           <>
             {limited && <LimitedCheckNote />}
-            <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} checkWith="the restaurant" />
+            <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} />
             {script}
             {surgeryNote}
             <RestaurantNote />
@@ -249,7 +249,7 @@ export function HackDetailScreen() {
           <>
             <DetailJumpSection id="order">
               {limited && <LimitedCheckNote />}
-              <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} checkWith="the restaurant" />
+              <AllergenPanel allergens={h.allergens} userAllergies={profile?.allergies ?? []} conflicts={h.dietaryConflicts} />
               {script}
               {surgeryNote}
               <RestaurantNote />

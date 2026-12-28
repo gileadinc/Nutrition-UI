@@ -102,30 +102,33 @@ export function SavedScreen() {
             ? `${f(calories)} kcal · ${f(protein)}g protein`
             : (i.subtitle ?? (kind === "recipe" ? "Recipe" : "Fast hack"));
         return (
-          <li key={i.savedItemId} className="min-w-0">
-            <FoodCard
-              layout="grid"
-              image={full?.imageUrl}
-              title={i.title}
-              subtitle={full?.description || (i.subtitle ?? undefined)}
-              brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
-              meta={meta}
-              saved
-              onSave={() =>
-                void saved.toggle({
-                  itemType: i.itemType,
-                  itemId: i.itemId,
-                  title: i.title,
-                  subtitle: i.subtitle ?? undefined,
-                })
-              }
-              to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
-            />
+          // A column, so the full-height card leaves room for the button under it.
+          <li key={i.savedItemId} className="flex min-w-0 flex-col">
+            <div className="flex-1">
+              <FoodCard
+                layout="grid"
+                image={full?.imageUrl}
+                title={i.title}
+                subtitle={full?.description || (i.subtitle ?? undefined)}
+                brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
+                meta={meta}
+                saved
+                onSave={() =>
+                  void saved.toggle({
+                    itemType: i.itemType,
+                    itemId: i.itemId,
+                    title: i.title,
+                    subtitle: i.subtitle ?? undefined,
+                  })
+                }
+                to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+              />
+            </div>
             <button
               type="button"
               onClick={() => setPickFor(i)}
               disabled={i.savedItemId.startsWith("pending-")}
-              className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary disabled:opacity-50"
+              className="tap-44 relative mt-1.5 flex min-h-11 items-center gap-1.5 self-start px-1 text-[13px] type-button text-primary disabled:opacity-50"
             >
               <Icon name="folderAdd" size={16} color="var(--color-primary)" />
               {(i.collectionIds?.length ?? 0) > 0
