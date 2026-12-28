@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * Entering food by hand (forkthis-web `MacrosTab`): "Macros" (name, meal, grams) and
- * "Enter by Hand" (calories, with everything else optional). The API stores calories, protein,
- * carbs and fat; portion size and the other nutrients are kept in the meal's note.
+ * The "Macros" form (forkthis-web `DirectMacros`): name, meal and grams. The API stores
+ * calories, protein, carbs and fat; the other nutrients are kept in the meal's note.
  */
 
 import { useId, useState, type ReactNode } from "react";
@@ -31,7 +30,6 @@ const EXTRAS = [
   { key: "saturatedFat", label: "Saturated fat", note: "saturated fat", unit: "g" },
   { key: "sodium", label: "Sodium", note: "sodium", unit: "mg" },
 ] as const;
-const UNITS = ["g", "oz", "mg", "lb", "kg", "cup", "tbsp", "tsp", "ml", "pt", "qt", "gal", "piece"];
 const MEAL_ICON: Record<MealLabel, IconName> = {
   Breakfast: "mealBreakfast",
   Lunch: "mealLunch",
@@ -68,16 +66,6 @@ const mealForNow = (): MealLabel => {
 };
 const startingMeal = (initial: string | null) =>
   (initial && MEAL_TYPES.find((m) => m.toLowerCase() === initial.toLowerCase())) || mealForNow();
-/** Today at "HH:MM"; now when blank; null when it is malformed or still to come. */
-const entryTime = (time: string): Date | null => {
-  const now = new Date();
-  if (!time) return now;
-  const [h, m] = time.split(":").map(Number);
-  const when = new Date(now);
-  when.setHours(h, m, 0, 0);
-  return Number.isNaN(when.getTime()) || when > now ? null : when;
-};
-
 interface EntryProps {
   initialMeal: string | null;
   report: (r: Result) => void;
@@ -99,7 +87,6 @@ function useSave(report: (r: Result) => void) {
     calories: number;
     values: Values;
     notes: string[];
-    when?: Date;
   }) => {
     if (saving || !requireAccount("Tracking")) return;
     setSaving(true);
@@ -110,7 +97,6 @@ function useSave(report: (r: Result) => void) {
         sourceType: "custom",
         calories: entry.calories,
         ...entry.values,
-        loggedAt: entry.when?.toISOString(),
         notes: entry.notes.length ? `${entry.title} (${entry.notes.join(", ")})` : entry.title,
       });
       report({
@@ -132,7 +118,7 @@ function useSave(report: (r: Result) => void) {
       setSaving(false);
     }
   };
-  return { save, saving, failed, eaten };
+  return { save, saving, failed };
 }
 
 function TextInput({
@@ -148,7 +134,7 @@ function TextInput({
   unit?: string;
   value: string;
   onChange: (v: string) => void;
-  type?: "decimal" | "text" | "time";
+  type?: "decimal" | "text";
   error?: string;
   hint?: string;
 }) {
@@ -161,7 +147,7 @@ function TextInput({
       <div className="relative">
         <input
           id={id}
-          type={type === "time" ? "time" : "text"}
+          type="text"
           inputMode={type === "decimal" ? "decimal" : undefined}
           autoComplete="off"
           value={value}
@@ -368,137 +354,6 @@ export function DirectMacros({ initialMeal, report }: EntryProps) {
       )}
       <Footer note={ok ? `${fmt(calories)} kcal · ${meal}` : undefined}>
         <PrimaryButton type="submit" label={saving ? "Logging..." : failed ? "Try again" : "Log macros"} disabled={!ok || saving} />
-      </Footer>
-    </form>
-  );
-}
-
-export function ManualFood({ initialMeal, report }: EntryProps) {
-  const { save, saving, failed, eaten } = useSave(report);
-  const unitId = useId();
-  const [meal, setMeal] = useState(() => startingMeal(initialMeal));
-  const [fields, set] = useDraft();
-  const [typed, setMacro] = useDraft();
-  const [extras, setExtra] = useDraft();
-  const [unit, setUnit] = useState("g");
-  const [tried, setTried] = useState(false);
-  const values = readMacros(typed);
-  const estimate = deriveCalories(values);
-  const calories = num(fields.calories);
-  const when = entryTime(fields.time ?? "");
-  const positive = (v = "") => v.trim() === "" || (num(v) ?? 0) > 0;
-  const invalid =
-    CORE.some((k) => bad(typed[k])) ||
-    Object.values(extras).some((v) => bad(v)) ||
-    !positive(fields.amount) ||
-    !positive(fields.servings);
-  const ok = calories !== undefined && Math.round(calories) > 0 && calories <= 5000 && !invalid && !!when;
-
-  return (
-    <form
-      noValidate
-      data-testid="manual-food-form"
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!ok) return setTried(true);
-        const portion = [
-          ...(num(fields.amount) ? [`${grams(num(fields.amount)!)} ${unit}`] : []),
-          ...(num(fields.servings) ? [`servings ${grams(num(fields.servings)!)}`] : []),
-        ];
-        void save({
-          title: fields.name?.trim() || "Quick entry",
-          meal,
-          calories: Math.round(calories),
-          values,
-          notes: [...portion, ...extraNotes(extras)],
-          when: fields.time ? when : undefined,
-        });
-      }}
-    >
-      <section aria-label="Meal details" className="space-y-3 rounded-2xl border border-border-divider bg-white p-3.5 sm:p-4">
-        <div className="flex items-center gap-2.5">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-            <Icon name="forkSpoon" size={20} color="currentColor" />
-          </span>
-          <div>
-            <h3 className="text-sm type-section-title text-brand-navy">Food details</h3>
-            <p className="text-xs type-meta text-text-secondary">Record the food and total amount you ate.</p>
-          </div>
-        </div>
-        <TextInput type="text" label="Food name (optional)" value={fields.name ?? ""} onChange={set("name")} />
-        <MealTiles value={meal} onChange={setMeal} />
-        <TextInput
-          type="time"
-          label="Time (optional)"
-          value={fields.time ?? ""}
-          onChange={set("time")}
-          error={when ? undefined : "Choose a time today, no later than now."}
-          hint="Defaults to now."
-        />
-        <div className="border-t border-border-divider pt-3">
-          <h4 className="mb-2 text-sm type-item-title text-brand-navy">Portion size</h4>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-2.5">
-            <TextInput label="Amount eaten (optional)" value={fields.amount ?? ""} onChange={set("amount")} error={positive(fields.amount) ? undefined : "Enter a positive amount."} />
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor={unitId} className="text-sm type-item-title text-text-primary">Unit</label>
-              <select id={unitId} aria-label="Food measurement unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={cn(INPUT, "border-border-default")}>
-                {UNITS.map((u) => (
-                  <option key={u}>{u}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="mt-2.5 sm:max-w-[50%]">
-            <TextInput label="Servings (optional)" value={fields.servings ?? ""} onChange={set("servings")} error={positive(fields.servings) ? undefined : "Enter a positive number."} />
-          </div>
-          <p className="mt-2 text-xs type-meta text-text-secondary">For your reference; nutrition below is the total you ate, not per serving.</p>
-        </div>
-        <div className="border-t border-border-divider pt-3">
-          <TextInput
-            label="Calories"
-            unit="kcal"
-            value={fields.calories ?? ""}
-            onChange={set("calories")}
-            error={invalidText(fields.calories ?? "") ?? (tried && !(calories && calories > 0) ? "Enter more than zero calories." : undefined)}
-            hint="Only total calories are required."
-          />
-          {!!estimate && (
-            <div className="mt-2 rounded-xl bg-navy-soft px-3 py-2 text-xs type-meta text-text-secondary">
-              <p>Entered macros add up to ≈ {fmt(estimate)} kcal.</p>
-              {!fields.calories?.trim() && (
-                <button type="button" className="min-h-11 text-sm type-button text-primary" onClick={() => set("calories")(String(estimate))}>
-                  Fill calories: {fmt(estimate)}
-                </button>
-              )}
-              {!!calories && Math.abs(calories - estimate) / calories > 0.2 && (
-                <p role="status" className="mt-1 text-text-primary">
-                  That is more than 20% away from the {fmt(calories)} kcal you entered. Check the label, or log it anyway.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-      <section aria-label="Optional nutrition" className="rounded-2xl border border-border-divider bg-white px-3.5">
-        <div className="py-3">
-          <h3 className="text-sm type-section-title text-brand-navy">Nutrition details</h3>
-          <p className="mt-0.5 text-xs type-meta text-text-secondary">Optional. Leave unknown values blank.</p>
-        </div>
-        <div className="divide-y divide-border-divider border-t border-border-divider">
-          <Disclosure title="Macros" summary={CORE.some((k) => values[k] !== undefined) ? "Added · edit protein, carbs and fat" : "Protein, carbs and fat"}>
-            <MacroFields typed={typed} set={setMacro} />
-          </Disclosure>
-          <MoreNutrients extras={extras} set={setExtra} />
-        </div>
-      </section>
-      {tried && !ok && (
-        <p role="alert" className="text-sm text-accent-ink">
-          {!calories ? "Calories must be greater than zero." : "Check your entries before logging."}
-        </p>
-      )}
-      <Footer note={ok ? `Today: ${fmt(eaten)} → ${fmt(eaten + calories)} kcal` : undefined}>
-        <PrimaryButton type="submit" label={saving ? "Logging..." : failed ? "Try again" : ok ? `Log ${fmt(calories)} kcal` : "Log food"} disabled={saving} />
       </Footer>
     </form>
   );

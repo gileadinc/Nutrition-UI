@@ -9,7 +9,7 @@ import { GettingStarted } from "@/components/Track/TrackExtras";
 import { profileApi } from "@/lib/api";
 import { TodayLog } from "@/components/Track/Dashboard";
 import { DayLog } from "@/components/Track/DayLog";
-import { EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
+import { EmptyLogOverview, EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
 import { useLogSheet } from "@/components/Track/LogSheet";
 import { WelcomeBack } from "@/components/Home/WelcomeBack";
 import { useIsDesktop, useNow } from "@/lib/hooks";
@@ -26,14 +26,14 @@ import {
   useRequireAccount,
   useTrackingActions,
 } from "@/lib/store";
-import { dayWaterOz, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
+import { dayLogged, dayWaterOz, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
 
 export function TrackDashboardScreen() {
   const now = useNow();
   const requireAccount = useRequireAccount();
   const { profile } = useProfile();
   const { log, remove } = useTrackingActions();
-  const { days } = useTrackDays(7);
+  const { days, isLoading } = useTrackDays(7);
   const activity = useActivity();
   const firstTime = useFirstTimeState();
   const [mealToRemove, setMealToRemove] = useState<TrackMeal | null>(null);
@@ -49,6 +49,19 @@ export function TrackDashboardScreen() {
       dayWaterOz(today) > 0 ||
       activity.todayMinutes > 0 ||
       meds.meds.some((m) => m.taken));
+
+  // Nothing this week at all (or a guest): the whole page is the invitation to start.
+  const noData = guest || (!isLoading && !recorded && !days.some(dayLogged));
+
+  if (noData) {
+    return (
+      <PageContainer className="max-w-7xl max-md:pt-3">
+        <section aria-label="LogThis!">
+          <EmptyLogOverview open={(flow) => logs.open(flow)} />
+        </section>
+      </PageContainer>
+    );
+  }
 
   const removeMeal = async (m: TrackMeal) => {
     if (!requireAccount("Tracking")) return;

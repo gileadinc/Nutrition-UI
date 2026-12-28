@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Link } from "@/lib/nav";
-import { Icon } from "@/components/Icon";
+import { cn } from "@/lib/utils";
+import { Icon, type IconName } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
 import { meloActions } from "@/lib/melo";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
@@ -98,6 +100,69 @@ const EMPTY_LOG_CARDS = [
   },
   { flow: "sleep", title: "Sleep", art: "/brand/log-action-sleep.svg", label: "Log sleep" },
 ] as const;
+
+const START_CARDS: { flow: LogTab; title: string; icon: IconName; label: string }[] = [
+  { flow: "meal", title: "Meal", icon: "forkSpoon", label: "Log your meal" },
+  { flow: "water", title: "Water", icon: "droplet", label: "Log your water" },
+  { flow: "activity", title: "Activity", icon: "walking", label: "Log your activity" },
+  { flow: "sleep", title: "Sleep", icon: "moon", label: "Log your sleep" },
+  { flow: "weight", title: "Weight", icon: "weightScale", label: "Log your weight" },
+];
+
+/**
+ * Nothing logged yet (forkthis-web `EmptyLogOverview`): pick what to log, then the one button
+ * that does it.
+ */
+export function EmptyLogOverview({ open }: { open: (flow: LogTab) => void }) {
+  const [selected, setSelected] = useState<LogTab>("meal");
+  const card = START_CARDS.find((c) => c.flow === selected) ?? START_CARDS[0];
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-120px)] w-full max-w-[920px] flex-col items-center justify-center py-6 text-center md:min-h-[calc(100dvh-180px)] md:py-12">
+      <h1 className="mb-7 sm:mb-10">
+        <SectionWordmark title="LogThis!" className="mx-auto h-[92px] w-auto sm:h-[116px]" />
+      </h1>
+      <div
+        role="group"
+        aria-label="Choose what to log"
+        className="rail-scroll flex w-full max-w-[840px] snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-4 pt-1 sm:justify-center sm:gap-4 sm:px-2"
+      >
+        {START_CARDS.map((c) => (
+          <button
+            key={c.flow}
+            type="button"
+            aria-label={c.title}
+            aria-pressed={selected === c.flow}
+            onClick={() => setSelected(c.flow)}
+            className={cn(
+              "flex min-h-[126px] w-[112px] shrink-0 snap-center flex-col items-center justify-center gap-2 rounded-[20px] border bg-white px-2 py-4 text-sm type-item-title text-primary transition motion-safe:hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-[148px] sm:w-auto sm:min-w-[100px] sm:max-w-[152px] sm:flex-1 sm:gap-3 sm:p-4 sm:text-base",
+              selected === c.flow
+                ? "border-accent bg-accent-soft ring-1 ring-accent shadow-card"
+                : "border-border-default shadow-sm hover:shadow-card",
+            )}
+          >
+            <span
+              aria-hidden
+              className="flex size-[62px] items-center justify-center rounded-2xl bg-brand-warm-gray text-brand-navy sm:size-[76px]"
+            >
+              <Icon name={c.icon} size={36} color="currentColor" />
+            </span>
+            <span>{c.title}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 text-sm text-text-secondary sm:mt-3 sm:text-base">
+        Choose what you’d like to log today.
+      </p>
+      <button
+        type="button"
+        onClick={() => open(card.flow)}
+        className="mt-5 flex h-14 w-full max-w-[340px] items-center justify-center rounded-full bg-primary px-4 text-base type-button text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:mt-7"
+      >
+        {card.label}
+      </button>
+    </div>
+  );
+}
 
 /** A day with nothing recorded: four log shortcuts and the first-meal button. */
 export function EmptyOverview({

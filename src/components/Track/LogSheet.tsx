@@ -25,7 +25,7 @@ import {
 import { dayCalories, dayWaterOz, useTrackDays } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
-import { DirectMacros, ManualFood } from "./MacroEntry";
+import { DirectMacros } from "./MacroEntry";
 import { MealPanel } from "./MealPanel";
 import { MedicationPanel } from "./MedicationPanel";
 import { ActivityPanel, Footer, WaterPanel, WeightPanel, type Result } from "./LogPanels";
@@ -231,7 +231,7 @@ function LogSheet({
   const id = useId();
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0);
-  const [byHand, setByHand] = useState(tab === "macros");
+  const byHand = tab === "macros";
   const flow = tab === "macros" ? "meal" : tab;
   const meta =
     flow === "home" ? null : FLOWS.find((f) => f.key === (tab === "macros" ? "meal" : tab));
@@ -239,18 +239,14 @@ function LogSheet({
 
   const goHome = () => {
     setResult(null);
-    setByHand(false);
     switchTo("home");
   };
-  const fromMeal = byHand && flow === "meal" && tab !== "macros";
-  const back = () => (fromMeal ? setByHand(false) : goHome());
+  const back = goHome;
   const title =
     flow === "home"
       ? "What Are You Logging?"
       : byHand
-        ? tab === "macros"
-          ? "Macros"
-          : "Enter by Hand"
+        ? "Macros"
         : (meta?.label ?? "");
 
   return (
@@ -262,7 +258,7 @@ function LogSheet({
           <button
             type="button"
             onClick={back}
-            aria-label={fromMeal ? "Back to search meals" : "Back to all logs"}
+            aria-label={"Back to all logs"}
             className={CIRCLE_BTN}
           >
             <Icon name="arrowBack" size={18} color="var(--color-text-primary)" />
@@ -316,11 +312,7 @@ function LogSheet({
               />
             )}
             {flow === "meal" && byHand && (
-              (tab === "macros" ? (
               <DirectMacros initialMeal={initialMeal} report={setResult} />
-            ) : (
-              <ManualFood initialMeal={initialMeal} report={setResult} />
-            ))
             )}
             {flow === "water" && <WaterPanel />}
             {flow === "activity" && <ActivityPanel report={setResult} />}

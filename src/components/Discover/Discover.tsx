@@ -47,10 +47,10 @@ const WORDMARKS: Record<string, string> = {
 };
 
 /** The drawn "HackThis!" / "CookThis!" / "LogThis!" lockup that heads each section's page. */
-export function SectionWordmark({ title }: { title: string }) {
+export function SectionWordmark({ title, className }: { title: string; className?: string }) {
   return WORDMARKS[title] ? (
     // eslint-disable-next-line @next/next/no-img-element -- small static wordmark
-    <img src={WORDMARKS[title]} alt={title} className="h-9 w-auto md:h-10" />
+    <img src={WORDMARKS[title]} alt={title} className={className ?? "h-9 w-auto md:h-10"} />
   ) : (
     <>{title}</>
   );
