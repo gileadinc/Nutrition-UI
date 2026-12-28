@@ -128,6 +128,7 @@ export function DietaryPreferencesScreen() {
       toast.error("Couldn't save your preferences", { body: getErrorMessage(err) });
     }
   };
+  const [tab, setTab] = useState<"diet" | "allergies">("diet");
   const diet = profile?.dietaryPreferences ?? [];
   const allergies = profile?.allergies ?? [];
   return (
@@ -136,8 +137,35 @@ export function DietaryPreferencesScreen() {
       title="Food Preferences"
       subtitle="Choose what you prefer and what you need to avoid. Changes save automatically."
     >
+      <div
+        role="group"
+        aria-label="Food preference categories"
+        className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-navy-soft p-1 lg:hidden"
+      >
+        {(
+          [
+            ["diet", "Diet", "leaf", diet.length],
+            ["allergies", "Allergies", "shield", allergies.length],
+          ] as const
+        ).map(([key, label, icon, n]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+            className={cn(
+              "flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 text-sm type-item-title text-primary",
+              tab === key ? "border-border-divider bg-white shadow-sm" : "border-transparent",
+            )}
+          >
+            <Icon name={icon} size={19} color="currentColor" />
+            {label}
+            <span className="text-xs tabular-nums text-text-secondary">{n}</span>
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
-        <section aria-label="Dietary preferences" className="rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5">
+        <section aria-label="Dietary preferences" className={cn(tab !== "diet" && "max-lg:hidden", "rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5")}>
           <header className="mb-4 flex items-start gap-3">
             <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy-soft text-primary">
               <Icon name="leaf" size={23} color="currentColor" />
@@ -157,7 +185,7 @@ export function DietaryPreferencesScreen() {
             otherPlaceholder="e.g. Low FODMAP, halal"
           />
         </section>
-        <section aria-label="Food allergies" className="rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5">
+        <section aria-label="Food allergies" className={cn(tab !== "allergies" && "max-lg:hidden", "rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5")}>
           <header className="mb-4 flex items-start gap-3">
             <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
               <Icon name="shield" size={23} color="currentColor" />

@@ -1,8 +1,8 @@
 "use client";
 
+import { WaterBottle } from "@/components/Track/LogPanels";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { MiniRing } from "@/components/Charts";
 import { AppImage } from "@/components/AppImage";
 import { AppTextField } from "@/components/TextField";
 import { PageContainer } from "@/components/Layout";
@@ -581,7 +581,7 @@ export function LogWaterScreen() {
     >
       <section className="panel px-5 pb-5 pt-6" aria-label="Log water">
         <div className="flex flex-col items-center">
-          <WaterRing oz={oz} goal={goal} />
+          <WaterBottle value={oz} goal={goal} size={200} />
           <p className="mt-3 text-sm type-meta text-text-primary" aria-live="polite">
             {status}
           </p>
@@ -745,25 +745,6 @@ export function LogWaterScreen() {
         )}
       </section>
     </TrackLogLayout>
-  );
-}
-
-function WaterRing({ oz, goal }: { oz: number; goal: number }) {
-  return (
-    <MiniRing
-      value={oz}
-      goal={goal}
-      size={224}
-      stroke={22}
-      color="var(--color-water)"
-      overlap
-      label={`${oz} of ${goal} oz today`}
-    >
-      <span className="text-[44px] type-numeral leading-none tracking-[-1.9px] text-brand-navy">
-        {oz}
-      </span>
-      <span className="mt-1 text-xs type-meta text-text-secondary">of {goal}oz</span>
-    </MiniRing>
   );
 }
 

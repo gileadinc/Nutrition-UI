@@ -84,8 +84,8 @@ export function ProfileLayout({
           {subtitle && (
             <p
               className={cn(
-                "line-clamp-2 type-meta text-text-secondary",
-                large ? "mt-1.5 text-sm leading-relaxed md:text-base" : "text-[0.8125rem] leading-[calc(17/13)]",
+                "type-meta text-text-secondary",
+                large ? "mt-1.5 text-sm leading-relaxed md:text-base" : "line-clamp-2 text-[0.8125rem] leading-[calc(17/13)]",
               )}
             >
               {subtitle}

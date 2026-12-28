@@ -76,7 +76,7 @@ export function AssistantScreen() {
         className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border-divider bg-navy-soft/60 px-4 py-5 xl:flex"
       >
         <div className="flex items-center justify-between gap-2 pt-1">
-          <h2 className="text-[15px] type-section-title text-text-primary">Chats</h2>
+          <h2 className="text-[15px] type-section-title text-text-primary">Conversations</h2>
           <NewChatButton onClick={() => meloActions.newChat()} />
         </div>
         <MeloChatList dense onOpen={(id) => meloActions.reopen(id)} />

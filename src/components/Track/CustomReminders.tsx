@@ -188,7 +188,7 @@ export function CustomReminders() {
             setDates([]);
           }}
         >
-          <div role="radiogroup" aria-label="Remind me about" className="grid grid-cols-4 gap-2">
+          <div role="radiogroup" aria-label="Remind me about" className="grid grid-cols-2 gap-2 min-[450px]:grid-cols-4">
             {(Object.keys(KINDS) as ReminderKind[]).map((k) => (
               <button
                 key={k}
@@ -200,14 +200,14 @@ export function CustomReminders() {
                   setTime(KINDS[k].presets[0][1]);
                 }}
                 className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-2xl border bg-white py-3 text-[12px] type-button text-brand-navy",
-                  kind === k ? "border-brand-navy ring-1 ring-brand-navy" : "border-border-default",
+                  "flex min-h-12 items-center gap-2 rounded-xl border p-2 text-left text-xs type-button text-brand-navy",
+                  kind === k ? "border-selected bg-accent-soft" : "border-border-default bg-white",
                 )}
               >
                 <span
                   className={cn(
-                    "flex size-10 items-center justify-center rounded-full",
-                    kind === k ? "bg-brand-navy text-white" : "bg-navy-soft text-brand-navy",
+                    "flex size-9 shrink-0 items-center justify-center rounded-full",
+                    kind === k ? "bg-selected text-white" : "bg-navy-soft text-brand-navy",
                   )}
                 >
                   <Icon name={KINDS[k].icon} size={20} color="currentColor" />
@@ -293,9 +293,14 @@ export function CustomReminders() {
       </section>
 
       <section aria-labelledby="your-reminders-heading" className="panel p-4">
-        <h2 id="your-reminders-heading" className="text-[15px] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
-          Your Reminders
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="your-reminders-heading" className="text-[15px] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
+            Your Reminders
+          </h2>
+          <span className="shrink-0 rounded-lg bg-navy-soft px-2 py-1 text-xs text-primary">
+            {reminders.length} scheduled
+          </span>
+        </div>
         {reminders.length === 0 ? (
           <p className="mt-2 text-xs type-meta text-text-secondary">
             Nothing set yet. Add one above and it will show here.

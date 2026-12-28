@@ -74,9 +74,12 @@ export function Progress({
     ? `All ${total} steps · ${stepName}`
     : `Step ${n} of ${total} · ${stepName}`;
   return (
-    <div className="flex h-6 w-full items-center gap-4">
+    <div className="flex w-full flex-col gap-2">
+      <p aria-hidden className="text-xs type-item-title tabular-nums text-text-primary">
+        {complete ? `All ${total} steps` : `Step ${n} of ${total}`}
+      </p>
       <div
-        className="flex min-w-0 flex-1 items-center gap-2"
+        className="h-0.5 w-full overflow-hidden rounded-full bg-onboarding-progress-track"
         role="progressbar"
         aria-valuenow={n}
         aria-valuemin={0}
@@ -84,23 +87,12 @@ export function Progress({
         aria-valuetext={text}
         aria-label="Setup progress"
       >
-        {Array.from({ length: total }, (_, i) => (
-          <span
-            key={i}
-            aria-hidden
-            data-complete={i < n}
-            className="relative h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-onboarding-progress-track"
-          >
-            <span
-              className="absolute inset-0 origin-left rounded-full bg-accent-graphic"
-              style={{ transform: `scaleX(${i < n ? 1 : 0})` }}
-            />
-          </span>
-        ))}
+        <span
+          aria-hidden
+          className="block h-full origin-left rounded-full bg-accent-graphic motion-safe:transition-transform"
+          style={{ transform: `scaleX(${total ? n / total : 0})` }}
+        />
       </div>
-      <p aria-hidden className="shrink-0 text-sm type-display tabular-nums text-text-secondary">
-        {n}/{total}
-      </p>
     </div>
   );
 }
@@ -157,7 +149,7 @@ export function StepLayout({
           data-testid="onboarding-column"
           className={cn(
             "flex w-full max-w-[34rem] flex-col",
-            !first && "lg:min-h-[min(942px,calc(100dvh-6.25rem))] lg:pt-6",
+            "lg:min-h-[min(942px,calc(100dvh-6.25rem))] lg:pt-6",
           )}
         >
           <header className="relative flex items-center gap-3">
@@ -183,7 +175,7 @@ export function StepLayout({
               // Docked to the bottom of a phone screen, in the flow from lg.
               "fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-[38rem] items-center gap-3 border-t border-border-divider bg-auth-canvas px-7 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 [&>button]:rounded-full",
               "lg:static lg:mt-8 lg:max-w-none lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0",
-              !first && "lg:mt-auto lg:pt-4",
+              "lg:mt-auto lg:pt-4",
             )}
           >
             {onBack && (
