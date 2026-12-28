@@ -162,7 +162,7 @@ function SheetBody({
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="flex items-center gap-2 text-[20px] leading-6 type-section-title tracking-[-0.9px] text-brand-navy">
-                Filters
+                Filters &amp; sort
                 {activeCount > 0 && <CountBadge count={activeCount} />}
               </h2>
               <p className="truncate text-[12px] type-meta text-text-secondary">

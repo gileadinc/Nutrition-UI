@@ -8,6 +8,8 @@ import { PageContainer } from "@/components/Layout";
 import { MiniRing } from "@/components/Charts";
 import { Segmented } from "@/components/Segmented";
 import { ConfirmDialog } from "@/components/Collections";
+import { Dialog } from "@/components/Collections/Dialog";
+import { AppTextField } from "@/components/TextField";
 import { CONTROL_ON } from "@/components/styles";
 import { Link, useBack } from "@/lib/nav";
 import { toast, useShoppingList } from "@/lib/store";
@@ -79,38 +81,43 @@ export function ShoppingListScreen() {
   const [editDraft, setEditDraft] = useState("");
   const recipeCount = new Set(list.items.map((i) => i.source).filter(Boolean)).size;
   const pct = list.items.length ? Math.round((picked / list.items.length) * 100) : 0;
+  const [amount, setAmount] = useState("");
+  const close = () => {
+    setAdding(false);
+    setDraft("");
+    setAmount("");
+  };
   const submit = () => {
     const name = draft.trim();
     if (!name) return;
-    if (list.add([name]) === 0) toast.success(`${name} is already on your list`);
-    setDraft("");
+    if (list.add([name], null, { amount }) === 0) toast.success(`${name} is already on your list`);
+    close();
   };
-  const addItem = adding ? (
-    <form
-      className="flex gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <input
-        autoFocus
-        aria-label="Item name"
-        placeholder="e.g. Lemons"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="h-14 min-w-0 flex-1 rounded-full border border-border-default bg-white px-5 text-onb-body text-text-primary focus-visible:outline-2 focus-visible:outline-focus"
-      />
-      <button
-        type="submit"
-        disabled={!draft.trim()}
-        className="h-14 shrink-0 rounded-full bg-brand-navy px-6 type-button text-white disabled:opacity-50"
-      >
-        Add
-      </button>
-    </form>
-  ) : (
-    <PrimaryButton label="Add an item" onPress={() => setAdding(true)} />
+  const addItem = (
+    <>
+      <PrimaryButton label="Add an item" onPress={() => setAdding(true)} />
+      {adding && (
+        <Dialog title="Add an Item" onClose={close}>
+          <form
+            className="mt-3 flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <AppTextField labelAbove label="Item" value={draft} onChange={setDraft} />
+            <AppTextField
+              labelAbove
+              label="Amount (optional)"
+              placeholder="e.g. 2 lb, 1 bunch"
+              value={amount}
+              onChange={setAmount}
+            />
+            <PrimaryButton type="submit" label="Add to list" disabled={!draft.trim()} />
+          </form>
+        </Dialog>
+      )}
+    </>
   );
   const groups =
     view === "By aisle"

@@ -140,7 +140,7 @@ export function useShoppingList() {
     (
       ingredients: string[],
       source?: string | null,
-      opts?: { recipeId?: string; whole?: boolean },
+      opts?: { recipeId?: string; whole?: boolean; amount?: string },
     ): number => {
       const have = new Set(items.map((i) => i.name.toLowerCase()));
       const fresh: ShoppingListItemInput[] = [];
@@ -149,7 +149,15 @@ export function useShoppingList() {
         const key = name.toLowerCase();
         if (!name || have.has(key)) continue;
         have.add(key);
-        fresh.push({ name, recipeId: opts?.recipeId ?? null, notes: source ?? null });
+        // "2 lb" becomes 2 + "lb"; wording without a number ("a bunch") is kept as the unit.
+        const amount = opts?.amount?.trim();
+        const [, count, rest] = amount?.match(/^(\d+(?:\.\d+)?)\s*(.*)$/) ?? [];
+        fresh.push({
+          name,
+          recipeId: opts?.recipeId ?? null,
+          notes: source ?? null,
+          ...(amount ? { quantity: count ? Number(count) : null, unit: (count ? rest : amount) || null } : {}),
+        });
       }
       if (!fresh.length) return 0;
       if (opts?.recipeId && source) recipeTitles.set(opts.recipeId, source);
@@ -172,8 +180,8 @@ export function useShoppingList() {
             ...fresh.map((f, n) => ({
               itemId: `pending-${Date.now()}-${n}`,
               name: f.name,
-              quantity: null,
-              unit: null,
+              quantity: f.quantity ?? null,
+              unit: f.unit ?? null,
               category: null,
               recipeId: f.recipeId ?? null,
               notes: f.notes ?? null,
