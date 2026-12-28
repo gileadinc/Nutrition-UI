@@ -104,8 +104,8 @@ const FLOWS: Flow[] = [
   { key: "steps", label: "Steps", group: "Move", icon: "runningShoes" },
   { key: "weight", label: "Weight", group: "Body", icon: "weightScale" },
   { key: "body", label: "Measurements", group: "Body", icon: "ruler" },
-  { key: "sleep", label: "Sleep", group: "Sleep & feelings", icon: "moon" },
-  { key: "feelings", label: "How you feel", group: "Sleep & feelings", icon: "faceSmile" },
+  { key: "sleep", label: "Sleep", group: "Rest", icon: "moon" },
+  { key: "feelings", label: "How do you feel?", group: "Rest", icon: "faceSmile" },
   { key: "medication", label: "Medication", group: "Medication", icon: "medication" },
 ];
 
