@@ -43,3 +43,7 @@ next-env.d.ts
 
 # QA run output
 /qa-results
+
+# Playwright output
+/test-results/
+/playwright-report/

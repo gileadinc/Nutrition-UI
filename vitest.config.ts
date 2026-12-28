@@ -14,7 +14,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     css: true,
-    // API integration tests call the real backend: run them with `npm run test:api`.
-    exclude: [...configDefaults.exclude, "tests/api/**"],
+    // API and browser tests call the real backend: `npm run test:api` and `npm run test:e2e`.
+    exclude: [...configDefaults.exclude, "tests/api/**", "tests/e2e/**"],
   },
 });

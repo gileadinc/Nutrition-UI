@@ -41,4 +41,25 @@ Settings come from the shell or `.env`:
 
 ## Functional cases (user flows)
 
-These are defined in `TEST_PLAN.md`. They are executed by hand against the web app until a browser E2E runner (for example Playwright) is added; their results go in the same defect log.
+These are defined in `TEST_PLAN.md`. The smoke suite below covers the main happy path; the rest are executed by hand against the web app, with results in the same defect log.
+
+## End-to-end smoke tests (NLA-68)
+
+`tests/e2e/smoke.spec.ts` drives a real browser: landing and welcome, sign-up and sign-in forms, sign-in with the QA account, onboarding without an account, Home, a recipe, a Fast Hack, tracking and the profile. Any API response of 400 or higher fails the test.
+
+```
+npx playwright install chromium   # once; or set E2E_BROWSER_CHANNEL=chrome to use installed Chrome
+npm run test:e2e                  # local dev server on port 3000
+E2E_BASE_URL=https://www.forkthisapp.com npm run test:e2e   # after a deployment
+```
+
+Set `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` (or the `QA_USER_*` pair) to include sign-in; without them it is skipped. The tests create guest and onboarding sessions on the target backend.
+
+**Release rule:** a smoke failure blocks the release until it has been reviewed. A test that only passes on retry is reported as flaky: note why before signing off. Creating an account is not automated (it needs the emailed code), so run FUN-001 by hand.
+
+### Results by build
+
+| Date | Build | Target | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-28 | `dev` after `67dc598` | local, dev API | 5 passed, 1 flaky, 1 skipped | Flaky: intermittent `500` from guest entries and analytics events. Sign-in skipped (no QA account). |
+
