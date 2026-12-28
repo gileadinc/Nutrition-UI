@@ -70,8 +70,6 @@ const TICK_TILE = (
   </span>
 );
 
-const VERIFY_STEPS = ["Open the email from ForkThis!", "Tap “Verify email” inside it"];
-
 const backToSignIn = (returnTo: string | null) =>
   returnTo ? `/signin?next=${encodeURIComponent(returnTo)}` : "/signin";
 
@@ -79,6 +77,7 @@ export function VerificationSentScreen() {
   const navigate = useNavigate();
   const returnTo = safeNext(useSearchParam("returnTo"));
   const email = useSearchParam("email") || "your email";
+  const signIn = () => navigate(backToSignIn(returnTo));
   return (
     <OnboardingFrame
       image="/img/figma-2026-11/auth/verification"
@@ -88,78 +87,40 @@ export function VerificationSentScreen() {
       titleClassName="text-[32px] type-display"
       body="One last step, then your plan is yours."
     >
-      <div className="flex w-full flex-col">
-        <Logo size="lg" />
-        <span
-          aria-hidden
-          className="mt-8 flex size-14 items-center justify-center rounded-2xl bg-brand-teal-soft text-brand-navy"
+      <div className="flex w-full flex-1 flex-col md:min-h-[38rem]">
+        <button
+          type="button"
+          aria-label="Back to sign in"
+          onClick={signIn}
+          className="flex size-12 items-center justify-center rounded-full text-text-primary focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <Icon name="shareEmail" size={26} color="currentColor" />
-        </span>
-        <p className="onb-eyebrow mt-6">One last step</p>
-        <h1
-          tabIndex={-1}
-          className="mt-2 text-[32px] type-display leading-[36.8px] tracking-[-0.8px] text-brand-navy outline-none"
+          <Icon name="arrowBack" size={22} color="currentColor" />
+        </button>
+        <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+          <Logo size="lg" stacked />
+          <h1
+            tabIndex={-1}
+            className="mt-9 text-[30px] type-display leading-[38px] tracking-[-0.8px] text-text-primary outline-none"
+          >
+            Check Your Inbox
+          </h1>
+          <p className="mt-3 text-base type-body leading-[21px] tracking-[-0.2px] text-text-secondary">
+            We sent a link to <span className="break-words type-button text-text-primary">{email}</span>.
+            Open it to finish creating your account.
+          </p>
+        </div>
+        {/* The link is confirmed by the email itself; signing in is the next real step. */}
+        <PrimaryButton label="I’ve confirmed my email" onPress={signIn} />
+        <button
+          type="button"
+          disabled
+          title="Resending is not available yet"
+          className="mt-1 flex min-h-12 w-full items-center justify-center text-sm type-button text-primary disabled:text-text-secondary"
         >
-          Check Your Inbox
-        </h1>
-        <p className="mt-3 text-[15px] type-body leading-[22.5px] text-text-secondary">
-          Use the verification link in your email to finish setting up your account.
-        </p>
-        <div className="panel mt-5 flex items-center gap-3 px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs type-meta text-text-secondary">Verification address</p>
-            <p className="mt-1 break-words text-sm type-item-title text-brand-navy">{email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/signup")}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] type-button text-brand-navy hover:bg-navy-soft"
-          >
-            <Icon name="pencilEdit" size={15} color="currentColor" />
-            Change
-          </button>
-        </div>
-        <ol className="mt-5 flex flex-col gap-4">
-          {VERIFY_STEPS.map((step, i) => (
-            <li key={step} className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy-50 text-[12px] type-numeral text-brand-navy"
-              >
-                {i + 1}
-              </span>
-              <span className="text-[14px] leading-5 text-text-secondary">{step}</span>
-            </li>
-          ))}
-        </ol>
-        <PrimaryButton
-          className="mt-10"
-          label="Open email app"
-          onPress={() => window.open("mailto:", "_self")}
-        />
-        <p className="mt-4 text-center type-meta text-[13px] text-text-secondary">
-          Can’t find it? Check spam or promotions.
-        </p>
-        <div className="mt-3 flex items-center justify-center gap-6">
-          <button
-            type="button"
-            disabled
-            title="Resending is not available yet"
-            className="tap-24 text-sm type-button text-primary disabled:text-text-secondary"
-          >
-            Resend email
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(backToSignIn(returnTo))}
-            className="tap-24 text-sm type-button text-primary"
-          >
-            Back to sign in
-          </button>
-        </div>
-        <p className="mt-2 text-center type-meta text-[12px] text-text-secondary">
-          Resending is not available yet.
+          Didn’t get it? Send again
+        </button>
+        <p className="text-center text-xs leading-5 text-text-secondary">
+          Resending is not available yet. Check your spam or promotions folder.
         </p>
       </div>
     </OnboardingFrame>

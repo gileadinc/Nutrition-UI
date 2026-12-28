@@ -25,15 +25,16 @@ export interface WeekPoint {
 }
 
 /** Seven columns against a dashed goal line, the last one (today) highlighted. */
-export function WeekColumns({ points, goal, color, unit, label }: { points: WeekPoint[]; goal?: number; color: string; unit: string; label: string }) {
-  const max = Math.max(goal ?? 0, ...points.map((p) => p.value ?? 0), 1) * 1.15;
+export function WeekColumns({ points, goal, color, unit, label, min = 0 }: { points: WeekPoint[]; goal?: number; color: string; unit: string; label: string; /** Where the columns start, for readings that never near zero. */ min?: number }) {
+  const max = Math.max(goal ?? 0, ...points.map((p) => p.value ?? 0), 1) * (min ? 1 : 1.15) + (min ? 1 : 0);
+  const height = (v: number | null) => (v === null ? 0 : ((v - min) / (max - min)) * 100);
   return (
     <div role="img" aria-label={`${label}: ${points.map((p) => `${p.label} ${p.value === null ? "not recorded" : `${p.value} ${unit}`}`).join(", ")}`} className="flex h-full min-h-20 flex-col">
       <div className="relative flex min-h-0 flex-1 items-end gap-1">
-        {!!goal && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-text-neutral-400" style={{ bottom: `${(goal / max) * 100}%` }} />}
+        {!!goal && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-text-neutral-400" style={{ bottom: `${height(goal)}%` }} />}
         {points.map((p, i) => (
           <span key={i} className={cn("flex h-full flex-1 items-end rounded-t-md", i === points.length - 1 && "bg-navy-soft")}>
-            <span className="w-full rounded-t-md" style={{ height: `${((p.value ?? 0) / max) * 100}%`, backgroundColor: color, opacity: i === points.length - 1 ? 1 : 0.55 }} />
+            <span className="w-full rounded-t-md" style={{ height: `${height(p.value)}%`, backgroundColor: color, opacity: i === points.length - 1 ? 1 : 0.55 }} />
           </span>
         ))}
       </div>
@@ -84,6 +85,31 @@ export function StackedWeek({ points, goal, unit, selected, onSelect }: { points
           <span className={cn("h-5 text-center text-[10px] leading-5", selected === i ? "font-semibold text-brand-navy" : "text-text-secondary")}>{p.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Goal rings, outermost first: thick round-capped arcs on tracks tinted from their own colour. */
+export function TonalRings({ rows, size, label, children }: { rows: { key: string; value: number; target: number; fill: string }[]; size: number; label: string; children?: React.ReactNode }) {
+  const gap = 4;
+  const stroke = Math.min(17, (size / 2 - size * 0.18) / Math.max(1, rows.length) - gap);
+  const c = size / 2;
+  return (
+    <div role="img" aria-label={label} className="relative mx-auto shrink-0" style={{ width: size, height: size }}>
+      <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90">
+        {rows.map((r, i) => {
+          const radius = c - stroke / 2 - i * (stroke + gap);
+          const around = 2 * Math.PI * radius;
+          const share = r.target > 0 ? Math.min(1, Math.max(0, r.value / r.target)) : 0;
+          return (
+            <g key={r.key} fill="none" strokeWidth={stroke}>
+              <circle cx={c} cy={c} r={radius} stroke={`color-mix(in srgb, ${r.fill} 18%, white)`} />
+              {share > 0 && <circle cx={c} cy={c} r={radius} stroke={r.fill} strokeLinecap="round" strokeDasharray={`${share * around} ${around}`} />}
+            </g>
+          );
+        })}
+      </svg>
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center leading-none">{children}</div>
     </div>
   );
 }

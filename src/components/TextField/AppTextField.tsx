@@ -18,6 +18,8 @@ export interface AppTextFieldProps {
   onFocusChange?: (focused: boolean, next: EventTarget | null) => void;
   /** A label above a ruled line, for long forms such as the recipe editor. */
   underline?: boolean;
+  /** The label stays above a plain box. */
+  labelAbove?: boolean;
 }
 
 /** Floating-label text field with error/hint text and a password reveal toggle. */
@@ -33,6 +35,7 @@ export function AppTextField({
   className,
   onFocusChange,
   underline,
+  labelAbove,
 }: AppTextFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -84,9 +87,18 @@ export function AppTextField({
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
+      {labelAbove && (
+        <label
+          htmlFor={id}
+          className={cn("text-sm type-item-title leading-5", error ? "text-error-red" : "text-text-primary")}
+        >
+          {label}
+        </label>
+      )}
       <div
         className={cn(
-          "relative h-14 rounded-2xl border bg-white",
+          "relative rounded-2xl border bg-white",
+          labelAbove ? "h-[52px]" : "h-14",
           "motion-safe:transition motion-safe:duration-150",
           error
             ? "border-error-red focus-within:ring-[3px] focus-within:ring-error-red/15"
@@ -111,11 +123,15 @@ export function AppTextField({
           }}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "peer absolute inset-0 size-full rounded-2xl bg-transparent px-4 pb-1.5 pt-[22px] text-sm leading-5 text-text-primary",
-            "outline-none placeholder:text-transparent focus:placeholder:text-text-neutral-400 placeholder:type-meta",
+            "peer absolute inset-0 size-full rounded-2xl bg-transparent px-4 text-sm leading-5 text-text-primary",
+            "outline-none placeholder:type-meta",
+            labelAbove
+              ? "placeholder:text-text-neutral-400"
+              : "pb-1.5 pt-[22px] placeholder:text-transparent focus:placeholder:text-text-neutral-400",
             isPassword && "pr-12",
           )}
         />
+        {!labelAbove && (
         <label
           htmlFor={id}
           data-raised={raised || undefined}
@@ -130,6 +146,7 @@ export function AppTextField({
         >
           {label}
         </label>
+        )}
         {isPassword && (
           <button
             type="button"

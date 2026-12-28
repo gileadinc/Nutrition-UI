@@ -407,7 +407,7 @@ export function WeekChart({
   const logged = week.filter((d) => d.logged);
   const avg = logged.length ? logged.reduce((s, d) => s + val(d), 0) / logged.length : 0;
   const max = Math.max(goal, ...logged.map(val), 1) * 1.1;
-  const href = `/track/insights?metric=${metric}`;
+  const href = `/track/insights/${metric.toLowerCase()}`;
   const [hover, setHover] = useState<number | null>(null);
   const [focusIdx, setFocusIdx] = useState(todayIdx);
   const box = useRef<HTMLDivElement>(null);

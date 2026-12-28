@@ -13,6 +13,7 @@ import { NotificationBell } from "@/components/Notifications";
 import { PILL } from "@/components/styles";
 import { MeloLayer } from "@/components/Melo";
 import { LogSheetHost, useLogSheet, type LogTab } from "@/components/Track/LogSheet";
+import { useMedicationAlerts } from "@/components/Track/MedicationAlerts";
 
 /** Which first-run tour stop each tab is. */
 const TOUR_STOP: Record<string, string> = {
@@ -187,7 +188,7 @@ function TodayNumbers() {
     },
     { id: "protein", label: "Protein", unit: "g", value: day ? Math.round(dayProtein(day)) : null },
     { id: "water", label: "Water", unit: "oz", value: day ? Math.round(dayWaterOz(day)) : null },
-    { id: "activity", label: "Active", unit: "min", value: activity.todayMinutes },
+    { id: "activity", label: "Active minutes", unit: "min", value: activity.todayMinutes },
   ];
   return (
     <section
@@ -219,7 +220,7 @@ function TodayNumbers() {
               </span>
               <dt className="min-w-0 flex-1 truncate text-xs text-text-secondary">{r.label}</dt>
               <dd className="shrink-0 text-sm type-section-title tabular-nums text-brand-navy">
-                {r.value === null ? "—" : r.value.toLocaleString("en-US")}{" "}
+                {r.value === null ? "—" : r.value.toLocaleString("en-US")}
                 <span className="text-[11px] type-body">{r.unit}</span>
               </dd>
             </div>
@@ -402,6 +403,7 @@ function TabButton({ tab }: { tab: (typeof MAIN_TABS)[number] }) {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const desktop = useIsDesktop();
+  useMedicationAlerts();
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);

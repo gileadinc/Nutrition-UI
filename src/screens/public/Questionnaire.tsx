@@ -1177,7 +1177,7 @@ function Flow() {
         <PrimaryButton
           type="submit"
           label={fromReview ? "Back to review" : busy ? "Saving..." : "Continue"}
-          disabled={(step !== "dob" && !valid[step]) || busy}
+          disabled={!valid[step] || busy}
           className="flex-1 lg:ml-auto lg:max-w-60"
         />
       }
@@ -1203,9 +1203,17 @@ function Flow() {
           <p id={`${uid}-dob-label`} className="sr-only">
             Date of birth
           </p>
-          <p className="mb-3 text-sm type-meta text-text-secondary">
-            Enter your date of birth (MM/DD/YYYY).
-          </p>
+          <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-1">
+            <p className="text-sm type-meta text-text-secondary">
+              Enter your date of birth (MM/DD/YYYY).
+            </p>
+            <details id={`${uid}-dob-help`} className="text-sm text-text-secondary">
+              <summary className="inline-flex min-h-5 cursor-pointer items-center gap-1.5 rounded-md type-button text-brand-navy marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
+                <Icon name="info" size={15} color="currentColor" /> Why we ask
+              </summary>
+              <p className="mt-1 pl-[1.375rem] leading-5">{copy.why}</p>
+            </details>
+          </div>
           <DateField
             value={dob}
             onChange={(v) => {
@@ -1217,12 +1225,6 @@ function Flow() {
             describedBy={`${uid}-dob-help ${uid}-dob-result`}
             firstInputRef={firstRef}
           />
-          <details id={`${uid}-dob-help`} className="mt-3 text-sm text-text-secondary">
-            <summary className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md type-button text-brand-navy marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
-              <Icon name="info" size={15} color="currentColor" /> Why we ask
-            </summary>
-            <p className="mt-1 pl-[1.375rem] leading-5">{copy.why}</p>
-          </details>
           <div className={D.notes}>
             <div
               id={`${uid}-dob-result`}

@@ -389,7 +389,7 @@ export function LogMealScreen() {
 
   return (
     <TrackLogLayout
-      title="Log a meal"
+      title="Custom Meal"
       subtitle="Name and calories are all you need."
       asideLabel="Today's Meals"
       aside={<TodayMealsPanel />}
@@ -403,12 +403,16 @@ export function LogMealScreen() {
       >
         <ChipRow label="Meal" options={MEAL_TYPES} value={meal} onChange={setMeal} />
         <AppTextField
+          labelAbove
+          placeholder="e.g. Homemade chili"
           label="What did you eat?"
           value={name}
           error={errors.title}
           onChange={setName}
         />
         <AppTextField
+          labelAbove
+          placeholder="e.g. 450"
           label="Calories"
           type="number"
           value={calories}
@@ -421,14 +425,16 @@ export function LogMealScreen() {
           </legend>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
             <AppTextField
+              labelAbove
+              placeholder="0"
               label="Protein (g)"
               type="number"
               value={protein}
               error={errors.protein}
               onChange={setProtein}
             />
-            <AppTextField label="Carbs (g)" type="number" value={carbs} onChange={setCarbs} />
-            <AppTextField label="Fat (g)" type="number" value={fat} onChange={setFat} />
+            <AppTextField labelAbove placeholder="0" label="Carbs (g)" type="number" value={carbs} onChange={setCarbs} />
+            <AppTextField labelAbove placeholder="0" label="Fat (g)" type="number" value={fat} onChange={setFat} />
           </div>
         </fieldset>
         <div

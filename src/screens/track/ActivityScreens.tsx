@@ -7,9 +7,7 @@ import { PrimaryButton } from "@/components/Button";
 import { ICON_WELL } from "@/components/styles";
 import { cn } from "@/lib/utils";
 import { AppTextField } from "@/components/TextField";
-import { AdvancedFilters, FacetGroup } from "@/components/Filters";
 import {
-  DayGroupedList,
   HistoryHeader,
   ChipRow,
   HistoryPrivate,
@@ -17,11 +15,9 @@ import {
   ProgressCard,
   TodayPanel,
   TrackLogLayout,
-  dayGroupHeading,
-  type HistoryDayGroup,
 } from "@/components/Track/LogParts";
+import { HistoryBody, type HistoryEntry } from "@/components/Track/HistoryBody";
 import { Link, useBack, useNavigate } from "@/lib/nav";
-import { useFilterParams } from "@/lib/hooks";
 import { isoDate } from "@/lib/nutrition";
 import { toast, useActivity, useAppSession, useRequireAccount } from "@/lib/store";
 
@@ -237,8 +233,10 @@ export function LogActivityPickerScreen() {
 
 /* ------------------------------------------------------------ Custom */
 
-const MIN = 5;
-const MAX = 120;
+/** The duration slider's stops: the common lengths. */
+const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 75, 90, 120];
+const MIN = DURATIONS[0];
+const MAX = DURATIONS[DURATIONS.length - 1];
 
 export function LogActivityScreen() {
   const back = useBack("/track");
@@ -277,6 +275,8 @@ export function LogActivityScreen() {
         }}
       >
         <AppTextField
+          labelAbove
+          placeholder="e.g. Cycling"
           label="What did you do?"
           value={name}
           error={errors.title}
@@ -295,11 +295,12 @@ export function LogActivityScreen() {
           <input
             type="range"
             aria-label="Duration in minutes"
-            min={MIN}
-            max={MAX}
+            min={0}
+            max={DURATIONS.length - 1}
             step={1}
-            value={Math.min(MAX, Math.max(MIN, mins ?? MIN))}
-            onChange={(e) => setMinutes(e.target.value)}
+            aria-valuetext={`${mins ?? MIN} minutes`}
+            value={Math.max(0, DURATIONS.findLastIndex((d) => d <= (mins ?? MIN)))}
+            onChange={(e) => setMinutes(String(DURATIONS[Number(e.target.value)]))}
             className="mt-2 h-6 w-full cursor-pointer accent-primary"
           />
           <div
@@ -312,6 +313,8 @@ export function LogActivityScreen() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <AppTextField
+            labelAbove
+            placeholder="e.g. 30"
             label="Minutes"
             type="number"
             value={minutes}
@@ -319,6 +322,8 @@ export function LogActivityScreen() {
             onChange={setMinutes}
           />
           <AppTextField
+            labelAbove
+            placeholder="e.g. 180"
             label="Calories"
             type="number"
             value={calories}
@@ -343,115 +348,32 @@ export function LogActivityScreen() {
 
 /* ----------------------------------------------------------- History */
 
-const longDay = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-};
 
 export function ActivityHistoryScreen() {
   const hydrated = useHydrated();
-  const navigate = useNavigate();
-  const { entries } = useActivity();
+  const { entries, goalMinutes } = useActivity();
   const session = useAppSession();
   const signedOut = session.ready && !session.isSignedIn;
-  const f = useFilterParams({}, ["adv"]);
-  const adv = f.get("adv") === "1";
-  const day = f.get("day");
-  const of = f.get("of");
-  const todayKey = isoDate(new Date());
-  const all = (hydrated ? entries : []).map((e) => ({
+  const all: HistoryEntry[] = (hydrated ? entries : []).map((e) => ({
     id: e.id,
-    title: e.name,
-    meta: `${e.minutes} min · ${e.calories} kcal`,
     date: isoDate(new Date(e.loggedAt)),
+    at: e.loggedAt,
+    title: e.name,
+    summary: `${e.minutes} min · ${e.calories} kcal`,
     bucket: e.name,
+    value: e.minutes,
+    details: [
+      ["Duration", `${e.minutes} min`],
+      ["Calories", `${e.calories} kcal`],
+    ],
   }));
-  const shown = all.filter((e) => (!day || e.date === day) && (!of || e.bucket === of));
-  const days = [...new Set(all.map((e) => e.date))].sort((a, b) => b.localeCompare(a));
-  const dayOpts = days.map((d) => ({
-    value: d,
-    label: longDay(d),
-    count: all.filter((e) => e.date === d && (!of || e.bucket === of)).length,
-  }));
-  const bucketOpts = [...new Set(all.map((e) => e.bucket))].sort().map((b) => ({
-    value: b,
-    label: b,
-    count: all.filter((e) => e.bucket === b && (!day || e.date === day)).length,
-  }));
-  const groups: HistoryDayGroup[] = days
-    .filter((d) => shown.some((e) => e.date === d))
-    .map((d) => {
-      const rows = shown
-        .filter((e) => e.date === d)
-        .map((e) => ({
-          id: e.id,
-          icon: iconFor(e.title),
-          iconColor: "var(--color-brand-navy)",
-          title: e.title,
-          meta: e.meta,
-        }));
-      const dayMinutes = entries
-        .filter((e) => isoDate(new Date(e.loggedAt)) === d)
-        .reduce((s, e) => s + e.minutes, 0);
-      return {
-        date: d,
-        heading: dayGroupHeading(d, todayKey),
-        total: dayMinutes > 0 ? `${dayMinutes} min` : "",
-        rows,
-      };
-    });
   return (
     <PageContainer variant="focused" pathname="/track/activity/history">
       <HistoryHeader kind="activity" />
       {signedOut ? (
         <HistoryPrivate kind="activity" />
       ) : (
-      <>
-      <div className="mt-4">
-        <AdvancedFilters
-          open={adv}
-          onOpenChange={(o) => f.set("adv", o ? "1" : null)}
-          activeCount={[!!day, !!of].filter(Boolean).length}
-        >
-          <FacetGroup
-            label="Day"
-            options={dayOpts}
-            selected={day ? [day] : []}
-            onToggle={(v) => f.set("day", day === v ? null : v)}
-            onClear={() => f.set("day", null)}
-          />
-          <FacetGroup
-            label="Activity"
-            options={bucketOpts}
-            selected={of ? [of] : []}
-            onToggle={(v) => f.set("of", of === v ? null : v)}
-            onClear={() => f.set("of", null)}
-          />
-        </AdvancedFilters>
-      </div>
-      <p className="mt-4 text-[13px] type-meta text-text-secondary">
-        <span className="type-row-figure text-text-primary">{shown.length}</span>
-        {shown.length === 1 ? " entry" : " entries"}
-        {shown.length !== all.length && ` of ${all.length}`}
-      </p>
-      {shown.length === 0 ? (
-        <div className="panel mt-6 p-6 text-center">
-          <Icon name="database" size={24} color="var(--color-text-secondary)" />
-          <p className="mt-2 text-sm type-section-title text-text-primary">
-            {all.length === 0 ? "Nothing logged yet" : "Nothing matches those filters"}
-          </p>
-          <div className="mt-4">
-            <PrimaryButton label="Log something" onPress={() => navigate("/track/activity")} />
-          </div>
-        </div>
-      ) : (
-        <DayGroupedList groups={groups} />
-      )}
-      </>
+        <HistoryBody kind="activity" entries={all} goal={goalMinutes} />
       )}
     </PageContainer>
   );

@@ -9,7 +9,6 @@ import { ProfileLayout } from "@/components/Track/ProfileParts";
 import {
   getErrorMessage,
   profileApi,
-  type NotificationPrefs,
   type Preferences as AllPrefs,
   type PrivacyPrefs,
 } from "@/lib/api";
@@ -19,15 +18,10 @@ import {
   useAppSession,
   useCached,
   useNotifications,
-  useProfile,
 } from "@/lib/store";
+import { RemindersPanel } from "@/components/Notifications/RemindersPanel";
+import { MedicationAlertSettings } from "@/components/Track/MedicationAlerts";
 import { SWITCH_ON } from "@/components/styles";
-
-const PREFS: { key: keyof NotificationPrefs; label: string }[] = [
-  { key: "mealReminders", label: "Meal reminders" },
-  { key: "goalUpdates", label: "Goal updates" },
-  { key: "productUpdates", label: "Product updates" },
-];
 
 function Switch({
   on,
@@ -61,50 +55,6 @@ function Switch({
         />
       </span>
     </button>
-  );
-}
-
-function Preferences() {
-  const { profile, refresh } = useProfile();
-  const [busy, setBusy] = useState(false);
-  const current = profile?.notifications;
-  const toggle = async (key: keyof NotificationPrefs) => {
-    if (!current) return;
-    setBusy(true);
-    try {
-      await profileApi.updatePreferences({ notifications: { ...current, [key]: !current[key] } });
-      await refresh();
-    } catch (err) {
-      toast.error("Couldn't update reminders", { body: getErrorMessage(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="panel p-4">
-      <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
-        In-App Reminders
-      </h2>
-      <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
-        Choose which reminders and tracking updates appear in ForkThis.
-      </p>
-      <div className="mt-2">
-        {PREFS.map((p) => (
-          <div
-            key={p.key}
-            className="flex min-h-12 items-center gap-3 border-b border-border-divider py-2 last:border-b-0"
-          >
-            <span className="flex-1 type-item-title text-sm text-text-primary">{p.label}</span>
-            <Switch
-              on={Boolean(current?.[p.key])}
-              label={p.label}
-              disabled={!current || busy}
-              onToggle={() => void toggle(p.key)}
-            />
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -205,7 +155,8 @@ export function NotificationsScreen() {
       subtitle="Reminders and updates that help you stay on track."
       aside={
         <div className="flex flex-col gap-4">
-          <Preferences />
+          <RemindersPanel />
+          <MedicationAlertSettings />
           {session.isSignedIn && <PrivacySettings />}
         </div>
       }
@@ -262,6 +213,9 @@ export function NotificationsScreen() {
           </p>
         ) : (
           <NotificationList
+            variant="inbox"
+            filter={filter}
+            total={items.length}
             items={shown}
             onOpen={(id) => void n.markRead(id)}
             onMarkRead={(id) => void n.markRead(id)}

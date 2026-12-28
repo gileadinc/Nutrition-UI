@@ -8,6 +8,7 @@ import {
   dismissReminder,
   dueReminders,
   markRemindersRead,
+  topicOf,
   useReminders,
 } from "./reminders";
 import { invalidate, useCached } from "./resource";
@@ -26,16 +27,20 @@ export function useNotifications() {
       return Array.isArray(r) ? r : r.items;
     },
   );
-  const serverItems = useMemo(() => res.data ?? [], [res.data]);
-  const { owner, reminders, read, dismissed } = useReminders();
+  const allServerItems = useMemo(() => res.data ?? [], [res.data]);
+  const { owner, reminders, read, dismissed, muted } = useReminders();
+  const [serverItems, hidden] = useMemo(() => {
+    const off = (n: AppNotification) => muted.includes(topicOf(n) ?? "");
+    return [allServerItems.filter((n) => !off(n)), allServerItems.filter(off)];
+  }, [allServerItems, muted]);
   const now = useNow(30_000);
   const localItems = useMemo(
     () =>
       // `now` only ticks every 30s; a reminder added since then is never due yet.
       dueReminders(reminders, now)
-        .filter((n) => !dismissed.includes(n.id))
+        .filter((n) => !dismissed.includes(n.id) && !muted.includes(topicOf(n) ?? ""))
         .map((n) => ({ ...n, read: read.includes(n.id) })),
-    [reminders, read, dismissed, now],
+    [reminders, read, dismissed, muted, now],
   );
   const items = useMemo(
     () =>
@@ -51,7 +56,11 @@ export function useNotifications() {
     return typeof r === "number" ? r : (r.unreadCount ?? r.count ?? 0);
   });
   const unreadCount =
-    (count.data ?? serverItems.filter((n) => !n.read).length) +
+    Math.max(
+      0,
+      (count.data ?? allServerItems.filter((n) => !n.read).length) -
+        hidden.filter((n) => !n.read).length,
+    ) +
     localItems.filter((n) => !n.read).length;
   const wasUnread = (id: string) => serverItems.some((n) => n.id === id && !n.read);
 

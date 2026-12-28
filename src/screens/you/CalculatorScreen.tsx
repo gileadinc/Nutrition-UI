@@ -574,7 +574,7 @@ function baselineOf(profile: UserProfile | null) {
     sex: (profile?.sex === "male" || profile?.sex === "female" ? profile.sex : "other") as Sex,
     activity: (profile?.activityLevel === "extremelyActive"
       ? "veryActive"
-      : (profile?.activityLevel ?? "lightlyActive")) as ActivityKey,
+      : (profile?.activityLevel ?? "moderatelyActive")) as ActivityKey,
     fromProfile: !!(profile?.heightCm && profile.weightKg && profile.age),
   };
 }

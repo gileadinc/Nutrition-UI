@@ -60,6 +60,8 @@ export interface MedicationInput {
   dose: string;
   /** Dose times of the day, e.g. ["8:00 AM", "9:00 PM"]. */
   times: string[];
+  /** Weekdays it repeats on (0 = Sunday). Empty means every day. */
+  days: number[];
 }
 
 const SCHEDULES = "medication:schedules";
@@ -129,6 +131,15 @@ const entryIds = new Map<string, string[]>();
 
 const toTimes = (times: string[]) => [...new Set(times.map((t) => to24h(t)))].sort();
 
+/** The API repeats a schedule every day or on chosen weekdays. */
+const repeat = (days: number[]) => {
+  const weekly = days.length > 0 && days.length < 7;
+  return {
+    frequency: weekly ? ("weekly" as const) : ("daily" as const),
+    daysOfWeek: weekly ? [...days].sort() : [],
+  };
+};
+
 export function useMedications(opts?: { history?: boolean }) {
   const { isSignedIn } = useAppSession();
   const date = isoDate(new Date());
@@ -183,7 +194,7 @@ export function useMedications(opts?: { history?: boolean }) {
         const created = await medicationApi.createMedicationSchedule({
           name: input.name,
           dosage: input.dose,
-          frequency: "daily",
+          ...repeat(input.days),
           timesOfDay: toTimes(input.times),
           startDate: isoDate(new Date()),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -203,8 +214,9 @@ export function useMedications(opts?: { history?: boolean }) {
       try {
         await medicationApi.updateMedicationSchedule(id, {
           name: input.name,
-          dosage: input.dose,
+          dosage: input.dose || undefined,
           timesOfDay: toTimes(input.times),
+          ...repeat(input.days),
         });
         refreshAll();
         return true;
@@ -324,39 +336,6 @@ export function useMedications(opts?: { history?: boolean }) {
     [fail, schedulesRes.mutate],
   );
 
-  /** Repeat days and the on/off switch for one schedule's reminders. Empty `days` = every day. */
-  const setReminderSchedule = useCallback(
-    async (id: string, input: { enabled: boolean; days: number[] }): Promise<boolean> => {
-      const weekly = input.days.length > 0 && input.days.length < 7;
-      schedulesRes.mutate((prev) =>
-        (prev ?? []).map((s) =>
-          s.scheduleId === id
-            ? {
-                ...s,
-                remindersEnabled: input.enabled,
-                frequency: weekly ? "weekly" : "daily",
-                daysOfWeek: weekly ? input.days : [],
-              }
-            : s,
-        ),
-      );
-      try {
-        await medicationApi.updateMedicationSchedule(id, {
-          remindersEnabled: input.enabled,
-          frequency: weekly ? "weekly" : "daily",
-          daysOfWeek: weekly ? input.days : [],
-        });
-        refreshAll();
-        return true;
-      } catch (err) {
-        fail("Couldn't save the reminders", err);
-        return false;
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fail, refreshAll, schedulesRes.mutate],
-  );
-
   /**
    * One medication by schedule id: today's next open dose, or (for a medication that isn't
    * scheduled today, e.g. repeating on other days) a stand-in built from its schedule.
@@ -394,6 +373,5 @@ export function useMedications(opts?: { history?: boolean }) {
     take,
     untake,
     setReminder,
-    setReminderSchedule,
   };
 }

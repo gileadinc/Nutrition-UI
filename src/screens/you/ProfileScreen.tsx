@@ -6,6 +6,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { PageContainer, SectionHeader } from "@/components/Layout";
 import { RadialGauge } from "@/components/Charts";
 import { AppImage } from "@/components/AppImage";
+import { AccountActions } from "@/components/Profile/AccountActions";
 import { Sheet } from "@/components/Sheet/Sheet";
 import {
   PROFILE_AVATARS,
@@ -825,14 +826,7 @@ export function ProfileScreen() {
           </section>
           {!guest && (
             <div className="order-4 min-w-0">
-              <button
-                type="button"
-                onClick={() => void onSignOut()}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-border-default bg-white px-3 text-sm type-button tracking-normal text-brand-navy transition-colors hover:border-brand-navy hover:bg-navy-soft"
-              >
-                <Icon name="logout" size={17} color="currentColor" />
-                Sign out
-              </button>
+              <AccountActions onSignOut={() => void onSignOut()} />
             </div>
           )}
         </div>

@@ -1,0 +1,105 @@
+"use client";
+
+import { useState } from "react";
+import { getErrorMessage, profileApi, type NotificationPrefs } from "@/lib/api";
+import { toast, useAppSession, useProfile } from "@/lib/store";
+import { toggleTopic, useReminders, type MutableTopic } from "@/lib/store/reminders";
+import { cn } from "@/lib/utils";
+
+/** Account switches are saved to preferences; topic switches filter this browser's inbox. */
+type Row =
+  | { label: string; pref: keyof NotificationPrefs }
+  | { label: string; topic: MutableTopic }
+  | { label: string; unavailable: true };
+
+const ROWS: Row[] = [
+  { label: "Meal reminders", pref: "mealReminders" },
+  { label: "Hydration nudges", topic: "hydration" },
+  { label: "Medication reminders", topic: "medication" },
+  { label: "Weekly summary", unavailable: true },
+  { label: "Goal updates", pref: "goalUpdates" },
+  { label: "Product updates", pref: "productUpdates" },
+];
+
+/** The in-app reminder switches (forkthis-web `RemindersPanel`). */
+export function RemindersPanel() {
+  const { profile, refresh } = useProfile();
+  const { isSignedIn } = useAppSession();
+  const { owner, muted } = useReminders();
+  const [busy, setBusy] = useState(false);
+  const current = profile?.notifications;
+
+  const savePref = async (key: keyof NotificationPrefs) => {
+    if (!current) return;
+    setBusy(true);
+    try {
+      await profileApi.updatePreferences({ notifications: { ...current, [key]: !current[key] } });
+      await refresh();
+    } catch (err) {
+      toast.error("Couldn't update reminders", { body: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel p-4" aria-label="In-app reminder preferences">
+      <h2 className="text-[0.9375rem] type-section-title leading-5 tracking-[-0.5px] text-brand-navy">
+        In-App Reminders
+      </h2>
+      <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
+        Choose which reminders and tracking updates appear in ForkThis.
+      </p>
+      <div className="mt-2 divide-y divide-border-divider">
+        {ROWS.map((row) => {
+          const unavailable = "unavailable" in row;
+          const available =
+            "pref" in row ? isSignedIn && !!current : "topic" in row ? !!owner : false;
+          const on =
+            available &&
+            ("pref" in row
+              ? Boolean(current?.[row.pref])
+              : "topic" in row && !muted.includes(row.topic));
+          return (
+            <button
+              key={row.label}
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-label={row.label}
+              disabled={!available || busy}
+              onClick={() => {
+                if ("pref" in row) void savePref(row.pref);
+                else if ("topic" in row && owner) toggleTopic(owner, row.topic);
+              }}
+              className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left text-sm type-item-title text-text-primary focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default"
+            >
+              <span className="min-w-0 flex-1">
+                {row.label}
+                {(unavailable || !isSignedIn) && (
+                  <span className="mt-0.5 block text-xs type-meta text-text-secondary">
+                    {unavailable ? "Not available yet" : "Create an account to turn this on"}
+                  </span>
+                )}
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  "mr-1 flex h-8 w-[52px] shrink-0 items-center rounded-full px-1 transition-colors motion-reduce:transition-none",
+                  on ? "justify-end bg-brand-navy" : "bg-border-default",
+                  !available && "opacity-60",
+                )}
+              >
+                <span className={cn("rounded-full bg-white", on ? "size-6" : "ml-1 size-4")} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-3 rounded-xl bg-navy-50 p-3 type-meta text-xs leading-5 text-text-secondary">
+        In-app reminders do not turn on device alerts. Browser medication alerts are separate and
+        require your permission.
+      </p>
+    </section>
+  );
+}

@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { PageContainer } from "@/components/Layout";
-import { Icon } from "@/components/Icon";
 import { TrackOverview } from "@/components/Track/TrackOverview";
 import { MoreOnToday } from "@/components/Track/MoreOnToday";
 import { ConfirmDialog } from "@/components/Collections";
@@ -14,7 +13,7 @@ import { EmptyOverview, LogThisHeader } from "@/components/Track/LogThisHeader";
 import { useLogSheet } from "@/components/Track/LogSheet";
 import { WelcomeBack } from "@/components/Home/WelcomeBack";
 import { useIsDesktop, useNow } from "@/lib/hooks";
-import { GOAL_LABEL, isoDate } from "@/lib/nutrition";
+import { GOAL_LABEL } from "@/lib/nutrition";
 import {
   firstNameOf,
   invalidate,
@@ -27,58 +26,7 @@ import {
   useRequireAccount,
   useTrackingActions,
 } from "@/lib/store";
-import { dayCalories, dayWaterOz, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
-
-const NOTE_KEY = "forkthis_activity_note_dismissed";
-const noteDismissed = () => {
-  try {
-    return localStorage.getItem(NOTE_KEY) === isoDate(new Date());
-  } catch {
-    return false;
-  }
-};
-
-/** Shown when logged activity lowers today's net calories. */
-function ActivityNote({ eaten, burned, goal }: { eaten: number; burned: number; goal: number }) {
-  const [hidden, setHidden] = useState(false);
-  const dismissed = useSyncExternalStore(
-    () => () => {},
-    noteDismissed,
-    () => true,
-  );
-  if (burned <= 0 || hidden || dismissed) return null;
-  const net = Math.max(0, eaten - burned);
-  const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
-  return (
-    <section
-      aria-label="Activity calorie adjustment"
-      aria-live="polite"
-      className="relative rounded-2xl border border-teal-500/30 bg-teal-500/10 py-3 pl-4 pr-14 text-sm text-brand-navy sm:pl-5"
-    >
-      <button
-        type="button"
-        onClick={() => {
-          setHidden(true);
-          try {
-            localStorage.setItem(NOTE_KEY, isoDate(new Date()));
-          } catch {
-            /* ignore */
-          }
-        }}
-        aria-label="Dismiss this note for today"
-        className="tap-44 absolute right-2 top-2 flex size-9 items-center justify-center rounded-full text-brand-navy transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <Icon name="close" size={16} color="currentColor" />
-      </button>
-      <p className="type-section-title">Activity lowered your net calories today</p>
-      <p className="mt-1 tabular-nums">
-        {fmt(eaten)} eaten − {fmt(burned)} burned = {fmt(net)} net kcal ·{" "}
-        {fmt(Math.max(0, goal - net))} remaining
-      </p>
-      <p className="mt-1 text-xs text-text-secondary">Your daily goal stays {fmt(goal)} kcal.</p>
-    </section>
-  );
-}
+import { dayWaterOz, mealToInput, useTrackDays, type TrackMeal } from "@/lib/track";
 
 export function TrackDashboardScreen() {
   const now = useNow();
@@ -144,11 +92,6 @@ export function TrackDashboardScreen() {
             {firstTime.data && (
               <GettingStarted state={firstTime.data} onDismiss={dismissGettingStarted} />
             )}
-            <ActivityNote
-              eaten={dayCalories(today)}
-              burned={activity.todayCalories}
-              goal={today.calorieGoal}
-            />
             <TrackOverview />
             {desktop && <MoreOnToday />}
             {desktop ? (

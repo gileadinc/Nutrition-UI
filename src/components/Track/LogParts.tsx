@@ -213,7 +213,7 @@ const timeOf = (iso: string) =>
 /* ----------------------------------------------------- History screens */
 
 /** Simple back-arrow + title header shared by the Track history screens. */
-const HISTORY = {
+export const HISTORY = {
   meals: { label: "Meals", icon: "forkSpoon", path: "/track/meals" },
   water: { label: "Water", icon: "droplet", path: "/track/water/history" },
   activity: { label: "Activity", icon: "walking", path: "/track/activity/history" },
@@ -283,77 +283,6 @@ export function HistoryPrivate({ kind }: { kind: HistoryKind }) {
       </div>
     </div>
   );
-}
-
-export interface HistoryRow {
-  id: string;
-  icon: IconName;
-  iconColor: string;
-  title: string;
-  meta: string;
-}
-
-export interface HistoryDayGroup {
-  date: string;
-  heading: string;
-  total: string;
-  rows: HistoryRow[];
-}
-
-/** Entries grouped by day, each day showing a heading and a right-aligned total. */
-export function DayGroupedList({ groups }: { groups: HistoryDayGroup[] }) {
-  return (
-    <div className="mt-[18px] flex flex-col gap-4">
-      {groups.map((g) => (
-        <div key={g.date}>
-          <div className="flex items-baseline gap-2 px-1">
-            <h3 className="flex-1 text-[13px] type-section-title text-text-primary">
-              {g.heading}
-            </h3>
-            {g.total && (
-              <span className="text-[13px] type-meta tabular-nums text-text-secondary">
-                {g.total}
-              </span>
-            )}
-          </div>
-          <ul className="panel mt-1.5 divide-y divide-border-divider px-4">
-            {g.rows.map((r) => (
-              <li key={r.id} className="flex min-h-14 items-center gap-3 py-2.5">
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full"
-                  style={{ backgroundColor: `color-mix(in srgb, ${r.iconColor} 12%, transparent)` }}
-                >
-                  <Icon name={r.icon} size={18} color={r.iconColor} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                    {r.title}
-                  </span>
-                  <span className="block truncate text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                    {r.meta}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** "Today" / "Yesterday" / "Wed, Dec 10" heading for a history day group. */
-export function dayGroupHeading(date: string, todayKey: string) {
-  if (date === todayKey) return "Today";
-  const y = new Date(`${todayKey}T12:00:00`);
-  y.setDate(y.getDate() - 1);
-  return new Date(`${date}T12:00:00`).toDateString() === y.toDateString()
-    ? "Yesterday"
-    : new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
 }
 
 export interface PanelRow {
@@ -460,47 +389,6 @@ export function ChipRow<T extends string | number>({
             {format(o)}
           </button>
         ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Like ChipRow, but any number of chips can be on at once. */
-export function MultiChipRow<T extends string>({
-  label,
-  options,
-  values,
-  onToggle,
-}: {
-  label: string;
-  options: readonly T[];
-  values: readonly T[];
-  onToggle: (v: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="text-sm type-item-title text-text-primary">{label}</legend>
-      <div className="mt-2 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
-        {options.map((o) => {
-          const on = values.includes(o);
-          return (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onToggle(o)}
-              className={cn(
-                "tap-44 relative flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1 text-[12px] transition-colors sm:px-3.5 sm:text-[13px]",
-                on
-                  ? cn(SELECTED_CHIP, "type-button")
-                  : "type-button-secondary border-border-default bg-white text-text-secondary hover:border-text-neutral-400",
-              )}
-            >
-              {on && <CheckMark size={12} />}
-              {o}
-            </button>
-          );
-        })}
       </div>
     </fieldset>
   );

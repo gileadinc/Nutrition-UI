@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
-import { Link } from "@/lib/nav";
+import { Link, useLocation } from "@/lib/nav";
 import { useIsLg, useReducedMotion } from "@/lib/hooks";
 import { useProfile } from "@/lib/store";
 import { GOAL_LABEL } from "@/lib/nutrition";
@@ -96,12 +96,6 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
           icon: "forkSpoon",
         },
         { label: "Add water", detail: "Update hydration", to: "/track/water", icon: "droplet" },
-        {
-          label: "History & insights",
-          detail: "See trends over time",
-          to: "/track/insights",
-          icon: "chartIncrease",
-        },
       ],
     };
   }
@@ -167,7 +161,8 @@ function relatedFor(pathname: string): { eyebrow: string; title: string; links: 
 /** Right-hand "related pages" panel used by PageContainer variant="focused". */
 export function RelatedPagesPanel({ pathname }: { pathname: string }) {
   const { profile } = useProfile();
-  const c = relatedFor(pathname);
+  const location = useLocation();
+  const c = relatedFor(pathname || location.pathname);
   return (
     <div className="border-l border-border-divider pl-6">
       <p className="eyebrow">{c.eyebrow}</p>

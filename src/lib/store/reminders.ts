@@ -92,9 +92,11 @@ export interface ReminderState {
   reminders: CustomReminder[];
   read: string[];
   dismissed: string[];
+  /** Inbox topics switched off in this browser. */
+  muted: string[];
 }
 
-const EMPTY: ReminderState = { reminders: [], read: [], dismissed: [] };
+const EMPTY: ReminderState = { reminders: [], read: [], dismissed: [], muted: [] };
 const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: ReminderState }>();
 
@@ -118,6 +120,7 @@ export function readReminders(owner: string): ReminderState {
             : [],
           read: strings(parsed.read),
           dismissed: strings(parsed.dismissed),
+          muted: strings(parsed.muted),
         }
       : EMPTY;
     cache.set(owner, { raw, value });
@@ -173,6 +176,24 @@ export function markRemindersRead(owner: string, ids: string[]) {
 export function dismissReminder(owner: string, id: string) {
   const state = readReminders(owner);
   write(owner, { ...state, dismissed: remember(state.dismissed, [id]) });
+}
+
+export type MutableTopic = "hydration" | "medication";
+
+/** Which switchable topic a notification is about, going by its wording (the API sends none). */
+export function topicOf(n: Pick<AppNotification, "title" | "body">): MutableTopic | null {
+  const t = `${n.title} ${n.body ?? ""}`.toLowerCase();
+  if (/water|hydrat|drink/.test(t)) return "hydration";
+  if (/medic|dose|supplement/.test(t)) return "medication";
+  return null;
+}
+
+export function toggleTopic(owner: string, topic: MutableTopic) {
+  const state = readReminders(owner);
+  const muted = state.muted.includes(topic)
+    ? state.muted.filter((t) => t !== topic)
+    : [...state.muted, topic];
+  write(owner, { ...state, muted });
 }
 
 const subscribe = (cb: () => void) => {

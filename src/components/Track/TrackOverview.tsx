@@ -3,21 +3,18 @@
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link, useNavigate } from "@/lib/nav";
-import { useIsDesktop } from "@/lib/hooks";
-import { useActivity, useMedications, useWeight } from "@/lib/store";
+import { useIsDesktop, useNow } from "@/lib/hooks";
+import { timeToMinutes, useActivity, useMedications, useWeight } from "@/lib/store";
 import { dayCalories, dayProtein, dayWaterOz, useTrackDays, type TrackDay } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
 import { CardHandle, CardOrder, dropProps, useCardOrder } from "./cardOrder";
 import { IdeasButton } from "./Ideas";
-import { HalfGauge, WeekColumns } from "./OverviewParts";
+import { HalfGauge, TonalRings, WeekColumns } from "./OverviewParts";
 import { SheetFrame, useLogSheet, type LogTab } from "./LogSheet";
 import {
   DonutChart,
-  PieSlices,
-  RingsChart,
   RunningTotalChart,
-  WeightLineChart,
 } from "@/components/Charts/TrackCharts";
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -42,12 +39,12 @@ const LABEL: Record<OverviewKey, string> = {
   protein: "Macros",
   water: "Water",
   activity: "Activity",
-  limits: "Daily limits",
+  limits: "Daily Limits",
   weight: "Weight",
   medication: "Medication",
   steps: "Steps",
   sleep: "Sleep",
-  mood: "How do you feel?",
+  mood: "How Do You Feel?",
 };
 const STORE_KEY = "forkthis.track.overview";
 const listeners = new Set<() => void>();
@@ -258,7 +255,7 @@ export function WidgetCard({
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-4 gap-y-3 border-t border-border-divider pt-3">
           {stats.map((s) => (
             <div key={s.label} className="min-w-0">
-              <dt className="truncate text-[12px] type-meta uppercase tracking-[0.04em] text-text-secondary">
+              <dt className="truncate text-[12px] type-meta text-text-secondary">
                 {s.label}
               </dt>
               <dd className="mt-0.5">
@@ -270,7 +267,7 @@ export function WidgetCard({
                 >
                   {s.value}
                 </span>
-                {s.unit && <span className="ml-1 text-[12px] text-text-secondary">{s.unit}</span>}
+                {s.unit && <span className="text-[12px] text-text-secondary">{s.unit}</span>}
                 {s.note && (
                   <span className="block truncate text-[12px] type-meta text-text-secondary">
                     {s.note}
@@ -333,12 +330,6 @@ export const MACRO_FILL = {
   carbs: "var(--color-accent)",
   fat: "var(--color-metric-teal)",
 } as const;
-const ACTIVITY_FILL = [
-  "var(--color-brand-navy)",
-  "var(--color-brand-navy)",
-  "var(--color-badge-gold)",
-  "var(--color-navy-400)",
-];
 
 const hourOf = (iso: string) => {
   const d = new Date(iso);
@@ -369,7 +360,7 @@ function CaloriesByMeal({
   }));
   return (
     <WidgetCard
-      title="Calories by Meal"
+      title="Calories By Meal"
       icon="fire"
       color="var(--color-accent-graphic)"
       subtitle="Today’s intake by meal"
@@ -382,17 +373,17 @@ function CaloriesByMeal({
       status={status}
       onHide={onHide}
       heightClass="h-auto min-h-[9.75rem] space-y-3"
-      className="@5xl:col-span-3"
+      className="@5xl:col-span-4"
     >
       {eaten === 0 ? (
         <Empty>Log a meal to see how today is split.</Empty>
       ) : (
         <>
-          <div className="flex flex-col items-center justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <DonutChart
               parts={parts}
-              size={118}
-              thickness={17}
+              size={144}
+              thickness={24}
               unit="kcal"
               partName={(k) => k}
               overflow={{
@@ -402,32 +393,35 @@ function CaloriesByMeal({
               }}
               label={`Calories by meal: ${parts
                 .filter((p) => p.value > 0)
-                .map((p) => `${p.key} ${fmt(p.value)} kcal`)
+                .map((p) => `${p.key} ${fmt(p.value)}kcal`)
                 .join(", ")}`}
             >
-              <span className="text-[22px] leading-none type-row-figure tabular-nums text-brand-navy">
+              <span className="text-[26px] leading-none type-row-figure tabular-nums text-brand-navy">
                 {fmt(eaten)}
               </span>
               <span className="text-[11px] text-text-secondary">kcal</span>
             </DonutChart>
+            <ul aria-label="Calories by meal" className="grid min-w-0 flex-[1_1_6rem] gap-2">
+              {parts
+                .filter((p) => p.value > 0)
+                .map((p) => (
+                  <li key={p.key} className="min-w-0 px-1.5">
+                    <span className="text-base type-row-figure tabular-nums text-brand-navy">
+                      {fmt(p.value)}
+                      <span className="text-[10px] text-text-secondary">kcal</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[11px] type-meta text-text-secondary">
+                      <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: p.fill }}
+                      />
+                      {p.key}
+                    </span>
+                  </li>
+                ))}
+            </ul>
           </div>
-          <ul aria-label="Calories by meal" className="mt-3 space-y-1 text-[12px]">
-            {parts
-              .filter((p) => p.value > 0)
-              .map((p) => (
-                <li key={p.key} className="flex items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: p.fill }}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-text-primary">{p.key}</span>
-                  <span className="shrink-0 tabular-nums text-text-secondary">
-                    {fmt(p.value)} · {Math.round((p.value / eaten) * 100)}%
-                  </span>
-                </li>
-              ))}
-          </ul>
         </>
       )}
     </WidgetCard>
@@ -445,7 +439,7 @@ function CaloriesThroughDay({
 }) {
   return (
     <WidgetCard
-      title="Calories through the day"
+      title="Calories Through The Day"
       insights="calories"
       status={status}
       icon="fire"
@@ -459,11 +453,15 @@ function CaloriesThroughDay({
         </>
       }
       heightClass="h-[9.75rem]"
-      className="@2xl:order-last @2xl:col-span-2 @5xl:order-none @5xl:col-span-6"
+      className="@2xl:order-last @2xl:col-span-2 @5xl:order-none @5xl:col-span-4"
       stats={[
         { label: "Eaten", value: fmt(dayCalories(day)), unit: "kcal" },
         { label: "Goal", value: fmt(day.calorieGoal), unit: "kcal" },
-        { label: "Meals", value: String(day.meals.length) },
+        {
+          label: dayCalories(day) > day.calorieGoal ? "Past goal" : "Remaining",
+          value: fmt(Math.abs(day.calorieGoal - dayCalories(day))),
+          unit: "kcal",
+        },
       ]}
     >
       {day.meals.length === 0 ? (
@@ -524,30 +522,43 @@ function Macros({
       status={status}
       onHide={onHide}
       heightClass="h-auto min-h-[9.75rem] space-y-3"
-      className="@2xl:@max-5xl:col-span-1 @5xl:col-span-3"
+      className="@2xl:@max-5xl:col-span-1 @5xl:col-span-4"
     >
-      <div className="flex items-center justify-center">
-        <RingsChart
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <TonalRings
           rows={rows}
-          size={138}
-          label={`Macros against goals: ${rows.map((r) => `${r.name} ${fmt(r.value)} of ${fmt(r.target)} g`).join(", ")}`}
-        />
+          size={160}
+          label={`Macros against goals: ${rows.map((r) => `${r.name} ${fmt(r.value)} of ${fmt(r.target)}g`).join(", ")}`}
+        >
+          <span className="text-[22px] type-row-figure tabular-nums text-brand-navy">
+            {fmt(rows[0].value)}
+          </span>
+          <span className="text-[11px] text-text-secondary">g</span>
+          <span className="mt-0.5 text-[10px] text-text-secondary">{rows[0].name}</span>
+        </TonalRings>
+        <ul aria-label="Macros against goals" className="grid min-w-0 flex-[1_1_5rem] gap-2">
+          {rows.map((r) => (
+            <li key={r.key} className="px-1.5">
+              <span className="text-lg type-row-figure tabular-nums text-brand-navy">
+                {fmt(r.value)}
+                <span className="text-[11px] text-text-secondary">g</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] type-meta text-text-secondary">
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: r.fill }}
+                />
+                {r.name}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul aria-label="Macros against goals" className="mt-3 space-y-1 text-[12px]">
-        {rows.map((r) => (
-          <li key={r.key} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: r.fill }}
-            />
-            <span className="flex-1 text-text-primary">{r.name}</span>
-            <span className="tabular-nums text-text-secondary">
-              {fmt(r.value)} / {fmt(r.target)}g
-            </span>
-          </li>
-        ))}
-      </ul>
+      <p className="text-center text-[11px] type-meta text-text-secondary">
+        {rows[0].name} · {fmt(rows[0].target)}g goal
+        {rows[0].target > 0 ? ` · ${Math.round((rows[0].value / rows[0].target) * 100)}%` : ""}
+      </p>
     </WidgetCard>
   );
 }
@@ -564,7 +575,6 @@ function Water({
   const oz = dayWaterOz(day);
   const goal = day.waterGoalOz;
   const { days } = useTrackDays(7);
-  const drinks = day.hydration.filter((h) => h.ounces > 0).length;
   return (
     <WidgetCard
       title="Water"
@@ -575,45 +585,47 @@ function Water({
       subtitle="Last 7 days against your goal"
       onHide={onHide}
       action={<Log tab="water" label="Log water" />}
-      heightClass="h-[8.75rem]"
-      className="@5xl:col-span-5"
+      heightClass="h-[9.5rem] flex flex-col"
+      className="@5xl:col-span-4"
       stats={[
         { label: "Drank today", value: fmt(oz), unit: "oz" },
         { label: "Daily goal", value: fmt(goal), unit: "oz" },
         oz >= goal ? { label: "To goal", value: "Reached" } : { label: "To goal", value: fmt(goal - oz), unit: "oz" },
-        { label: "Drinks", value: String(drinks) },
       ]}
     >
-      <WeekColumns
-        points={days.map((d) => ({ label: weekday(d.date), value: dayWaterOz(d) || null }))}
-        goal={goal}
-        color="var(--color-water)"
-        unit="oz"
-        label="Water over the last seven days"
+      <WeekCaption
+        text={`${shortDate(day.date)} · ${fmt(oz)}oz${goal > 0 ? ` · ${Math.round((oz / goal) * 100)}% of goal` : ""}`}
+        aside={`Goal ${fmt(goal)}oz`}
       />
+      <div className="min-h-0 flex-1">
+        <WeekColumns
+          points={days.map((d) => ({ label: weekday(d.date), value: dayWaterOz(d) || null }))}
+          goal={goal}
+          color="var(--color-water)"
+          unit="oz"
+          label="Water over the last seven days"
+        />
+      </div>
     </WidgetCard>
   );
 }
 
 function Activity({ onHide, status }: { onHide: () => void; status?: CardStatus }) {
   const a = useActivity();
-  const slices = a.todayEntries.map((e, i) => ({
-    key: `${e.id}`,
-    name: e.name,
-    value: e.minutes,
-    fill: ACTIVITY_FILL[i % ACTIVITY_FILL.length],
-  }));
+  const byName = new Map<string, number>();
+  for (const e of a.todayEntries) byName.set(e.name, (byName.get(e.name) ?? 0) + e.minutes);
+  const slices = [...byName].sort((x, y) => y[1] - x[1]);
   return (
     <WidgetCard
       title="Activity"
       insights="activity"
       status={status}
       icon="walking"
-      color="var(--color-accent-graphic)"
+      color="var(--color-metric-teal)"
       subtitle="Minutes by activity"
       onHide={onHide}
       action={<Log tab="activity" label="Log activity" />}
-      heightClass="h-[8.75rem]"
+      heightClass="h-[9.5rem] flex flex-col"
       className="@5xl:col-span-4"
       stats={[
         { label: "Active", value: String(a.todayMinutes), unit: "min" },
@@ -624,16 +636,34 @@ function Activity({ onHide, status }: { onHide: () => void; status?: CardStatus 
       {slices.length === 0 ? (
         <Empty icon="walking">Log an activity to see where your minutes went.</Empty>
       ) : (
-        <PieSlices
-          slices={slices.map((x) => ({
-            key: x.key,
-            name: x.name,
-            value: x.value,
-            fill: x.fill,
-            text: `${x.value} min`,
-          }))}
-          label={`Active minutes by activity: ${slices.map((x) => `${x.name} ${x.value} min`).join(", ")}`}
-        />
+        <div className="flex h-full flex-wrap items-center justify-center gap-3">
+          <TonalRings
+            rows={[{ key: "activity", value: a.todayMinutes, target: a.goalMinutes, fill: "var(--color-metric-teal)" }]}
+            size={136}
+            label={`Active minutes by activity: ${slices.map(([n, m]) => `${n} ${m} min`).join(", ")}`}
+          />
+          <div className="min-w-0 flex-[1_1_8rem]">
+            <p className="text-lg type-row-figure text-brand-navy">
+              {a.todayMinutes}
+              <span className="text-xs type-meta">min</span>
+            </p>
+            <p className="text-[12px] text-text-secondary">
+              {a.goalMinutes > 0
+                ? `${Math.round((a.todayMinutes / a.goalMinutes) * 100)}% of ${a.goalMinutes}min goal`
+                : "Active minutes"}
+            </p>
+            <ul aria-label="Minutes by activity" className="mt-1 text-[12px] text-text-secondary">
+              {slices.map(([name, minutes]) => (
+                <li key={name} className="flex flex-wrap justify-between gap-x-2">
+                  <span>{name}</span>
+                  <span>
+                    {minutes}min · {a.todayMinutes > 0 ? Math.round((minutes / a.todayMinutes) * 100) : 0}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       )}
     </WidgetCard>
   );
@@ -647,10 +677,11 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     return {
       label: d.toLocaleDateString("en-US", { weekday: "short" }).slice(0, 3),
+      date: key,
       v: w.readings.find((r) => r.date === key)?.pounds ?? null,
     };
   });
-  const real = days.filter((d) => d.v !== null) as { label: string; v: number }[];
+  const real = days.filter((d) => d.v !== null) as { label: string; date: string; v: number }[];
   const latest = real.length ? real[real.length - 1].v : null;
   const change = real.length > 1 ? real[real.length - 1].v - real[0].v : null;
   return (
@@ -660,11 +691,11 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
       status={status}
       icon="weightScale"
       color="var(--color-brand-navy)"
-      subtitle="The week’s readings against their average"
+      subtitle="Last 7 days"
       onHide={onHide}
       action={<Log tab="weight" label="Log weight" />}
-      heightClass="h-[8.75rem]"
-      className="@5xl:col-span-5"
+      heightClass="h-[9.5rem] flex flex-col"
+      className="@5xl:col-span-4"
       stats={[
         { label: "Latest", value: latest === null ? "—" : latest.toFixed(1), unit: "lb" },
         {
@@ -678,12 +709,18 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
       {real.length === 0 ? (
         <Empty icon="weightScale">Log a weigh-in to see your week here.</Empty>
       ) : (
-        <WeightLineChart
-          data={days.map((d) => ({ label: d.label, value: d.v }))}
-          color="var(--color-brand-navy)"
-          unit="lb"
-          label="Weight this week"
-        />
+        <div className="flex h-full flex-col gap-2">
+          <WeekCaption text={`${shortDate(real[real.length - 1].date)} · ${latest!.toFixed(1)}lb`} />
+          <div className="min-h-0 flex-1">
+            <WeekColumns
+              points={days.map((d) => ({ label: d.label.slice(0, 1), value: d.v }))}
+              min={Math.floor(Math.min(...real.map((d) => d.v)) - 1)}
+              color="var(--color-brand-navy)"
+              unit="lb"
+              label="Weight this week"
+            />
+          </div>
+        </div>
       )}
     </WidgetCard>
   );
@@ -708,39 +745,11 @@ function DailyLimits({
       limit: fatGoal,
       unit: "g",
       color: "var(--color-metric-teal)",
-      known: day.meals.length > 0,
-    },
-    {
-      key: "sugar",
-      label: "Sugar",
-      value: 0,
-      limit: 50,
-      unit: "g",
-      color: "var(--color-accent)",
-      known: false,
-    },
-    {
-      key: "addedSugar",
-      label: "Added sugar",
-      value: 0,
-      limit: 25,
-      unit: "g",
-      color: "var(--color-accent)",
-      known: false,
-    },
-    {
-      key: "sodium",
-      label: "Sodium",
-      value: 0,
-      limit: 2300,
-      unit: "mg",
-      color: "var(--color-navy-400)",
-      known: false,
     },
   ];
   return (
     <WidgetCard
-      title="Daily limits"
+      title="Daily Limits"
       insights="fat"
       status={status}
       icon="shield"
@@ -753,26 +762,31 @@ function DailyLimits({
     >
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2.5">
         {rows.map((r) => {
-          const over = r.known && r.value > r.limit;
+          const over = r.value > r.limit;
           return (
             <li key={r.key} className="rounded-2xl border border-border-divider p-3.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] type-item-title text-text-primary">{r.label}</span>
+                <Link
+                  to={`/track/insights/${r.key}`}
+                  className="tap-44 relative inline-flex items-center gap-1 text-[13px] type-item-title text-text-primary"
+                >
+                  {r.label} <Icon name="chevronRight" size={12} color="currentColor" />
+                </Link>
                 <span className="text-[12px] type-meta tabular-nums text-text-secondary">
-                  {r.known ? (over ? `${fmt(r.value - r.limit)} ${r.unit} over` : `${fmt(r.limit - r.value)} ${r.unit} left`) : "Not recorded"}
+                  {over ? `${fmt(r.value - r.limit)}${r.unit} over` : `${fmt(r.limit - r.value)}${r.unit} left`}
                 </span>
               </div>
               <HalfGauge
-                value={r.known ? r.value : 0}
+                value={r.value}
                 target={r.limit}
                 color={over ? "var(--color-error-red)" : r.color}
-                label={r.known ? `${r.label}: ${fmt(r.value)} of ${fmt(r.limit)} ${r.unit}` : `${r.label}: not recorded`}
+                label={`${r.label}: ${fmt(r.value)} of ${fmt(r.limit)}${r.unit}`}
               >
-                <span className="text-[20px] leading-none type-row-figure tabular-nums text-brand-navy">{r.known ? fmt(r.value) : "—"}</span>
-                {r.known && <span className="ml-0.5 text-[11px] text-text-secondary">{r.unit}</span>}
+                <span className="text-[20px] leading-none type-row-figure tabular-nums text-brand-navy">{fmt(r.value)}</span>
+                <span className="text-[11px] text-text-secondary">{r.unit}</span>
               </HalfGauge>
               <p className="mt-1.5 text-center text-[12px] text-text-secondary">
-                {r.key === "fat" ? "Goal" : "Limit"} {fmt(r.limit)} {r.unit}
+                {r.key === "fat" ? "Goal" : "Limit"} {fmt(r.limit)}{r.unit}
               </p>
             </li>
           );
@@ -784,8 +798,12 @@ function DailyLimits({
 
 function MedicationWidget({ onHide, status }: { onHide: () => void; status?: CardStatus }) {
   const { meds } = useMedications();
-  const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
+  const now = useNow(60_000);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const sorted = [...meds].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
   const taken = sorted.filter((m) => m.taken).length;
+  const dueNow = sorted.filter((m) => !m.taken && timeToMinutes(m.time) < nowMinutes).length;
+  const preview = [...sorted.filter((m) => !m.taken), ...sorted.filter((m) => m.taken)].slice(0, 2);
   return (
     <WidgetCard
       title="Medication"
@@ -793,68 +811,67 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
       status={status}
       icon="medication"
       color="var(--color-brand-navy)"
-      subtitle="Taken and still due"
+      subtitle="Today’s routine"
       onHide={onHide}
-      action={<Log tab="medication" label="Open medication" />}
-      heightClass="h-auto min-h-[8.75rem]"
-      className="@5xl:col-span-4"
-      stats={[
-        { label: "Taken", value: `${taken} of ${sorted.length}` },
-        { label: "Still due", value: String(sorted.length - taken) },
-      ]}
+      heightClass="h-auto"
+      className="@2xl:col-span-2 @5xl:col-span-12"
     >
       {sorted.length === 0 ? (
         <Empty icon="medication">Add a medication to see today’s doses here.</Empty>
       ) : (
-        <div className="flex w-full flex-col gap-3">
-          <div
-            role="img"
-            aria-label={`Doses today: ${taken} of ${sorted.length} taken`}
-            className="flex gap-1.5"
-          >
-            {sorted.map((m) => (
-              <span
-                key={m.key}
-                className={cn("h-2 flex-1 rounded-full", m.taken ? "bg-teal-500" : "bg-navy-200")}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-col gap-1.5">
-            {sorted.map((m) => (
+        <div className="flex w-full flex-col gap-1.5">
+          <p className="text-2xl type-row-figure leading-tight text-brand-navy">
+            {taken} of {sorted.length}
+            <span className="ml-1 text-[12px] type-meta text-text-secondary">scheduled taken</span>
+          </p>
+          <p className="text-[12px] text-text-secondary">
+            {sorted.length - taken} remaining{dueNow > 0 ? ` · ${dueNow} due now` : ""}
+          </p>
+          <ul aria-label="Scheduled doses today" className="flex flex-col gap-1">
+            {preview.map((m) => (
               <li
                 key={m.key}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-xl border border-border-divider px-3 py-2"
+                className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 px-1.5 py-1"
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "row-span-2 flex size-8 items-center justify-center rounded-full",
-                    m.taken ? "bg-teal-500" : "border border-border-default bg-white",
+                    "row-span-2 flex size-9 items-center justify-center rounded-full",
+                    m.taken ? "bg-teal-500" : "bg-navy-soft",
                   )}
                 >
                   <Icon
-                    name={m.taken ? "tick" : "clock"}
-                    size={16}
+                    name={m.taken ? "checkCircle" : "clock"}
+                    size={20}
                     color={m.taken ? "white" : "var(--color-text-secondary)"}
                   />
                 </span>
-                <span className="min-w-0 truncate text-[13px] type-item-title text-text-primary">
+                <span className="min-w-0 truncate text-[13px] type-button text-text-primary">
                   {m.name}
                 </span>
                 <span
                   className={cn(
-                    "text-[12px] type-meta tabular-nums",
+                    "row-span-2 text-[12px] type-meta tabular-nums",
                     m.taken ? "text-text-secondary" : "text-brand-navy",
                   )}
                 >
-                  {m.taken ? `Taken · ${m.time}` : `Due · ${m.time}`}
+                  {m.taken ? "Taken" : timeToMinutes(m.time) < nowMinutes ? "Due now" : "Scheduled"} ·{" "}
+                  {m.time}
                 </span>
-                <span className="col-start-2 col-end-4 truncate text-[12px] text-text-secondary">
-                  {m.dose}
-                </span>
+                <span className="col-start-2 truncate text-[12px] text-text-secondary">{m.dose}</span>
               </li>
             ))}
           </ul>
+          <Link
+            to="/track/medication"
+            className="inline-flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border-divider px-3 text-[12px] type-button text-brand-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-brand-navy"
+          >
+            <span>View Schedule</span>
+            <span className="flex items-center gap-1 text-text-secondary">
+              {sorted.length > preview.length ? `+${sorted.length - preview.length} more` : ""}
+              <Icon name="chevronRight" size={14} color="currentColor" />
+            </span>
+          </Link>
         </div>
       )}
     </WidgetCard>
@@ -863,24 +880,37 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
 
 /** Every card the grid can hold, in its default order. */
 const CARD_TITLES = [
-  "Calories by meal",
-  "Calories through the day",
+  "Calories By Meal",
+  "Calories Through The Day",
   "Macros",
+  "Daily Limits",
   "Water",
   "Activity",
-  "Daily limits",
   "Weight",
   "Medication",
   "Steps",
   "Sleep",
-  "How do you feel?",
+  "How Do You Feel?",
 ];
 
 const titlesOf = (k: OverviewKey) =>
-  k === "calories" ? ["Calories by meal", "Calories through the day"] : [LABEL[k]];
+  k === "calories" ? ["Calories By Meal", "Calories Through The Day"] : [LABEL[k]];
 
 const weekday = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 1);
+
+const shortDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** The reading a week chart is showing, with its goal on the right. */
+function WeekCaption({ text, aside }: { text: string; aside?: string }) {
+  return (
+    <p className="mb-2 flex flex-wrap justify-between gap-x-2 text-[11px] type-meta text-brand-navy">
+      <span>{text}</span>
+      {aside && <span className="text-text-secondary">{aside}</span>}
+    </p>
+  );
+}
 
 /** A figure that is logged once a day in the check-in, with its week. */
 function DailyReading({
@@ -936,7 +966,7 @@ const MOODS = ["rough", "low", "okay", "good", "great"];
 function MoodCard({ feeling, onHide }: { feeling: string; onHide: () => void }) {
   const level = MOODS.indexOf(feeling) + 1;
   return (
-    <WidgetCard title="How do you feel?" icon="faceSmile" onHide={onHide} action={<Log tab="feelings" label="Log how you feel" />} heightClass="h-auto" className="@5xl:col-span-4">
+    <WidgetCard title="How Do You Feel?" icon="faceSmile" onHide={onHide} action={<Log tab="feelings" label="Log how you feel" />} heightClass="h-auto" className="@5xl:col-span-4">
       <p className="text-[22px] type-numeral capitalize text-brand-navy">{feeling}</p>
       {level > 0 && (
         <>
@@ -1191,11 +1221,11 @@ export function TrackOverview() {
           {has("protein") && (
             <Macros day={day} status={status.protein} onHide={() => hide("protein")} />
           )}
-          {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
-          {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
           {has("limits") && (
             <DailyLimits day={day} status={status.limits} onHide={() => hide("limits")} />
           )}
+          {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
+          {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
           {has("weight") && <WeightWidget onHide={() => hide("weight")} />}
           {has("medication") && <MedicationWidget onHide={() => hide("medication")} />}
           {has("steps") && (
