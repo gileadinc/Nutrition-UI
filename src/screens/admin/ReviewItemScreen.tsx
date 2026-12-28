@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, useEffect } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
@@ -135,18 +135,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[160px_minmax(0,1fr)] xl:grid-cols-[160px_minmax(0,1fr)_320px]">
-        <nav aria-label="Sections" className="hidden flex-col gap-1 lg:sticky lg:top-4 lg:flex">
-          {sections.map((s) => (
-            <a key={s.id} href={`#${s.id}`} className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-text-primary hover:bg-navy-soft">
-              {s.label}
-              {s.note ? (
-                <span className="text-[10px] font-semibold text-accent-ink">{s.note}</span>
-              ) : (
-                <Icon name="checkCircle" size={14} className="text-positive-ink" />
-              )}
-            </a>
-          ))}
-        </nav>
+        <SectionRail sections={sections} />
 
         <div className="flex min-w-0 flex-col gap-4">
           <Section id="summary" title="Summary" intro="What it is, who sent it, and when.">
@@ -279,5 +268,51 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** The section links, with the one being read highlighted. */
+function SectionRail({ sections }: { sections: { id: string; label: string; note?: string | null }[] }) {
+  const [active, setActive] = useState("summary");
+  const ids = sections.map((s) => s.id).join();
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.find((e) => e.isIntersecting);
+        if (seen) setActive(seen.target.id);
+      },
+      // A band near the top of the window: whichever section crosses it is the one being read.
+      { rootMargin: "-20% 0px -70% 0px" },
+    );
+    for (const id of ids.split(",")) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [ids]);
+
+  return (
+    <nav aria-label="Sections" className="hidden flex-col gap-1 lg:sticky lg:top-4 lg:flex">
+      {sections.map((s) => (
+        <a
+          key={s.id}
+          href={`#${s.id}`}
+          aria-current={active === s.id ? "location" : undefined}
+          onClick={() => setActive(s.id)}
+          className={cn(
+            "flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-text-primary hover:bg-navy-soft",
+            active === s.id && "bg-navy-soft font-semibold",
+          )}
+        >
+          {s.label}
+          {s.note ? (
+            <span className="text-[10px] font-semibold text-accent-ink">{s.note}</span>
+          ) : (
+            <Icon name="checkCircle" size={14} className="text-positive-ink" />
+          )}
+        </a>
+      ))}
+    </nav>
   );
 }

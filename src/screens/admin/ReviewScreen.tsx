@@ -14,7 +14,7 @@ import { CONTENT_TYPES, contentType, toFormValues } from "./contentTypes";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
 import { useAdminSettings } from "./settingsStore";
-import { SideSheet } from "./SideSheet";
+import { Dialog } from "@/components/Collections";
 import { CARD, Chip, FIELD, Loading, PageHeader, Pagination, WarnBadge, usePagination } from "./ui";
 
 export interface QueueEntry extends CatalogueEntry {
@@ -208,7 +208,7 @@ export function ReviewScreen() {
         </div>
       )}
       {filtering && (
-        <SideSheet title="Filters" onClose={() => setFiltering(false)}>
+        <Dialog title="Filters" className="md:max-w-lg" onClose={() => setFiltering(false)}>
           <label className="block text-xs font-semibold text-text-primary">
             Content type
             <select value={kind} onChange={(e) => setKind(e.target.value as AdminContentKind | "all")} className={cn(FIELD, "mt-1")}>
@@ -223,7 +223,7 @@ export function ReviewScreen() {
           <div className="mt-5 flex justify-end">
             <Button onClick={() => setFiltering(false)}>Show {shown.length} items</Button>
           </div>
-        </SideSheet>
+        </Dialog>
       )}
       <p className="text-[11px] text-text-secondary">J/K to move · Enter to open · X to select</p>
 
@@ -277,7 +277,7 @@ export function ReviewScreen() {
               return (
                 <li
                   key={key(e)}
-                  className={cn("flex items-center gap-4 px-4 py-3", i === cur && "bg-background-warm ring-2 ring-inset ring-focus/30")}
+                  className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:gap-4", i === cur && "bg-background-warm ring-2 ring-inset ring-focus/30")}
                   onMouseEnter={() => setCursor(i)}
                 >
                   <input
@@ -294,9 +294,9 @@ export function ReviewScreen() {
                     }
                   />
                   {img ? (
-                    <AppImage src={img} alt="" className="h-14 w-[76px] shrink-0 rounded-xl object-cover" />
+                    <AppImage src={img} alt="" className="size-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-[76px]" />
                   ) : (
-                    <span className="grid h-14 w-[76px] shrink-0 place-items-center rounded-xl bg-navy-soft text-text-secondary">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-navy-soft text-text-secondary sm:h-14 sm:w-[76px]">
                       <Icon name="image" size={16} />
                     </span>
                   )}
@@ -318,7 +318,7 @@ export function ReviewScreen() {
                       </span>
                     )}
                   </button>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
+                  <div className="flex w-full shrink-0 items-center justify-between gap-2 pl-7 sm:w-auto sm:flex-col sm:items-end sm:pl-0">
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px]", age.tone)}>
                       {e.waitingDays !== null && <b>{e.waitingDays}d </b>}
                       {age.label}

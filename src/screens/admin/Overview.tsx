@@ -137,7 +137,8 @@ function WaitingStrip({ items }: { items: Attention[] }) {
               <Icon name={a.icon} size={16} />
             </span>
             <p className="min-w-0 flex-1 text-[13px] text-text-secondary">
-              <span className="font-semibold text-text-primary">{a.label}</span> — {a.detail}
+              <span className="font-semibold text-text-primary">{a.label}</span>
+              <span className="hidden sm:inline"> — {a.detail}</span>
             </p>
             <Link to={a.to} className={PILL}>
               {a.cta}

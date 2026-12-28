@@ -7,8 +7,8 @@ import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { SideSheet } from "./SideSheet";
-import { CARD, Chip, FIELD, Loading } from "./ui";
+import { Dialog } from "@/components/Collections";
+import { CARD, FIELD, Loading } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
@@ -171,7 +171,7 @@ export function Panel<T>({
   useUnavailableNotice(res.error);
   if (res.error) return null;
   return (
-    <div className={cn(CARD, className)}>
+    <div className={cn(CARD, "min-w-0", className)}>
       {title && <p className="mb-3 text-[13px] font-semibold text-text-primary">{title}</p>}
       {!res.data ? <Loading compact /> : children(res.data)}
     </div>
@@ -202,6 +202,45 @@ export function ChangeText({ c, suffix = "vs the period before" }: { c: Change |
   );
 }
 
+/** The Filters dialog. Nothing changes until Apply. */
+function PeriodDialog({
+  days,
+  onApply,
+  onClose,
+  resources,
+}: {
+  days: RangeDays;
+  onApply: (d: RangeDays) => void;
+  onClose: () => void;
+  resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[];
+}) {
+  const [draft, setDraft] = useState(days);
+  return (
+    <Dialog title="Filters" description={`Showing the last ${days} days.`} onClose={onClose} className="md:max-w-lg">
+      <label className="block text-xs font-semibold text-text-primary">
+        Date range
+        <select value={draft} onChange={(e) => setDraft(Number(e.target.value) as RangeDays)} className={cn(FIELD, "mt-1")}>
+          {([7, 30, 90] as const).map((d) => (
+            <option key={d} value={d}>
+              Last {d} days
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-4 text-xs text-text-secondary">Cuts by platform, country or goal aren’t available from the reports yet.</p>
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-divider pt-4">
+        <div className="mr-auto">
+          <RefreshButton resources={resources} />
+        </div>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={() => onApply(draft)}>Apply</Button>
+      </div>
+    </Dialog>
+  );
+}
+
 /**
  * The analytics pages' header controls (the handoff's compact filter bar). The reports can only be cut
  * by period, so that and a fresh pull are what the Filters sheet holds.
@@ -228,20 +267,15 @@ export function AnalyticsFilters({
       </div>
       <PeriodPicker days={days} onChange={onChange} />
       {open && (
-        <SideSheet title="Filters" onClose={() => setOpen(false)}>
-          <p className="mb-2 text-xs font-semibold text-text-primary">Period</p>
-          <div className="flex flex-wrap gap-2">
-            {([7, 30, 90] as const).map((d) => (
-              <Chip key={d} on={d === days} onClick={() => onChange(d)}>
-                Last {d} days
-              </Chip>
-            ))}
-          </div>
-          <p className="mt-4 text-xs text-text-secondary">Cuts by platform, country or goal aren’t available from the reports yet.</p>
-          <div className="mt-5 flex justify-end">
-            <RefreshButton resources={resources} />
-          </div>
-        </SideSheet>
+        <PeriodDialog
+          days={days}
+          onClose={() => setOpen(false)}
+          onApply={(d) => {
+            onChange(d);
+            setOpen(false);
+          }}
+          resources={resources}
+        />
       )}
     </div>
   );

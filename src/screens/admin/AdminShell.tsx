@@ -402,8 +402,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               <span aria-hidden>☰</span>
             </button>
-            <Link to={ROUTES.admin} aria-label="Overview">
+            <Link to={ROUTES.admin} aria-label="Overview" className="flex items-center">
               <Logo mark decorative />
+              <span className="ml-1 rounded-full bg-navy-soft px-2 py-0.5 text-[11px] font-semibold text-brand-navy">Admin</span>
             </Link>
             <div className="ml-auto flex items-center gap-2">
               {bell}

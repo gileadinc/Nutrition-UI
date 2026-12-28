@@ -319,7 +319,7 @@ export function ContentInsightsScreen() {
         <Segmented label="Metric" value={metric} onChange={setMetric} options={[{ value: "views", label: "Most viewed" }, { value: "saves", label: "Most saved" }]} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <TopItems title="Recipes people open most" metric={metric} res={topRecipes} />
         <TopItems title="Fast hacks people open most" metric={metric} res={topFastHacks} />
       </div>
@@ -334,7 +334,7 @@ export function ContentInsightsScreen() {
         }
       </Panel>
 
-      <Panel res={content} className="overflow-x-auto p-0">
+      <Panel res={content} className="relative overflow-x-auto p-0">
         {(d) => (
           <>
             <p className="px-5 pt-4 text-[13px] font-semibold text-text-primary">Least opened</p>
@@ -353,7 +353,7 @@ export function ContentInsightsScreen() {
       </Section>
 
       <Section id="missing" title="What is missing">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <Panel title="Searches that found nothing" res={empty}>
             {(r) => (
               <>

@@ -12,7 +12,7 @@ import { CARD, Segmented } from "./ui";
 export function SectionNav({ items }: { items: [string, string][] }) {
   const [active, setActive] = useState(items[0][0]);
   return (
-    <nav aria-label="On this page" className="flex flex-wrap gap-2">
+    <nav aria-label="On this page" className="flex gap-2 overflow-x-auto sm:flex-wrap">
       {items.map(([id, label]) => (
         <a
           key={id}
@@ -20,7 +20,7 @@ export function SectionNav({ items }: { items: [string, string][] }) {
           aria-current={active === id ? "true" : undefined}
           onClick={() => setActive(id)}
           className={cn(
-            "rounded-full border px-4 py-1.5 text-xs font-semibold",
+            "shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold",
             active === id ? "border-transparent bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "border-border-default bg-white text-brand-navy",
           )}
         >

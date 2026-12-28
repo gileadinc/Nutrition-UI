@@ -81,9 +81,6 @@ export function NotificationCentre({
                   { value: "all", label: `All (${all.length})` },
                 ]}
               />
-              <Button variant="secondary" size="sm" disabled={unread.length === 0} onClick={() => markRead(unread.map((n) => n.id))}>
-                Mark all as read
-              </Button>
             </div>
 
             {items === null ? (
@@ -142,6 +139,12 @@ export function NotificationCentre({
                 </section>
               ))
             )}
+
+            <div className="border-t border-border-divider pt-3">
+              <Button variant="secondary" size="sm" disabled={unread.length === 0} onClick={() => markRead(unread.map((n) => n.id))}>
+                Mark all as read
+              </Button>
+            </div>
           </div>
         </SideSheet>
       )}

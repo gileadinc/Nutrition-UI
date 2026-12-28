@@ -268,15 +268,15 @@ export function SupportScreen() {
         <ul className="grid gap-3 sm:grid-cols-3">
           {TOPICS.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => setReporting(t.id)} className="flex size-full flex-col items-start rounded-2xl border border-border-default bg-white p-4 text-left hover:border-primary hover:bg-background-warm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                <span className="flex w-full items-center justify-between text-brand-navy">
-                  <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent-ink">
-                    <Icon name={t.icon} size={16} />
-                  </span>
-                  <span aria-hidden>→</span>
+              <button type="button" onClick={() => setReporting(t.id)} className="grid size-full grid-cols-[2rem_1fr_auto] content-start items-center gap-x-3 rounded-2xl border border-border-default bg-white p-4 text-left hover:border-primary hover:bg-background-warm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                <span className="row-span-2 grid size-8 place-items-center rounded-lg bg-accent-soft text-accent-ink sm:row-span-1">
+                  <Icon name={t.icon} size={16} />
                 </span>
-                <span className="mt-2 text-sm font-bold text-text-primary">{t.label}</span>
-                <span className="text-xs text-text-secondary">{t.blurb}</span>
+                <span className="col-start-2 text-sm font-bold text-text-primary sm:col-span-3 sm:col-start-1 sm:row-start-2 sm:mt-2">{t.label}</span>
+                <span className="col-start-2 text-xs text-text-secondary sm:col-span-3 sm:col-start-1 sm:row-start-3">{t.blurb}</span>
+                <span aria-hidden className="col-start-3 row-span-2 row-start-1 text-brand-navy sm:row-span-1">
+                  →
+                </span>
               </button>
             </li>
           ))}

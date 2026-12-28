@@ -46,7 +46,7 @@ export function CountColumns({
       role="region"
       aria-label={`${unit.plural} chart`}
       tabIndex={0}
-      className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="relative overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <div className="relative pl-9" style={{ minWidth: Math.max(300, rows.length * 76 + 36) }}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-6 h-36">

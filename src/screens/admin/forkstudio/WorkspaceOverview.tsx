@@ -360,7 +360,7 @@ export function WorkspaceOverview({
             })}
           </ul>
         ) : (
-          <div className="w-full min-w-0 max-w-full overflow-x-auto">
+          <div className="relative w-full min-w-0 max-w-full overflow-x-auto">
             <table aria-label="Content library table" className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border-divider bg-[var(--admin-icon-well)]/50 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
