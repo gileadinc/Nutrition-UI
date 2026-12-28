@@ -98,56 +98,51 @@ function Pill({ metric }: { metric: (typeof METRICS)[number] }) {
   const { budget } = useDayBudget();
   const line = budget[metric.key];
   const left = line.goal > 0 ? Math.max(0, line.goal - line.consumed) : 0;
-  const fraction = line.goal > 0 ? left / line.goal : 0;
-  const offset = fraction > 0 ? 100 - Math.round(fraction * 100) : 100;
   const noun = metric.key === "calories" ? "" : ` ${metric.label.toLowerCase()}`;
   return (
-    <li className="budget-pill flex min-w-0 shrink-0 items-center gap-2.5">
-      {/* The icon sits inside a ring that fills to what is left. */}
-      <span
-        role="img"
-        aria-label={`${Math.round(fraction * 100)}% of ${metric.label.toLowerCase()} left`}
-        className="relative flex size-10 shrink-0 items-center justify-center"
-      >
-        <svg viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-          <circle
-            cx="20"
-            cy="20"
-            r="17"
-            fill="none"
-            stroke="var(--color-border-divider)"
-            strokeWidth="3"
-          />
-          <circle
-            cx="20"
-            cy="20"
-            r="17"
-            pathLength="100"
-            fill="none"
-            stroke={metric.color}
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray="100 100"
-            className="budget-ring"
-            style={{ strokeDashoffset: offset, ["--ring-offset" as string]: offset }}
-          />
-        </svg>
-        <span
-          className="budget-ring-icon flex size-7 items-center justify-center rounded-full"
-          style={{ backgroundColor: `color-mix(in srgb, ${metric.color} 16%, white)` }}
-        >
-          <Icon name={metric.icon} size={15} color={metric.color} />
-        </span>
+    <li className="budget-pill flex min-w-0 shrink-0 items-center gap-1.5">
+      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy-soft text-primary">
+        <Icon name={metric.icon} size={16} color="currentColor" />
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="block whitespace-nowrap text-[0.9375rem] type-row-figure tabular-nums text-text-primary">
+        <span className="block whitespace-nowrap text-[0.8125rem] type-row-figure tabular-nums text-text-primary">
           {fmt(left)}
           {line.unit === "kcal" ? "kcal" : ` ${line.unit}`}
           {noun}
         </span>
-        <span className="block text-[0.75rem] type-meta text-text-secondary">left</span>
+        <span className="block text-[0.625rem] type-meta text-text-secondary">left</span>
       </span>
     </li>
+  );
+}
+
+/** "Fits today": show only what still fits what's left. */
+export interface FitFilter {
+  active: boolean;
+  count: number;
+  onChange: (active: boolean) => void;
+}
+
+export function FitsTodayPill({ filter, className }: { filter: FitFilter; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={filter.active}
+      disabled={!filter.active && filter.count === 0}
+      onClick={() => filter.onChange(!filter.active)}
+      aria-label={`Fits today, ${filter.count} results`}
+      className={cn(
+        "tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs type-button disabled:text-text-neutral-400",
+        filter.active ? "border-selected bg-selected text-on-selected" : "border-border-default bg-white text-primary",
+        className,
+      )}
+    >
+      <Icon name="target" size={16} color="currentColor" />
+      Fits today{" "}
+      <span aria-hidden className="font-semibold tabular-nums">
+        {filter.count}
+      </span>
+    </button>
   );
 }
 
@@ -207,7 +202,7 @@ const PHONE_KEYS: Key[] = ["calories", "protein", "water"];
  * panel of rings from md, one line on a phone. Without a target of the person's own there is no
  * "left" to state, so it invites them to set a goal instead.
  */
-export function BudgetPills({ trailing }: { trailing?: ReactNode }) {
+export function BudgetPills({ trailing, fitFilter }: { trailing?: ReactNode; fitFilter?: FitFilter }) {
   const pills = useBudgetPillKeys();
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -256,28 +251,29 @@ export function BudgetPills({ trailing }: { trailing?: ReactNode }) {
           {trailing}
         </div>
       ) : (
-        <div className="mt-4 flex items-center gap-5 rounded-2xl border border-border-divider bg-white px-4 py-3">
-          <p className="shrink-0 border-r border-border-divider py-2 pr-5 text-[0.8125rem] type-section-title text-brand-navy">
-            Today
-          </p>
-          <ul
-            aria-label="Left of today's goals"
-            className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-2"
-          >
+        <section
+          aria-label="Today's meal budget"
+          className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border-divider bg-white px-3 py-1.5"
+        >
+          <h2 className="shrink-0 text-[0.875rem] type-item-title text-brand-navy">Today’s goal</h2>
+          <ul aria-label="Left of today's goals" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
             {METRICS.filter((m) => pills.keys.includes(m.key)).map((m) => (
               <Pill key={m.key} metric={m} />
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="Add or edit"
-            className="tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] type-button text-primary transition-colors hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <Icon name="pencilEdit" size={15} color="currentColor" />
-            Edit
-          </button>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {fitFilter && <FitsTodayPill filter={fitFilter} />}
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label="Add or edit"
+              className="tap-44 relative flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] type-button text-primary transition-colors hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <Icon name="pencilEdit" size={15} color="currentColor" />
+              Edit
+            </button>
+          </div>
+        </section>
       )}
       {open && (
         <Sheet

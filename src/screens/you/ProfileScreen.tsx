@@ -376,33 +376,78 @@ function PlanBasis({ basis }: { basis: string | null }) {
   );
 }
 
+const PLAN_TONE: Record<Reading["key"], { icon: IconName; well: string; bar: string }> = {
+  calories: { icon: "fire", well: "text-accent-graphic md:bg-accent-soft md:text-accent-ink", bar: "var(--color-accent)" },
+  protein: { icon: "dumbbell", well: "text-brand-navy md:bg-navy-soft", bar: "var(--color-brand-navy)" },
+  water: { icon: "droplet", well: "text-brand-navy md:bg-navy-soft", bar: "var(--color-water)" },
+};
+
 function ProfilePlanToday({ readings, basis }: { readings: Reading[]; basis: string | null }) {
   return (
     <section
       aria-labelledby="plan-today-heading"
       data-slot="profile-plan-today"
-      className="rounded-[18px] bg-navy-soft px-3.5 pt-2.5 md:p-6"
+      className="@container min-w-0 rounded-[22px] border border-border-divider bg-white px-3.5 py-4 sm:p-5"
     >
-      <h2
-        id="plan-today-heading"
-        className="text-2xl type-display leading-8 tracking-[-0.84px] text-brand-navy"
-      >
-        Your Plan Today
-      </h2>
-      <ul className="flex flex-wrap gap-x-2">
-        {readings.map((r) => (
-          <li key={r.key}>
-            <Link
-              to={r.key === "water" ? "/track/water" : "/track"}
-              className="inline-flex min-h-12 items-center px-3 text-sm type-item-title tracking-[0.1px] text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {r.label}: {fmt(r.eaten)} of {fmt(r.goal)}
-              {unitText(r.unit)}
-            </Link>
-          </li>
-        ))}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 id="plan-today-heading" className="text-2xl type-display leading-7 tracking-[-0.6px] text-brand-navy md:text-xl">
+            Your Plan Today
+          </h2>
+          <p className="mt-0.5 text-xs type-meta text-text-secondary max-md:hidden">Logged against your daily targets</p>
+        </div>
+        <span className="flex items-center gap-1 rounded-full bg-navy-soft px-2.5 py-[5px] text-xs text-brand-navy md:min-h-8 md:py-0 md:type-button">
+          <Icon name="calendar" size={14} color="currentColor" className="max-md:hidden" />
+          Today
+        </span>
+      </div>
+      <ul className="grid min-w-0 grid-cols-2 gap-2.5 @min-[32rem]:grid-cols-3">
+        {readings.map((r) => {
+          const tone = PLAN_TONE[r.key];
+          const unit = unitText(r.unit);
+          const context =
+            r.goal <= 0
+              ? "No daily target"
+              : r.eaten > r.goal
+                ? `${fmt(r.eaten - r.goal)}${unit} over target`
+                : `${fmt(r.goal - r.eaten)}${unit} remaining`;
+          return (
+            <li key={r.key} className={cn("min-w-0", r.key === "calories" && "col-span-2 @min-[32rem]:col-span-1")}>
+              <Link
+                to={r.key === "water" ? "/track/water" : "/track"}
+                className="flex h-full min-h-28 min-w-0 flex-col gap-1.5 rounded-[14px] border border-border-default bg-white p-3 hover:bg-navy-soft/50 focus-visible:outline-2 focus-visible:outline-focus md:rounded-2xl md:border-border-divider"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-xl md:size-8", tone.well)}>
+                    <Icon name={tone.icon} size={17} color="currentColor" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[13px] type-item-title text-text-primary md:text-xs md:text-text-secondary">
+                    {r.label}
+                  </span>
+                  <Icon name="chevronRight" size={14} color="var(--color-text-secondary)" className="max-md:hidden" />
+                </span>
+                <span className="text-[22px] type-numeral leading-7 tabular-nums tracking-[-0.8px] text-brand-navy md:text-xl md:leading-tight">
+                  {fmt(r.eaten)}{" "}
+                  <span className="text-xs font-normal leading-5 tracking-normal text-text-secondary">
+                    / {fmt(r.goal)}
+                    {unit}
+                  </span>
+                </span>
+                <span aria-hidden className="mt-0.5 block h-1.5 w-full overflow-hidden rounded-full bg-navy-soft md:hidden">
+                  <span
+                    className="block h-full rounded-full"
+                    style={{ background: tone.bar, width: `${r.goal > 0 ? Math.min(100, (r.eaten / r.goal) * 100) : 0}%` }}
+                  />
+                </span>
+                <span className="text-xs leading-4 text-text-secondary md:text-[11px]">{context}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-      <PlanBasis basis={basis} />
+      <div className="mt-3 border-t border-border-divider pt-1">
+        <PlanBasis basis={basis} />
+      </div>
     </section>
   );
 }
@@ -517,16 +562,17 @@ function BodyFigure({
 
 /* ------------------------------------------------------------- Settings */
 
-function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+function SettingsGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   const id = `settings-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <h2 id={id} className="mb-3 text-[1rem] type-section-title leading-[1.28] text-brand-navy">
-        {title}
-      </h2>
-      <ul className="divide-y divide-border-divider overflow-hidden rounded-2xl border border-border-divider bg-surface-card">
-        {children}
-      </ul>
+      <div className="mb-2.5 px-0.5">
+        <h3 id={id} className="text-[17px] type-section-title leading-snug text-brand-navy">
+          {title}
+        </h3>
+        {description && <p className="mt-1 text-[13px] leading-snug type-meta text-text-secondary">{description}</p>}
+      </div>
+      <ul className="overflow-hidden rounded-[20px] border border-border-default bg-surface-card p-1.5">{children}</ul>
     </section>
   );
 }
@@ -753,12 +799,13 @@ export function ProfileScreen() {
           >
             <h2
               id="profile-settings-heading"
-              className="mb-3 text-lg type-display tracking-[-0.2px] text-navy-900"
+              className="text-lg type-display tracking-[-0.2px] text-navy-900"
             >
               Settings
             </h2>
+            <p className="mb-3 mt-1 text-[13px] type-meta text-text-secondary">Make ForkThis work the way you want</p>
             <div data-slot="profile-settings" className="flex min-w-0 flex-col gap-6">
-              <SettingsGroup title="Personalisation">
+              <SettingsGroup title="Personalisation" description="Your details, goals and preferences.">
                 <SettingsItem
                   icon="person"
                   label="Personal Details"
@@ -789,7 +836,7 @@ export function ProfileScreen() {
                   to="/you/dietary-preferences"
                 />
               </SettingsGroup>
-              <SettingsGroup title="App & Support">
+              <SettingsGroup title="App & Support" description="Manage reminders, help and privacy.">
                 <SettingsItem
                   icon="clock"
                   label="Reminders"

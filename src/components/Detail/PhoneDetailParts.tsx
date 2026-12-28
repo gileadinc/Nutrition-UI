@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { meloActions, useMeloContext } from "@/lib/melo";
+import { useDayBudget } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,19 +46,16 @@ export function macroPercents(protein: number, carbs: number, fat: number) {
   return { protein: whole[0], carbs: whole[1], fat: whole[2] };
 }
 
-// Muted slate, sand and clay: the numbers lead, not the colour (#77).
-const BENTO = {
+// Muted slate, sand and clay: the numbers lead, not the colour.
+const SWATCH = {
   Protein: "var(--color-bento-protein)",
   Carbs: "var(--color-bento-carbs)",
   Fat: "var(--color-bento-fat)",
 } as const;
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-
-type Macro = { name: keyof typeof BENTO; grams: number; share: number };
 
 export type MacroGoals = { protein: number; carbs: number; fat: number; own: boolean };
 
-/** Calories on an outlined card, then one tile per macro sized by its share. */
+/** Calories and their share of the day, then one tile per macro. */
 export function MacroBento({
   unit,
   calories,
@@ -75,109 +73,70 @@ export function MacroBento({
   note?: ReactNode;
   goals?: MacroGoals;
 }) {
+  const { budget } = useDayBudget();
   const share = macroPercents(protein, carbs, fat);
-  const macros: Macro[] = [
-    { name: "Protein", grams: protein, share: share.protein },
-    { name: "Carbs", grams: carbs, share: share.carbs },
-    { name: "Fat", grams: fat, share: share.fat },
-  ];
-  const [big, second, third] = [...macros].sort((a, b) => b.share - a.share);
-  const wide = clamp(big.share / 100, 0.46, 0.58);
-  const rest = second.share + third.share;
-  const upper = goals || rest === 0 ? 0.5 : clamp(second.share / rest, 0.43, 0.57);
-  const dailyCaption = goals ? (goals.own ? "of your daily goal" : "of a typical day") : undefined;
-  const bigCaption = goals ? "of your calories" : "of calories";
-  const ofDay = (m: Macro) => {
-    if (!goals) return m.share;
-    const g = m.name === "Protein" ? goals.protein : m.name === "Carbs" ? goals.carbs : goals.fat;
-    return g <= 0 ? 0 : Math.round((m.grams * 100) / g);
-  };
-  const spoken = (m: Macro) =>
-    `${m.name} ${m.grams} grams, ${!goals || m === big ? `${m.share} percent ${bigCaption}` : `${ofDay(m)} percent ${dailyCaption}`}`;
-  const label = `Nutrition per ${unit}: ${measure(calories, "kcal")}. ${macros.map(spoken).join(". ")}.`;
+  const calorieGoal = budget.personalised ? budget.calories.goal : 0;
+  const caption = goals ? (goals.own ? "of your daily goal" : "of a typical day") : "of macro calories";
+  const macros = (["Protein", "Carbs", "Fat"] as const).map((name) => {
+    const key = name.toLowerCase() as "protein" | "carbs" | "fat";
+    const grams = { protein, carbs, fat }[key];
+    const goal = goals?.[key] ?? 0;
+    return { name, grams, percent: goals ? (goal > 0 ? Math.round((grams * 100) / goal) : 0) : share[key] };
+  });
+  const label = `Nutrition per ${unit}: ${measure(calories, "kcal")}. ${macros
+    .map((m) => `${m.name} ${m.grams} grams, ${m.percent} percent ${caption}`)
+    .join(". ")}.`;
 
-  return (
-    <div data-testid="macro-bento" role="group" aria-label={label} className="flex flex-col gap-2">
-      <div className="rounded-[18px] border border-border-divider bg-white px-4 py-3.5">
-        <p aria-hidden className="flex flex-wrap items-baseline">
-          <span>
-            <span className="text-[1.75rem] type-row-figure leading-8 tracking-[-1.1px] tabular-nums text-primary">
-              {calories.toLocaleString("en-US")}
-            </span>
-            <span className="text-[0.8125rem] type-meta tracking-[-0.3px] text-text-secondary">
-              kcal
-            </span>
-          </span>
-          <span className="ml-2 text-[0.8125rem] type-meta tracking-[-0.3px] text-text-secondary">
-            per {unit}
-          </span>
-        </p>
-        {note && (
-          <div className="mt-1.5 text-[0.8125rem] type-meta tracking-[-0.3px] text-text-secondary">
-            {note}
-          </div>
-        )}
-      </div>
-      <div aria-hidden className={cn("flex gap-2", goals ? "h-44" : "h-36")}>
-        <div style={{ width: `calc((100% - 8px) * ${wide})` }}>
-          <BentoTile macro={big} share={big.share} caption={bigCaption} tall />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div style={{ height: `calc((${goals ? "176px" : "144px"} - 8px) * ${upper})` }}>
-            <BentoTile macro={second} share={ofDay(second)} caption={dailyCaption} />
-          </div>
-          <div className="min-h-0 flex-1">
-            <BentoTile macro={third} share={ofDay(third)} caption={dailyCaption} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function BentoTile({
-  macro,
-  share,
-  caption,
-  tall = false,
-}: {
-  macro: Macro;
-  share: number;
-  caption?: string;
-  tall?: boolean;
-}) {
   return (
     <div
-      data-testid={`bento-${macro.name.toLowerCase()}`}
-      className={cn(
-        "flex h-full flex-col overflow-hidden rounded-[18px] px-3.5",
-        tall ? "justify-end py-3.5" : "justify-center py-2",
-      )}
-      style={{ backgroundColor: BENTO[macro.name] }}
+      data-testid="macro-bento"
+      role="group"
+      aria-label={label}
+      className="min-w-0 overflow-hidden rounded-[20px] border border-border-divider bg-white"
     >
-      <span
-        className={cn(
-          "type-row-figure tabular-nums text-primary",
-          tall
-            ? "text-[1.75rem] leading-8 tracking-[-1.1px]"
-            : "text-[1.0625rem] leading-[21px] tracking-[-0.7px]",
+      <div aria-hidden className="flex flex-wrap items-end justify-between gap-2 px-4 pb-3.5 pt-4 sm:px-5">
+        <div>
+          <p className="text-xs type-meta text-text-secondary">Calories per {unit}</p>
+          <p className="mt-1 flex items-baseline gap-1 text-brand-navy">
+            <span className="text-[30px] type-display leading-tight tabular-nums tracking-[-1px]">
+              {calories.toLocaleString("en-US")}
+            </span>
+            <span className="text-sm type-meta text-text-secondary">kcal</span>
+          </p>
+        </div>
+        {calorieGoal > 0 && (
+          <p className="max-w-[9rem] text-right text-xs type-meta leading-4 text-text-secondary">
+            <strong className="block text-base type-item-title text-brand-navy">
+              {Math.round((calories * 100) / calorieGoal)}%
+            </strong>
+            of your daily goal
+          </p>
         )}
-      >
-        {share}%
-      </span>
-      {caption && (
-        <span className="text-[0.75rem] leading-4 type-meta tracking-[-0.3px] text-text-secondary">
-          {caption}
-        </span>
-      )}
-      <span
-        className={cn(
-          "text-[0.8125rem] type-item-title tracking-[-0.3px] text-text-primary",
-          tall && "mt-2",
-        )}
-      >
-        {macro.name} {measure(macro.grams, "g")}
-      </span>
+      </div>
+      <div className="border-t border-border-divider px-4 pb-4 pt-3 sm:px-5">
+        <p aria-hidden className="mb-2 text-sm type-item-title text-brand-navy">
+          Macronutrients
+        </p>
+        <div aria-hidden className="grid grid-cols-[repeat(auto-fit,minmax(86px,1fr))] gap-2">
+          {macros.map((m) => (
+            <div key={m.name} className="flex min-w-0 flex-col gap-1 rounded-xl bg-brand-warm-gray px-2.5 py-3">
+              <p className="flex items-center gap-1.5 text-xs type-item-title text-text-secondary">
+                <span
+                  className="size-2.5 shrink-0 rounded-full border border-border-default"
+                  style={{ backgroundColor: SWATCH[m.name] }}
+                />
+                {m.name}
+              </p>
+              <p className="text-xl type-section-title tabular-nums text-brand-navy">{m.grams}g</p>
+              <p className="text-[11px] type-meta leading-4 text-text-secondary">
+                <strong className="block text-xs type-item-title text-brand-navy">{m.percent}%</strong>
+                {caption}
+              </p>
+            </div>
+          ))}
+        </div>
+        {note && <div className="mt-3 text-xs type-meta leading-4 text-text-secondary">{note}</div>}
+      </div>
     </div>
   );
 }

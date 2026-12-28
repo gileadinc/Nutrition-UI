@@ -15,7 +15,7 @@ import {
   ProductCardImage,
   ProductCardTitle,
 } from "@/components/Cards/ProductCard";
-import { BudgetPills } from "@/components/Filters/BudgetPills";
+import { BudgetPills, FitsTodayPill, type FitFilter } from "@/components/Filters/BudgetPills";
 import { CountBadge } from "@/components/Filters/Filters";
 import { DESKTOP_CARD_GRID, SectionLink, cardColumnCount } from "@/components/Layout/Layout";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
@@ -50,7 +50,7 @@ const WORDMARKS: Record<string, string> = {
 export function SectionWordmark({ title }: { title: string }) {
   return WORDMARKS[title] ? (
     // eslint-disable-next-line @next/next/no-img-element -- small static wordmark
-    <img src={WORDMARKS[title]} alt={title} className="h-10 w-auto md:h-12" />
+    <img src={WORDMARKS[title]} alt={title} className="h-9 w-auto md:h-10" />
   ) : (
     <>{title}</>
   );
@@ -99,25 +99,22 @@ export function CatalogueHeader({
     "tap-44 relative flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus";
   const ring = "border border-border-divider bg-white text-brand-navy";
   return (
-    <header className="flex items-start gap-3">
-      <div className="min-w-0 flex-1">
-        <h1 className={cn(PAGE_TITLE, "break-words")}>
+    <header className="flex flex-wrap items-center gap-1.5 md:gap-3">
+      <div className="flex min-w-[64px] flex-1 flex-col md:flex-row md:items-center md:gap-4">
+        <h1 className={cn(PAGE_TITLE, "shrink-0 break-words")}>
           <SectionWordmark title={title} />
         </h1>
-        <p className={cn(META_TEXT, "mt-1 leading-4")}>
-          <span role="status" aria-live="polite">
-            {count} {countSuffix ? countSuffix(count) : `${noun}${count === 1 ? "" : "s"}`}
+        <p className={cn(META_TEXT, "min-w-0 leading-4")}>
+          <span role="status" aria-live="polite" aria-label={`${count} ${countSuffix ? countSuffix(count) : `${noun}${count === 1 ? "" : "s"}`}`}>
+            {count} {noun}
+            {count === 1 ? "" : "s"}
           </span>
-          <span className="hidden md:inline"> · {subtitle}</span>
+          <span className="sr-only"> · {subtitle}</span>
         </p>
       </div>
-      <div className="-mr-1.5 flex shrink-0 items-center gap-1.5">
+      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 md:gap-2">
         {actions}
-        <Link
-          to={searchTo}
-          aria-label={searchPlaceholder(count, noun)}
-          className={cn(circle, "md:hidden")}
-        >
+        <Link to={searchTo} aria-label={searchPlaceholder(count, noun)} className={cn(circle, "md:hidden")}>
           <span aria-hidden className={cn("flex size-8 items-center justify-center rounded-full", ring)}>
             <Icon name="search" size={16} />
           </span>
@@ -129,20 +126,24 @@ export function CatalogueHeader({
             aria-haspopup="dialog"
             aria-expanded={filtersOpen}
             aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : "Filters"}
-            className={cn(circle, "h-11 w-auto gap-1.5 rounded-xl bg-brand-navy px-2 text-white md:gap-2 md:px-3")}
+            className={cn(
+              circle,
+              "text-brand-navy md:h-11 md:w-auto md:gap-2 md:border md:bg-white md:px-4 md:hover:bg-brand-warm-gray",
+              activeCount > 0 ? "md:border-primary" : "md:border-border-default",
+            )}
           >
-            <span aria-hidden className="flex size-5 items-center justify-center">
+            <span aria-hidden className={cn("flex size-8 items-center justify-center rounded-full md:size-5 md:border-0 md:bg-transparent", ring)}>
               <Icon name="filterSliders" size={16} />
             </span>
-            <span className="text-[12px] type-button md:text-[13px]">Filters</span>
+            <span className="hidden text-[13px] type-button md:inline">Filters</span>
             {activeCount > 0 && (
-              <span aria-hidden>
+              <span aria-hidden className="absolute right-0.5 top-0.5 md:static">
                 <CountBadge count={activeCount} />
               </span>
             )}
           </button>
         )}
-        <Link to="/you" aria-label="My profile" className={circle}>
+        <Link to="/you" aria-label="My profile" className={cn(circle, "md:hidden")}>
           <MemberAvatar seed={avatarSeed} sizeClass="size-8" />
         </Link>
       </div>
@@ -154,14 +155,16 @@ export function CatalogueHeader({
 export function CatalogueTopBlock({
   children,
   trailing,
+  fitFilter,
 }: {
   children: ReactNode;
   trailing?: ReactNode;
+  fitFilter?: FitFilter;
 }) {
   return (
     <section data-testid="catalogue-top-block" aria-label="Browse and filter">
       {children}
-      <BudgetPills trailing={trailing} />
+      <BudgetPills trailing={trailing} fitFilter={fitFilter} />
     </section>
   );
 }
@@ -264,7 +267,9 @@ export function MealCategoryRail({
   selected,
   onSelect,
   countFor,
+  fitFilter,
 }: {
+  fitFilter?: FitFilter;
   selected: MealCategory | null;
   onSelect: (value: MealCategory | null) => void;
   countFor: (value: MealCategory | null) => number;
@@ -276,6 +281,7 @@ export function MealCategoryRail({
       data-testid="meal-category-rail"
       className="rail-scroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 pt-1.5 md:mx-0 md:px-0"
     >
+      {fitFilter && <FitsTodayPill filter={fitFilter} className="md:hidden" />}
       {RAIL.map(({ value, label, icon }) => {
         const count = countFor(value);
         const on = selected === value;
@@ -664,55 +670,43 @@ function OrderCards({
 
 /* ------------------------------------------------------- Restaurant cards */
 
-/** Image-led restaurant menu preview, sized like the Best picks cards. */
+/** A restaurant as a brand destination: its name, how many orders, and how far. */
 export function RestaurantCard({
   restaurant,
-  image,
-  featuredDish,
   distanceMi,
   hackCount,
   to,
 }: {
   restaurant: string;
-  image: string;
-  featuredDish: string;
   distanceMi?: number | null;
   hackCount: number;
   to: string;
 }) {
+  const known = distanceMi != null && Number.isFinite(distanceMi) && distanceMi >= 0;
   return (
-    <ProductCard data-slot="restaurant-card" className="h-full w-full min-w-0 rounded-[18px]">
+    <ProductCard data-slot="restaurant-card" className="h-full w-full min-w-0 rounded-2xl">
       <Link
         to={to}
-        className="flex min-w-0 flex-1 flex-col rounded-[18px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        className="flex min-w-0 flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
-        <ProductCardImage
-          src={image}
-          fit={image.startsWith("/img/") ? "contain" : "cover"}
-          sizes="(min-width: 768px) 320px, 256px"
-          className="aspect-[4/3] w-full"
-        />
-        <ProductCardContent className="gap-2.5 p-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <ProductCardContent className="gap-2.5 px-3 pb-0">
+          <div className="-mx-3 flex min-h-[64px] min-w-0 items-center gap-2 border-b border-border-divider px-3 py-3">
             {hasBrandMark(restaurant) && <BrandMark restaurant={restaurant} size="lg" />}
-            <div className="min-w-0 flex-1">
-              <ProductCardTitle className="line-clamp-none break-words text-base leading-5">
-                {restaurant}
-              </ProductCardTitle>
-              {distanceMi != null && Number.isFinite(distanceMi) && distanceMi >= 0 && (
-                <p className="mt-1 flex items-start gap-1 text-xs type-meta leading-4 text-text-secondary">
-                  <Icon name="location" size={14} className="shrink-0" />
-                  <span>{distanceMi} mi</span>
-                </p>
-              )}
-            </div>
+            <ProductCardTitle className="line-clamp-none min-w-0 break-words text-sm leading-[18px] text-brand-navy">
+              {restaurant}
+            </ProductCardTitle>
           </div>
-          <p className="break-words text-xs leading-4 text-text-secondary">
-            Featured dish: <span className="text-text-primary">{featuredDish}</span>
+          <p className="flex flex-wrap items-baseline gap-x-1 text-xs leading-5 text-text-secondary tabular-nums">
+            <span className="text-xl type-display leading-6 text-brand-navy">{hackCount}</span>
+            <span>{hackCount === 1 ? "Fast Hack" : "Fast Hacks"}</span>
           </p>
-          <span className="mt-auto flex min-h-11 items-center justify-between gap-2 border-t border-border-divider pt-2 text-sm type-button text-brand-navy">
-            View {hackCount} {hackCount === 1 ? "menu hack" : "menu hacks"}
-            <Icon name="chevronRight" size={18} color="currentColor" className="shrink-0" />
+          <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full bg-navy-soft px-1.5 py-1 text-[11px] leading-4 text-text-secondary">
+            <Icon name="location" size={12} className="shrink-0" />
+            <span>{known ? `${distanceMi} ${distanceMi === 1 ? "mile" : "miles"} away` : "Distance unavailable"}</span>
+          </span>
+          <span className="mt-auto flex min-h-11 items-center justify-between gap-1 border-t border-border-divider text-xs type-button text-brand-navy">
+            View menu hacks
+            <Icon name="chevronRight" size={14} color="currentColor" className="shrink-0" />
           </span>
         </ProductCardContent>
       </Link>
@@ -743,21 +737,16 @@ export function RestaurantsNearYou({
       )}
       <ul
         aria-label="Restaurant menu previews"
-        className={cn(
-          "rail-scroll -mx-5 mt-3 flex snap-x items-stretch gap-3 overflow-x-auto px-5 pb-6 md:mx-0 md:grid md:overflow-visible md:px-0 md:pb-2",
-          DESKTOP_CARD_GRID,
-        )}
+        className="rail-scroll -mx-5 mt-3 flex snap-x items-stretch gap-3 overflow-x-auto px-5 pb-6 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-2 xl:grid-cols-6"
         style={{ scrollPaddingInline: 20 }}
       >
         {first.map((h) => (
           <li
             key={h.brandName}
-            className="w-[clamp(208px,66vw,256px)] min-w-0 shrink-0 snap-start md:w-auto"
+            className="w-[176px] min-w-0 shrink-0 snap-start md:w-auto"
           >
             <RestaurantCard
               restaurant={h.brandName!}
-              image={h.image ?? ""}
-              featuredDish={h.title}
               distanceMi={h.distanceMi}
               hackCount={items.filter((x) => x.brandName === h.brandName).length}
               to={`/fast-hacks?${new URLSearchParams({ at: h.brandName! })}`}

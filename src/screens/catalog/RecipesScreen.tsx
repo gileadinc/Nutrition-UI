@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
-  QuickFilters,
   CategoryPills,
   CenteredShell,
   ChipGroup,
@@ -357,13 +356,15 @@ export function RecipesScreen() {
   const recommendedIds = (home.signedIn.data?.recommendations.recipes ?? []).map((r) => r.id);
   const myRecipes = session.isSignedIn ? mine : [];
 
+  const fitFilter = budget.personalised ? { active: cur.fitsToday, count: countWith({ fitsToday: true }), onChange: (on: boolean) => f.set("fits", on ? "1" : null) } : undefined;
+
   const hint = cur.fitsToday
     ? "Turn off “Fits what's left today” or allow more time to see more recipes."
     : "Remove a filter or pick another meal to see the full catalogue.";
 
   return (
     <PageContainer className="max-w-[1728px] max-md:pt-2">
-      <CatalogueTopBlock trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
+      <CatalogueTopBlock fitFilter={fitFilter} trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
         <CatalogueHeader
           title="CookThis!"
           subtitle="Delicious, healthy meals to hit your goals."
@@ -387,19 +388,10 @@ export function RecipesScreen() {
         />
       </CatalogueTopBlock>
       <MealCategoryRail
+        fitFilter={fitFilter}
         selected={cur.category as MealCategory | null}
         onSelect={(c) => f.set("meal", c)}
         countFor={(c) => countWith({ category: c })}
-      />
-      <QuickFilters
-        options={[
-          ...(budget.personalised
-            ? [{ label: "Fits what's left", selected: cur.fitsToday, count: countWith({ fitsToday: true }), onToggle: () => f.set("fits", cur.fitsToday ? null : "1") }]
-            : []),
-          { label: "500kcal or less", selected: cur.maxCalories === 500, count: countWith({ maxCalories: 500 }), onToggle: () => f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories) },
-          { label: "30g+ protein", selected: cur.minProtein === 30, count: countWith({ minProtein: 30 }), onToggle: () => f.setNumber("protein", cur.minProtein === 30 ? DEF.minProtein : 30, DEF.minProtein) },
-          { label: "Quick & easy", selected: cur.tags.includes(RECIPE_FILTER.quickEasy), count: countWith({ tags: [...cur.tags, RECIPE_FILTER.quickEasy] }), onToggle: () => f.toggle("tag", RECIPE_FILTER.quickEasy) },
-        ]}
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">

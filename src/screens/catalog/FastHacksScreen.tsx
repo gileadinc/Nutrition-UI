@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   AppliedFilters,
-  QuickFilters,
   CenteredShell,
   CheckList,
   ChipGroup,
@@ -316,13 +315,15 @@ export function FastHacksScreen() {
   const browsing = applied.length === 0 && cur.meal === null && sort === "recommended";
   const personalised = budget.personalised;
 
+  const fitFilter = budget.personalised ? { active: cur.fitsToday, count: countWith({ fitsToday: true }), onChange: (on: boolean) => f.set("fits", on ? "1" : null) } : undefined;
+
   const hint = cur.fitsToday
     ? "Turn off “Fits what's left today” to see more options."
     : "Remove a filter or pick another meal to see more options.";
 
   return (
     <PageContainer className="max-w-[1728px] max-md:pt-2">
-      <CatalogueTopBlock trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
+      <CatalogueTopBlock fitFilter={fitFilter} trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
         <CatalogueHeader
           title="HackThis!"
           subtitle="Real restaurant orders adjusted for your goal."
@@ -337,23 +338,10 @@ export function FastHacksScreen() {
         />
       </CatalogueTopBlock>
       <MealCategoryRail
+        fitFilter={fitFilter}
         selected={cur.meal as MealCategory | null}
         onSelect={(c) => f.set("meal", c)}
         countFor={(c) => countWith({ meal: c })}
-      />
-      <p className="mb-3 rounded-xl border border-border-divider bg-white px-3 py-2 text-[12px] leading-4 type-meta text-text-secondary">
-        <span className="type-item-title text-brand-navy">{place ?? "Near you"}</span> · Distances and wait times aren’t live.
-      </p>
-      <QuickFilters
-        options={[
-          ...(budget.personalised
-            ? [{ label: "Fits what's left", selected: cur.fitsToday, count: countWith({ fitsToday: true }), onToggle: () => f.set("fits", cur.fitsToday ? null : "1") }]
-            : []),
-          { label: "500kcal or less", selected: cur.maxCalories === 500, count: countWith({ maxCalories: 500 }), onToggle: () => f.setNumber("kcal", cur.maxCalories === 500 ? DEF.maxCalories : 500, DEF.maxCalories) },
-          { label: "30g+ protein", selected: cur.minProtein === 30, count: countWith({ minProtein: 30 }), onToggle: () => f.setNumber("protein", cur.minProtein === 30 ? DEF.minProtein : 30, DEF.minProtein) },
-          // As in the design. No hack carries a wait time yet, so it can't be switched on.
-          { label: "Wait ≤ 15min", selected: false, count: 0, onToggle: () => {} },
-        ]}
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">

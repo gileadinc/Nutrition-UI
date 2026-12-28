@@ -5,7 +5,6 @@ import {
   AllergenPanel,
   AllergenWarning,
   AskPills,
-  AsideSection,
   CenteredShell,
   DetailJumpSection,
   DetailPage,
@@ -18,7 +17,6 @@ import {
   IngredientsPanel,
   LimitedCheckNote,
   MacroBento,
-  MacroDonut,
   MedicalNote,
   MethodPanel,
   NutritionList,
@@ -261,13 +259,7 @@ export function RecipeDetailScreen() {
         next={isDesktop ? neighbour(1) : undefined}
         aside={
           isDesktop ? (
-            <AsideSection title="Where the Calories Come From">
-              <MacroDonut
-                macros={{ protein: r.protein, carbs: r.carbs, fat: r.fat }}
-                total={r.calories}
-                variant="detail"
-              />
-            </AsideSection>
+            <MacroBento unit="serving" calories={r.calories} protein={r.protein} carbs={r.carbs} fat={r.fat} />
           ) : (
             <>
               <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />

@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import {
   AllergenPanel,
   AskPills,
-  AsideSection,
   CenteredShell,
   CounterScript,
   DetailJumpSection,
@@ -18,7 +17,6 @@ import {
   HowItCompares,
   InfoTips,
   MacroBento,
-  MacroDonut,
   MedicalNote,
   PhoneSectionTitle,
   PrimaryButton,
@@ -176,13 +174,7 @@ export function HackDetailScreen() {
         aside={
           isDesktop ? (
             <>
-              <AsideSection title="Where the Calories Come From">
-                <MacroDonut
-                  macros={{ protein: h.protein, carbs: h.carbs, fat: h.fat }}
-                  total={h.calories}
-                  variant="detail"
-                />
-              </AsideSection>
+              <MacroBento unit="order" calories={h.calories} protein={h.protein} carbs={h.carbs} fat={h.fat} />
               {h.usual && h.calories > 0 && (
                 <HowItCompares
                   intro={`Your order against the usual one${h.restaurant ? ` at ${h.restaurant}` : ""}.`}
