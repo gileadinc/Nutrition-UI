@@ -20,6 +20,7 @@ export function ProfileLayout({
   asideLabel,
   children,
   footer,
+  wide,
 }: {
   title: string;
   subtitle?: string;
@@ -29,6 +30,8 @@ export function ProfileLayout({
   asideLabel?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Let the task use the full page, e.g. a row of cards or two form columns. */
+  wide?: boolean;
 }) {
   const back = useBack("/you");
   // forkthis-web `SettingsFrame`: one header (back, title, a line under it), the task held to a
@@ -36,7 +39,7 @@ export function ProfileLayout({
   // on a phone. `icon` is kept for callers but no longer draws a banner.
   void icon;
   const body = (
-    <div className="mx-auto w-full max-w-2xl xl:mx-0">
+    <div className={cn("mx-auto w-full xl:mx-0", wide ? "max-w-none" : "max-w-2xl")}>
       {children}
       {footer && (
         <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-border-default bg-brand-cream px-5 py-3 md:static md:mt-6 md:border-t-0 md:bg-transparent md:px-0 md:py-0">

@@ -44,7 +44,9 @@ export function GoalCards({
   labelledBy,
   describedBy,
   className,
+  compact,
 }: {
+  compact?: boolean;
   value: GoalChoice[];
   onChange: (next: GoalChoice[]) => void;
   labelledBy?: string;
@@ -83,7 +85,7 @@ export function GoalCards({
                 {g.description}
               </span>
             </span>
-            <span className="relative mx-1 mb-1 block min-h-28 flex-1 overflow-hidden rounded-xl md:min-h-40">
+            <span className={cn("relative mx-1 mb-1 block flex-1 overflow-hidden rounded-xl", compact ? "min-h-20 md:min-h-24" : "min-h-28 md:min-h-40")}>
               <AppImage src={g.image} alt="" priority sizes="(min-width: 1024px) 264px, 50vw" className="absolute inset-0 size-full object-cover object-bottom" />
             </span>
           </button>

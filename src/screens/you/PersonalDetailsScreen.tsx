@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { AppTextField, NameFields, validateFirstName } from "@/components/TextField";
 import { PrimaryButton } from "@/components/Button";
-import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
+import { ProfileLayout } from "@/components/Track/ProfileParts";
 import {
   ageFromDob,
   calorieTarget,
@@ -105,9 +105,9 @@ function Delta({
 }) {
   const changed = from !== null && to !== null && format(from) !== format(to);
   return (
-    <div className="flex items-baseline gap-2 py-2.5">
+    <div className="flex min-w-0 items-baseline gap-2 min-[360px]:flex-col min-[360px]:items-start min-[360px]:gap-1">
       <dt className="min-w-0 flex-1 type-meta text-[13px] text-text-secondary">{label}</dt>
-      <dd className="type-meta text-right text-[13px] tabular-nums text-text-primary">
+      <dd className="type-meta min-w-0 break-words text-[13px] tabular-nums text-text-primary">
         {to === null ? (
           <span className="text-text-secondary">—</span>
         ) : (
@@ -180,14 +180,9 @@ function Editor({
   };
 
   const aside = (
-    <section className="panel p-5">
-      <h2 className="text-[15px] type-section-title tracking-[-0.5px] text-brand-navy">
-        What This Changes
-      </h2>
-      <p className="mt-1 type-meta text-[13px] leading-5 text-text-secondary">
-        Updates as you type. Nothing is saved until you press Save.
-      </p>
-      <dl className="mt-3 divide-y divide-border-divider">
+    <section className="rounded-2xl border border-border-default bg-white p-3 md:p-4">
+      <h2 className="text-base type-section-title text-brand-navy">What This Changes</h2>
+      <dl className="mt-2 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3 min-[360px]:gap-3">
         <Delta label="Calorie Target" unit="kcal/day" from={before.target} to={after.target} />
         <Delta label="TDEE" unit="kcal/day" from={before.tdee} to={after.tdee} />
         <Delta label="BMI" from={before.bmi} to={after.bmi} format={(n) => n.toFixed(1)} />
@@ -203,9 +198,8 @@ function Editor({
   return (
     <ProfileLayout
       title="Personal Details"
-      subtitle="Your name, contact and the body details your targets use."
-      aside={aside}
-      asideLabel="What This Changes"
+      wide
+      subtitle="Manage your profile details."
       footer={
         <div className="flex items-center gap-3">
           <p role="status" className="min-w-0 flex-1 type-meta text-[13px] text-text-secondary">
@@ -223,78 +217,59 @@ function Editor({
     >
       <form
         noValidate
+        className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start lg:gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (dirty && !busy) void save();
         }}
       >
-        <FormSection title="Name">
+        <section aria-label="Personal information">
+          <h2 className="mb-3 text-base type-section-title text-brand-navy">Personal information</h2>
           <div className="flex flex-col gap-3">
             <NameFields
-              value={{
-                firstName: form.firstName,
-                middleName: form.middleName,
-                lastName: form.lastName,
-              }}
+              labelAbove
+              lastBeside
+              value={{ firstName: form.firstName, middleName: form.middleName, lastName: form.lastName }}
               onChange={(v) => set(v)}
               error={errors.firstName}
+              contactField={
+                <AppTextField
+                  labelAbove
+                  label="Email"
+                  type="email"
+                  autoComplete="email"
+                  value={profile.email ?? ""}
+                  hint="Your sign-in email can't be changed here."
+                  onChange={() => {}}
+                />
+              }
             />
           </div>
-        </FormSection>
-        <FormSection title="Contact">
-          <AppTextField
-            label="Email"
-            type="email"
-            autoComplete="email"
-            value={profile.email ?? ""}
-            hint="Your sign-in email can't be changed here."
-            onChange={() => {}}
-          />
-        </FormSection>
-        <FormSection
-          title="Body"
-          description="Used for your calorie target, TDEE and BMI. Never shared."
-        >
-          <div className="flex flex-col gap-3">
-            <AppTextField
-              label="Date of birth"
-              placeholder="MM/DD/YYYY"
-              autoComplete="bday"
-              value={form.dob}
-              error={errors.dob}
-              onChange={(dob) => set({ dob })}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <AppTextField
-                label="Height (ft)"
-                type="number"
-                placeholder="5"
-                value={form.feet}
-                onChange={(feet) => set({ feet })}
-              />
-              <AppTextField
-                label="Height (in)"
-                type="number"
-                placeholder="7"
-                value={form.inches}
-                onChange={(inches) => set({ inches })}
-              />
+        </section>
+        <div className="flex min-w-0 flex-col gap-4">
+          <section aria-label="Body">
+            <h2 className="text-base type-section-title text-brand-navy">Body</h2>
+            <p className="mb-3 type-meta text-[13px] text-text-secondary">
+              Private details used for your target, TDEE and BMI.
+            </p>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 items-start gap-3 min-[360px]:grid-cols-2">
+                <AppTextField labelAbove label="Date of birth" placeholder="MM/DD/YYYY" autoComplete="bday" value={form.dob} error={errors.dob} onChange={(dob) => set({ dob })} />
+                <AppTextField labelAbove label="Weight (lb)" type="number" value={form.pounds} error={errors.weight} onChange={(pounds) => set({ pounds })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <AppTextField labelAbove label="Height (ft)" type="number" value={form.feet} onChange={(feet) => set({ feet })} />
+                <AppTextField labelAbove label="Height (in)" type="number" value={form.inches} onChange={(inches) => set({ inches })} />
+              </div>
+              {errors.height && (
+                <p role="alert" className="-mt-1 text-xs type-meta text-error-red">
+                  {errors.height}
+                </p>
+              )}
             </div>
-            {errors.height && (
-              <p role="alert" className="-mt-1 text-xs type-meta text-error-red">
-                {errors.height}
-              </p>
-            )}
-            <AppTextField
-              label="Weight (lb)"
-              type="number"
-              placeholder="165"
-              value={form.pounds}
-              error={errors.weight}
-              onChange={(pounds) => set({ pounds })}
-            />
-          </div>
-        </FormSection>
+          </section>
+          {aside}
+        </div>
       </form>
     </ProfileLayout>
   );

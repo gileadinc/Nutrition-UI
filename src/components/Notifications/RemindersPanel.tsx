@@ -5,20 +5,21 @@ import { getErrorMessage, profileApi, type NotificationPrefs } from "@/lib/api";
 import { toast, useAppSession, useProfile } from "@/lib/store";
 import { toggleTopic, useReminders, type MutableTopic } from "@/lib/store/reminders";
 import { cn } from "@/lib/utils";
+import { Icon, type IconName } from "@/components/Icon";
 
 /** Account switches are saved to preferences; topic switches filter this browser's inbox. */
 type Row =
-  | { label: string; pref: keyof NotificationPrefs }
-  | { label: string; topic: MutableTopic }
-  | { label: string; unavailable: true };
+  | { label: string; icon: IconName; hint: string; pref: keyof NotificationPrefs }
+  | { label: string; icon: IconName; hint: string; topic: MutableTopic }
+  | { label: string; icon: IconName; hint: string; unavailable: true };
 
 const ROWS: Row[] = [
-  { label: "Meal reminders", pref: "mealReminders" },
-  { label: "Hydration nudges", topic: "hydration" },
-  { label: "Medication reminders", topic: "medication" },
-  { label: "Weekly summary", unavailable: true },
-  { label: "Goal updates", pref: "goalUpdates" },
-  { label: "Product updates", pref: "productUpdates" },
+  { label: "Meal reminders", icon: "forkSpoon", hint: "Reminders to log meals at the times you choose.", pref: "mealReminders" },
+  { label: "Hydration nudges", icon: "droplet", hint: "Water reminders and updates on your recorded goal.", topic: "hydration" },
+  { label: "Medication reminders", icon: "medication", hint: "Review scheduled doses when they are due.", topic: "medication" },
+  { label: "Weekly summary", icon: "calendar", hint: "Weekly summaries are not available yet.", unavailable: true },
+  { label: "Goal updates", icon: "target", hint: "Progress against your daily goals.", pref: "goalUpdates" },
+  { label: "Product updates", icon: "sparkles", hint: "What’s new in ForkThis.", pref: "productUpdates" },
 ];
 
 /** The in-app reminder switches (forkthis-web `RemindersPanel`). */
@@ -74,19 +75,20 @@ export function RemindersPanel() {
               }}
               className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left text-sm type-item-title text-text-primary focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default"
             >
+              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-navy-soft text-brand-navy">
+                <Icon name={row.icon} size={18} color="currentColor" />
+              </span>
               <span className="min-w-0 flex-1">
                 {row.label}
-                {(unavailable || !isSignedIn) && (
-                  <span className="mt-0.5 block text-xs type-meta text-text-secondary">
-                    {unavailable ? "Not available yet" : "Create an account to turn this on"}
-                  </span>
-                )}
+                <span className="mt-0.5 block text-xs type-meta text-text-secondary">
+                  {!unavailable && !isSignedIn ? "Create an account to turn this on" : row.hint}
+                </span>
               </span>
               <span
                 aria-hidden
                 className={cn(
                   "mr-1 flex h-8 w-[52px] shrink-0 items-center rounded-full px-1 transition-colors motion-reduce:transition-none",
-                  on ? "justify-end bg-brand-navy" : "bg-border-default",
+                  on ? "justify-end bg-accent" : "bg-border-default",
                   !available && "opacity-60",
                 )}
               >

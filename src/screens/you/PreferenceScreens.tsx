@@ -6,6 +6,7 @@ import { GoalCards, OptionRadioGroup, type GoalChoice } from "@/components/Onboa
 import { goalKeyFor, type GoalCardId } from "@/components/Quiz/quizData";
 import type { IconName } from "@/components/Icon";
 import { getErrorMessage } from "@/lib/api";
+import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { useNavigate } from "@/lib/nav";
 import { ACTIVITY_HINT, ACTIVITY_KEYS, ACTIVITY_LABEL, type ActivityKey } from "@/lib/nutrition";
 import { toast, useProfile } from "@/lib/store";
@@ -66,69 +67,51 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
     icon: ACTIVITY_ICON[k],
   }));
 
+  const count = isGoal ? currentGoals.length : 0;
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] w-full max-w-[55.25rem] flex-col px-5 pb-11 md:px-8">
-      <div className="flex flex-1 items-center py-8 lg:pb-0 lg:pt-28">
-        <section className="w-full">
-          <p className="text-[0.8125rem] type-eyebrow tracking-[0.06em] text-eyebrow">
-            {isGoal ? "Your goal" : "Your week"}
+    <ProfileLayout
+      wide
+      title={isGoal ? "Goals" : "Activity Level"}
+      subtitle={isGoal ? "Select all goals that apply." : "Pick the level that best describes your typical week."}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3 md:border-t md:border-border-divider md:pt-4">
+          <p className="min-w-0 flex-1 text-sm type-meta text-text-secondary">
+            {isGoal ? "Goals update your daily plan." : "Changes apply when you save."}
           </p>
-          <h1
-            id={uid}
-            className="mt-2 text-[32px] type-display leading-[36.8px] tracking-[-0.8px] text-brand-navy"
-          >
-            {isGoal ? "What's your main goal?" : "How active are you right now?"}
-          </h1>
-          <p
-            id={`${uid}-description`}
-            className="mt-3 max-w-[34rem] text-base type-body leading-6 text-text-secondary"
-          >
-            {isGoal ? (
-              <>
-                It decides whether your daily target leans toward a deficit, a surplus or
-                maintenance.
-                <br />
-                Click all that apply
-              </>
-            ) : (
-              "Activity multiplies your baseline. Pick a typical week, not your best one."
-            )}
-          </p>
-          {isGoal ? (
-            <GoalCards
-              value={currentGoals}
-              onChange={setGoals}
-              labelledBy={uid}
-              describedBy={`${uid}-description`}
-              className="mt-8"
-            />
-          ) : (
-            <OptionRadioGroup
-              options={options}
-              value={currentActivity}
-              onChange={setActivity}
-              labelledBy={uid}
-              describedBy={`${uid}-description`}
-              className="mt-6 sm:grid sm:grid-cols-2 [&_button]:min-h-[110px]"
-            />
-          )}
-        </section>
+          <PrimaryButton
+            label={busy ? "Saving..." : "Save changes"}
+            onPress={() => void save()}
+            disabled={busy || (isGoal ? count === 0 : !currentActivity)}
+            size="medium"
+            className="w-auto px-5 md:min-w-44"
+          />
+        </div>
+      }
+    >
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 id={uid} className="text-base type-section-title text-brand-navy">
+          {isGoal ? "What's your main goal?" : "How active are you right now?"}
+        </h2>
+        <span className="text-xs type-meta text-text-secondary">
+          {isGoal ? `${count} selected` : "Choose one"}
+        </span>
       </div>
-      <footer className="flex items-center gap-3 pt-4">
-        <button
-          type="button"
-          className="min-h-14 rounded-full px-2 type-button-secondary text-primary"
-          onClick={() => navigate("/you")}
-        >
-          Back
-        </button>
-        <PrimaryButton
-          label={busy ? "Saving..." : "Save changes"}
-          onPress={() => void save()}
-          disabled={busy || (isGoal ? currentGoals.length === 0 : !currentActivity)}
-          className="ml-auto max-w-60"
+      {isGoal ? (
+        <GoalCards compact value={currentGoals} onChange={setGoals} labelledBy={uid} className="lg:grid-cols-4" />
+      ) : (
+        <OptionRadioGroup
+          options={options}
+          value={currentActivity}
+          onChange={setActivity}
+          labelledBy={uid}
+          className="sm:grid sm:grid-cols-2 [&_button]:min-h-[96px]"
         />
-      </footer>
-    </div>
+      )}
+      {!isGoal && (
+        <p className="mt-4 rounded-xl bg-navy-soft p-3 text-[0.8125rem] type-meta text-brand-navy">
+          Activity contributes to your daily energy target. You can update it whenever your routine changes.
+        </p>
+      )}
+    </ProfileLayout>
   );
 }

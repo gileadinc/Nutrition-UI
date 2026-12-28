@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { AppTextField } from "./AppTextField";
 
 export interface NameValue {
@@ -20,15 +21,21 @@ export function NameFields({
   onChange,
   error,
   lastBeside = false,
+  labelAbove = false,
+  contactField,
 }: {
   value: NameValue;
   onChange: (next: NameValue) => void;
   error?: string | null;
   /** Sign up: first and last share a row, the optional middle name follows. */
   lastBeside?: boolean;
+  labelAbove?: boolean;
+  /** Shares the second row with the middle name (with `lastBeside`). */
+  contactField?: ReactNode;
 }) {
   const first = (
     <AppTextField
+      labelAbove={labelAbove}
       label="First name"
       autoComplete="given-name"
       value={value.firstName}
@@ -38,6 +45,7 @@ export function NameFields({
   );
   const middle = (
     <AppTextField
+      labelAbove={labelAbove}
       label={lastBeside ? "Middle name (optional)" : "Middle name or initials"}
       placeholder="Optional"
       autoComplete="additional-name"
@@ -47,6 +55,7 @@ export function NameFields({
   );
   const last = (
     <AppTextField
+      labelAbove={labelAbove}
       label="Last name"
       placeholder="Optional"
       autoComplete="family-name"
@@ -60,7 +69,14 @@ export function NameFields({
         {first}
         {last}
       </div>
-      {middle}
+      {contactField ? (
+        <div className="grid grid-cols-2 items-start gap-3">
+          {middle}
+          {contactField}
+        </div>
+      ) : (
+        middle
+      )}
     </>
   ) : (
     <>

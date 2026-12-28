@@ -153,6 +153,7 @@ export function CustomReminders() {
   const [mode, setMode] = useState<Mode>("Every day");
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [dates, setDates] = useState<string[]>([]);
+  const [adjusting, setAdjusting] = useState(false);
   const ready = mode === "Every day" || (mode === "Weekdays" ? days.length > 0 : dates.length > 0);
   const repeat = mode === "Weekdays" ? { days: [...days].sort() } : mode === "Dates" ? { dates } : {};
   const summary = ready
@@ -212,8 +213,7 @@ export function CustomReminders() {
 
           <fieldset>
             <legend className="mb-2.5 text-sm type-item-title text-text-primary">What Time?</legend>
-            <TimePicker value={time} onChange={setTime} />
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {KINDS[kind].presets.map(([name, preset]) => (
                 <button
                   key={name}
@@ -227,6 +227,22 @@ export function CustomReminders() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              aria-expanded={adjusting}
+              onClick={() => setAdjusting((v) => !v)}
+              className="mt-2.5 flex min-h-12 w-full items-center gap-2 rounded-xl border border-border-default bg-white px-3 text-sm type-item-title text-brand-navy"
+            >
+              <Icon name="history" size={16} color="currentColor" />
+              <span className="min-w-0 flex-1 text-left tabular-nums">{clockLabel(time)}</span>
+              <span className="text-xs type-meta text-text-secondary">Adjust time</span>
+              <Icon name={adjusting ? "arrowUpSmall" : "arrowDownSmall"} size={16} color="currentColor" />
+            </button>
+            {adjusting && (
+              <div className="mt-2.5">
+                <TimePicker value={time} onChange={setTime} />
+              </div>
+            )}
           </fieldset>
 
           <fieldset>
