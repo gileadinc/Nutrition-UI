@@ -210,15 +210,18 @@ export function AnalyticsFilters({
   days,
   onChange,
   resources,
+  periodFirst = false,
 }: {
   days: RangeDays;
   onChange: (d: RangeDays) => void;
   resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[];
+  /** The handoff's Overview puts the period ahead of Filters; the other pages don't. */
+  periodFirst?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap items-start gap-2">
-      <div className="mt-3">
+      <div className={cn("mt-3", periodFirst && "order-last")}>
         <Button variant="secondary" icon="filterSliders" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           Filters
         </Button>

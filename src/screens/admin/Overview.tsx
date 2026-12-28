@@ -359,7 +359,7 @@ export function OverviewScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="[&_div]:mt-0">
-            <AnalyticsFilters days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
+            <AnalyticsFilters periodFirst days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
           </div>
         </div>
       </div>

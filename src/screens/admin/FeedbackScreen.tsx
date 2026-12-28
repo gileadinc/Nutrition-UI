@@ -19,12 +19,38 @@ const CATEGORY: Record<FeedbackCategory, { label: string; bar: string }> = {
 const CATEGORIES = Object.keys(CATEGORY) as FeedbackCategory[];
 const STATUS: Record<FeedbackStatus, string> = { new: "New", reviewed: "Reviewed", followed_up: "Followed up", closed: "Closed" };
 const STATUSES = Object.keys(STATUS) as FeedbackStatus[];
+const STATUS_TONE: Record<FeedbackStatus, string> = {
+  new: "bg-primary-soft text-primary",
+  reviewed: "bg-accent-soft text-accent-ink",
+  followed_up: "bg-positive text-positive-ink",
+  closed: "bg-background-warm text-text-secondary",
+};
+const CATEGORY_TONE: Record<FeedbackCategory, string> = {
+  bug: "bg-accent-soft text-accent-ink",
+  idea: "bg-primary-soft text-primary",
+  content: "bg-navy-soft text-brand-navy",
+  praise: "bg-positive text-positive-ink",
+  other: "bg-positive text-positive-ink",
+};
 const PLATFORMS = ["Mobile (Flutter)", "Web"] as const;
 type Platform = (typeof PLATFORMS)[number];
 const platformOf = (item: Feedback): Platform => (item.platform === "web" ? "Web" : "Mobile (Flutter)");
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const PANEL = "rounded-2xl border border-border-default bg-white";
+
+function StatusPill({ status }: { status: FeedbackStatus }) {
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold", STATUS_TONE[status])}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {STATUS[status]}
+    </span>
+  );
+}
+
+function CategoryPill({ category }: { category: FeedbackCategory }) {
+  return <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold", CATEGORY_TONE[category])}>{CATEGORY[category]?.label}</span>;
+}
 
 function MetricCard({
   icon,
@@ -81,9 +107,7 @@ function Detail({ item, onChanged }: { item: Feedback; onChanged: () => void }) 
   }
 
   const facts = [
-    CATEGORY[item.category]?.label,
-    platformOf(item),
-    day(item.createdAt),
+    `Received ${day(item.createdAt)}`,
     item.rating ? `${item.rating} of 5` : null,
     item.screen ? `Screen: ${item.screen}` : null,
     item.appVersion ? `Version ${item.appVersion}` : null,
@@ -92,13 +116,21 @@ function Detail({ item, onChanged }: { item: Feedback; onChanged: () => void }) 
 
   return (
     <>
-      <p className="text-[12px] font-semibold text-primary">{STATUS[item.status]}</p>
-      <p className="mt-1 text-[11px] text-text-secondary">{facts.join(" · ")}</p>
-      <p className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border-default p-4 text-[13px] leading-relaxed text-text-primary">{item.message}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">{facts.join(" · ")}</span>
+        <StatusPill status={item.status} />
+      </div>
+      <h2 className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.025em] text-brand-navy">{CATEGORY[item.category]?.label} feedback</h2>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <CategoryPill category={item.category} />
+        <span className="rounded-md border border-border-default px-2 py-0.5 text-[11px] font-medium text-text-secondary">{platformOf(item)}</span>
+      </div>
+      <h3 className="mt-5 text-[13px] font-semibold text-text-primary">Message</h3>
+      <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-border-default p-4 text-[13px] leading-relaxed text-text-primary">{item.message}</p>
       <p className="mt-3 break-words text-[12px] text-text-secondary">
         {consent ? `May be contacted: ${[contactEmail, contactPhone].filter(Boolean).join(", ")}` : "Did not agree to be contacted."}
       </p>
-      <div className="mt-4 border-t border-border-divider pt-4">
+      <div className="mt-5 border-t border-border-divider pt-4">
         <h3 className="mb-2 text-[13px] font-semibold text-text-primary">Status</h3>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Set status">
           {STATUSES.map((value) => (
@@ -154,6 +186,13 @@ export function FeedbackScreen() {
   );
   // The detail always belongs to the visible list.
   const selected = filtered.find((i) => i.feedbackId === selectedId) ?? filtered[0];
+  const clearFilters = () => {
+    setQuery("");
+    setCategory("All");
+    setPlatform("All");
+    setStatus("All");
+    setContactOnly(false);
+  };
   const count = (s: FeedbackStatus) => items.filter((i) => i.status === s).length;
 
   const header = (
@@ -292,7 +331,14 @@ export function FeedbackScreen() {
             <EmptyState
               icon="shareEmail"
               title={items.length ? "No matching items" : "No feedback here yet"}
-              description={items.length ? "Try a different search or filter." : "Feedback sent from the app will appear here."}
+              description={items.length ? "Try a different search or clear your filters." : "Feedback sent from the app will appear here."}
+              actions={
+                items.length ? (
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <ul className="divide-y divide-border-divider" aria-label="Feedback list">
@@ -302,17 +348,26 @@ export function FeedbackScreen() {
                     type="button"
                     aria-pressed={item === selected}
                     onClick={() => setSelectedId(item.feedbackId)}
-                    className={cn("flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left hover:bg-background-warm", item === selected && "bg-background-warm")}
+                    className={cn(
+                      "relative flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-background-warm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
+                      item === selected && "bg-background-warm",
+                    )}
                   >
+                    {item === selected && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary" />}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] text-text-secondary">
-                        {CATEGORY[item.category]?.label} · {platformOf(item)} · {day(item.createdAt)}
+                      <span className="mb-1 flex flex-wrap items-center gap-1.5">
+                        <CategoryPill category={item.category} />
+                        <span className="text-[11px] text-text-secondary">{platformOf(item)}</span>
+                      </span>
+                      <span className="block truncate text-[13px] font-semibold leading-snug text-text-primary">{item.message}</span>
+                      <span className="mt-0.5 block text-[12px] text-text-secondary">
+                        {day(item.createdAt)}
                         {item.rating ? ` · ${item.rating} of 5` : ""}
                         {item.followUp.consent ? " · Can contact" : ""}
                       </span>
-                      <span className="mt-0.5 block truncate text-[13px] font-semibold text-text-primary">{item.message}</span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-primary-soft px-2 py-1 text-[11px] font-semibold text-primary">{STATUS[item.status]}</span>
+                    <StatusPill status={item.status} />
+                    <Icon name="chevronRight" size={15} className="mt-1 hidden shrink-0 text-text-secondary sm:block" />
                   </button>
                 </li>
               ))}

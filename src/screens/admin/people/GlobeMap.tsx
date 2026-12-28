@@ -16,7 +16,8 @@ export interface GlobePoint {
  * Active people by country on a 3D globe. The library is loaded only when the map is shown, and
  * the tiles come from OpenFreeMap; if either fails, the ranked list beside it still has the numbers.
  */
-export function GlobeMap({ points }: { points: GlobePoint[] }) {
+export function GlobeMap({ points, focus }: { points: GlobePoint[]; focus?: string }) {
+  const flyTo = useRef<(center: [number, number]) => void>(() => {});
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -37,6 +38,7 @@ export function GlobeMap({ points }: { points: GlobePoint[] }) {
           cooperativeGestures: true,
         });
         remove = () => map.remove();
+        flyTo.current = (center) => map.flyTo({ center, zoom: 2.2 });
         map.addControl(new NavigationControl(), "top-right");
         map.on("style.load", () => map.setProjection({ type: "globe" }));
         map.on("load", () => setState("ready"));
@@ -65,6 +67,11 @@ export function GlobeMap({ points }: { points: GlobePoint[] }) {
       remove();
     };
   }, [points]);
+
+  useEffect(() => {
+    const at = focus ? CENTROIDS[focus.toUpperCase()] : undefined;
+    if (at) flyTo.current(at);
+  }, [focus]);
 
   return (
     <div role="region" aria-label="3D globe of active people by country" className="relative h-[320px] overflow-hidden rounded-xl border border-border-default bg-[var(--admin-icon-well)]">

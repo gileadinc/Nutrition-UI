@@ -31,7 +31,7 @@ import {
   UserIcon, UserAdd01Icon, UserCircleIcon, ViewOffIcon,
   VolumeHighIcon, WalkingIcon, WeightScaleIcon, WhatsappIcon,
   WifiOff01Icon, WorkoutRunIcon, CloudUploadIcon, Bug01Icon,
-  Alert02Icon, HelpCircleIcon,
+  Alert02Icon, Lifebuoy01Icon,
   Home09Icon,
   UserGroupIcon,
   ChartBarBigIcon,
@@ -206,7 +206,7 @@ export const ICONS = {
   cloudUpload: CloudUploadIcon,
   bug: Bug01Icon,
   warningTriangle: Alert02Icon,
-  lifebuoy: HelpCircleIcon,
+  lifebuoy: Lifebuoy01Icon,
   tabHack: Hamburger02Icon,
   personRunning: WorkoutRunIcon,
 } as const satisfies Record<string, IconSvgElement>;

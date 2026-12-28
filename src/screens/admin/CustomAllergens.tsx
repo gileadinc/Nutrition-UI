@@ -4,9 +4,8 @@ import { useState, type FormEvent } from "react";
 import { adminChecksApi, getErrorMessage } from "@/lib/api";
 import { Dialog } from "@/components/Collections";
 import { useApiResource } from "@/lib/hooks";
-import { cn } from "@/lib/utils";
 import { Button, Field, Input } from "./primitives";
-import { CARD, Loading } from "./ui";
+import { Loading, SETTINGS_PANEL, SETTINGS_TITLE } from "./ui";
 
 /** Extra allergen names the team keeps track of, saved on the server for every admin. */
 export function CustomAllergens() {
@@ -38,8 +37,8 @@ export function CustomAllergens() {
   }
 
   return (
-    <section id="allergens" aria-labelledby="allergens-title" className={cn(CARD, "scroll-mt-4")}>
-      <h2 id="allergens-title" className="text-[15px] type-display text-brand-navy">
+    <section id="allergens" aria-labelledby="allergens-title" className={SETTINGS_PANEL}>
+      <h2 id="allergens-title" className={SETTINGS_TITLE}>
         Custom allergens
       </h2>
       <p className="text-xs text-text-secondary">Names your team watches for. They don’t change what the app shows.</p>

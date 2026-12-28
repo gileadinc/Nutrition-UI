@@ -270,14 +270,14 @@ export function ReviewScreen() {
               </Button>
             )}
           </div>
-          <ul className="flex flex-col gap-2">
+          <ul className={cn(CARD, "divide-y divide-border-divider overflow-hidden p-0")}>
             {visible.map((e, i) => {
               const age = ageTag(e.waitingDays);
               const img = e.item.imageUrl || placeholderFor(library, e.kind, e.item.id)?.src;
               return (
                 <li
                   key={key(e)}
-                  className={cn(CARD, "flex items-center gap-4 p-3", i === cur && "ring-2 ring-focus/30")}
+                  className={cn("flex items-center gap-4 px-4 py-3", i === cur && "bg-background-warm ring-2 ring-inset ring-focus/30")}
                   onMouseEnter={() => setCursor(i)}
                 >
                   <input
@@ -294,9 +294,9 @@ export function ReviewScreen() {
                     }
                   />
                   {img ? (
-                    <AppImage src={img} alt="" className="size-14 shrink-0 rounded-full object-cover" />
+                    <AppImage src={img} alt="" className="h-14 w-[76px] shrink-0 rounded-xl object-cover" />
                   ) : (
-                    <span className="grid size-14 shrink-0 place-items-center rounded-full bg-navy-soft text-text-secondary">
+                    <span className="grid h-14 w-[76px] shrink-0 place-items-center rounded-xl bg-navy-soft text-text-secondary">
                       <Icon name="image" size={16} />
                     </span>
                   )}

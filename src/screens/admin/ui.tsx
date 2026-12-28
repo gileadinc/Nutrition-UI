@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 export const CARD =
   "rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_4px_16px_rgba(16,24,40,0.05)]";
+/** Settings' bordered card and its heading (the handoff's Settings panels). */
+export const SETTINGS_PANEL = "rounded-2xl border border-border-default bg-white p-5 sm:p-6 scroll-mt-4";
+export const SETTINGS_TITLE = "text-lg font-bold tracking-tight text-text-primary";
 export const PILL =
   "inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-white px-3 text-xs text-text-primary disabled:opacity-50";
 export const BTN_DARK =
@@ -56,8 +59,8 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl type-display text-brand-navy">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-xl text-xs text-text-secondary">{subtitle}</p>}
+        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[68ch] text-[13px] leading-relaxed text-text-secondary">{subtitle}</p>}
         {children}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

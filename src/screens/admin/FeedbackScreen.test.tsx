@@ -78,10 +78,21 @@ describe("admin feedback", { timeout: 20000 }, () => {
     render(<FeedbackScreen />);
     await screen.findByRole("list", { name: "Feedback list" });
 
-    expect(detail().getByText(/Dec 20, 2026/)).toHaveTextContent("Problem · Web · Dec 20, 2026 · 2 of 5");
+    expect(detail().getByText(/Dec 20, 2026/)).toHaveTextContent("Received Dec 20, 2026 · 2 of 5");
+    expect(detail().getByRole("heading", { name: "Problem feedback" })).toBeInTheDocument();
     expect(detail().getByText("Did not agree to be contacted.")).toBeInTheDocument();
     expect(screen.queryByText(/private@example\.com/)).not.toBeInTheDocument();
     expect(detail().getByRole("button", { name: "Followed up" })).toBeDisabled();
+  });
+
+  it("can clear filters that match nothing", async () => {
+    vi.spyOn(feedbackApi, "adminList").mockResolvedValue([item()]);
+    const user = userEvent.setup();
+    render(<FeedbackScreen />);
+
+    await user.type(await screen.findByRole("searchbox"), "zzz");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("list", { name: "Feedback list" })).toHaveTextContent("The timer stops");
   });
 
   it("shows contact details and allows follow-up with consent", async () => {

@@ -114,7 +114,6 @@ function ForkStudio() {
       ) : (
         <PageHeader
           title="Content"
-          subtitle="Recipes and Fast Hacks: create, edit, photograph and send them for review."
           actions={
             <>
               {TOOLBAR.slice(0, 1).map((t) => (
@@ -133,18 +132,24 @@ function ForkStudio() {
               <button type="button" onClick={() => setModal("keys")} className={pill}>
                 <Icon name="lock" size={15} /> API keys
               </button>
-              <button type="button" onClick={() => update({ view: "checks", for: null })} className={pill}>
-                <Icon name="shield" size={15} /> Allergens &amp; steps
-              </button>
-              <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={pill}>
-                <Icon name="restaurant" size={15} /> Restaurants &amp; menu items
-              </Link>
               <Button icon="plusSign" onClick={() => update({ create: "1" })}>
                 Create
               </Button>
             </>
           }
         />
+      )}
+
+      {!creating && !checking && (
+        // Not in the handoff's toolbar, so they sit under it and leave that row as designed.
+        <div className="-mt-3 flex flex-wrap justify-end gap-x-4 text-xs font-semibold text-brand-navy">
+          <button type="button" onClick={() => update({ view: "checks", for: null })} className="inline-flex min-h-8 items-center gap-1.5 hover:underline">
+            <Icon name="shield" size={14} /> Allergens &amp; steps
+          </button>
+          <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className="inline-flex min-h-8 items-center gap-1.5 hover:underline">
+            <Icon name="restaurant" size={14} /> Restaurants &amp; menu items
+          </Link>
+        </div>
       )}
 
       {checking ? (

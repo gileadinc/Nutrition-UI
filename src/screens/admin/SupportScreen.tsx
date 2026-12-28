@@ -244,10 +244,10 @@ export function SupportScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 py-4">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary">Workspace / Support</p>
-        <h1 className="mt-1 text-[28px] font-medium leading-tight tracking-tight text-brand-navy">Support</h1>
+        <h1 className="mt-1 text-4xl font-extrabold leading-tight tracking-tight text-brand-navy">Support</h1>
         <p className="text-sm text-text-secondary">Report a problem or ask for help.</p>
       </div>
 
@@ -256,7 +256,7 @@ export function SupportScreen() {
           <Icon name="lifebuoy" size={220} />
         </span>
         <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-accent">Help center</p>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">What can we help with?</h2>
+        <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">What can we help with?</h2>
         <p className="mt-2 text-sm text-white/85">Tell us what happened and where you saw it.</p>
         <Button variant="secondary" onClick={() => setReporting("bug")} className="mt-5 min-h-11 border-white bg-white px-5 text-brand-navy hover:bg-white/90">
           Report an issue <span aria-hidden>→</span>
