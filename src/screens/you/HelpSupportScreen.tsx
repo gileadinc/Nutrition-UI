@@ -103,7 +103,7 @@ function YourData() {
     }
   };
   return (
-    <FormSection title="Your data" className="mt-10">
+    <FormSection title="Your data" className="mt-7">
       <div className="rounded-2xl border border-primary-soft bg-navy-50 p-4">
         <p className="text-sm type-section-title text-text-primary">Export or delete</p>
         <p className="mt-1 type-meta text-[13px] leading-5 text-text-secondary">
@@ -148,7 +148,13 @@ function YourData() {
 export function HelpSupportScreen() {
   const session = useAppSession();
   return (
-    <ProfileLayout title="Help & Support" subtitle="Answers, contact and your data.">
+    <ProfileLayout
+      wide
+      title="Help & Support"
+      subtitle="Find answers, share feedback or manage your data."
+    >
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-6">
+      <div className="min-w-0">
       <FormSection title="Feedback">
         <RowGroup>
           <Row
@@ -166,6 +172,8 @@ export function HelpSupportScreen() {
           ))}
         </ul>
       </FormSection>
+      </div>
+      <div className="min-w-0">
       <FormSection title="Contact">
         <RowGroup>
           <Row
@@ -184,6 +192,8 @@ export function HelpSupportScreen() {
         </RowGroup>
       </FormSection>
       {session.isSignedIn && <YourData />}
+      </div>
+      </div>
     </ProfileLayout>
   );
 }

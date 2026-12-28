@@ -49,7 +49,7 @@ const IMMERSIVE = /^\/recipes\/[^/]+\/(ingredients|cook)$|^\/you\/personal-detai
 const MODAL_OVER_PAGE = /^\/recipes\/new$/;
 const showsBottomPad = (pathname: string) => !IMMERSIVE.test(pathname);
 /** Full-page questions that hide the top bar (and the assistant button). */
-const BARE = /^\/you\/(goal|activity-level)$/;
+const BARE = /^\/you\/(goal|activity-level|health-context)$/;
 
 function SkipLink() {
   return (

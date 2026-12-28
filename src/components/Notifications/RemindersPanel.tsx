@@ -54,6 +54,14 @@ export function RemindersPanel() {
           <p className="mt-1 type-meta text-xs leading-5 text-text-secondary">
             Choose what appears in your inbox. Changes save automatically.
           </p>
+          <p aria-live="polite" className="mt-1 text-xs type-item-title text-primary">
+            {[
+              isSignedIn && !!current?.mealReminders,
+              !!owner && !muted.includes("hydration"),
+              !!owner && !muted.includes("medication"),
+            ].filter(Boolean).length}{" "}
+            of 3 available reminders enabled
+          </p>
         </div>
       </div>
       <div className="mt-2 divide-y divide-border-divider">

@@ -1,8 +1,9 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Link, useParams } from "@/lib/nav";
-import { ProfileLayout } from "@/components/Track/ProfileParts";
+import { Link, useParams, useBack } from "@/lib/nav";
+import { Icon } from "@/components/Icon";
+import { PageContainer } from "@/components/Layout";
 import { LEGAL } from "@/content";
 
 const { updated: UPDATED, docs: DOCS } = LEGAL;
@@ -11,9 +12,25 @@ export function LegalScreen() {
   const { document: doc = "terms" } = useParams<{ document: string }>();
   const key = (doc in DOCS ? doc : "terms") as keyof typeof DOCS;
   const d = DOCS[key];
+  const back = useBack("/you");
   return (
-    <ProfileLayout title={d.title} subtitle={`Last updated ${UPDATED}`}>
-      <nav aria-label="Legal documents" className="flex gap-2">
+    <PageContainer className="max-w-[760px]">
+      <header className="relative flex h-14 items-center justify-center">
+        <button
+          type="button"
+          aria-label="Go back"
+          onClick={back}
+          className="absolute left-0 flex size-12 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <Icon name="arrowBack" size={22} color="var(--color-text-primary)" />
+        </button>
+        <p className="text-sm type-button text-text-primary">{d.short}</p>
+      </header>
+      <h1 className="mt-5 text-[1.75rem] type-display leading-tight tracking-[-0.98px] text-brand-navy sm:text-[2rem]">
+        {d.title}
+      </h1>
+      <p className="mt-2 text-[13px] type-meta text-text-secondary">Last updated {UPDATED}</p>
+      <nav aria-label="Legal documents" className="mt-6 flex flex-wrap gap-2 border-b border-border-divider pb-5">
         {(Object.keys(DOCS) as (keyof typeof DOCS)[]).map((k) => (
           <Link
             key={k}
@@ -31,11 +48,11 @@ export function LegalScreen() {
           </Link>
         ))}
       </nav>
-      <article className="panel mt-4 max-w-prose p-5 md:p-7">
-        <p className="text-[15px] leading-6 text-text-primary">{d.intro}</p>
+      <article className="mt-7">
+        <p className="rounded-xl bg-navy-soft p-4 text-[15px] leading-6 text-text-primary">{d.intro}</p>
         {d.sections.map((s) => (
-          <section key={s.heading} className="mt-6">
-            <h2 className="text-[15px] type-section-title tracking-[-0.3px] text-brand-navy">
+          <section key={s.heading} className="mt-6 border-b border-border-divider pb-6 last:border-b-0">
+            <h2 className="text-base type-section-title tracking-[-0.3px] text-brand-navy">
               {s.heading}
             </h2>
             {s.body.map((p) => (
@@ -46,6 +63,6 @@ export function LegalScreen() {
           </section>
         ))}
       </article>
-    </ProfileLayout>
+    </PageContainer>
   );
 }

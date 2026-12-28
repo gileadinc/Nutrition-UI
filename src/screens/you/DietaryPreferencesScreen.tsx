@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { CheckMark } from "@/components/Layout";
 import { AppTextField } from "@/components/TextField";
-import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
+import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { ALLERGENS, DIETARY_PREFERENCES, addCustomEntry } from "@/lib/nutrition";
 import { getErrorMessage } from "@/lib/api";
 import { toast, useProfile, useRequireAccount } from "@/lib/store";
@@ -38,8 +38,8 @@ function ChipPicker({
     setText("");
   };
   return (
-    <div className="panel p-4">
-      <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <div>
+      <div role="group" aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {presets.map((p) => {
           const on = selected.includes(p);
           return (
@@ -49,14 +49,22 @@ function ChipPicker({
               aria-pressed={on}
               onClick={() => toggle(p)}
               className={cn(
-                "flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors",
+                "flex min-h-11 items-center justify-between gap-1.5 rounded-xl border px-3 text-left text-[13px] transition-colors",
                 on
                   ? cn(SELECTED_CHIP, "type-button")
                   : "type-button-secondary border-border-default bg-white text-text-secondary hover:border-text-neutral-400",
               )}
             >
-              {on && <CheckMark size={12} />}
-              {p}
+              <span className="min-w-0 break-words">{p}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                  on ? "border-current" : "border-border-default",
+                )}
+              >
+                {on && <Icon name="tick" size={11} color="currentColor" />}
+              </span>
             </button>
           );
         })}
@@ -124,29 +132,43 @@ export function DietaryPreferencesScreen() {
   const allergies = profile?.allergies ?? [];
   return (
     <ProfileLayout
-      large
+      wide
       title="Food Preferences"
-      subtitle="Saved as you tap. Recipes and Fast Hacks that conflict with these are hidden."
+      subtitle="Choose what you prefer and what you need to avoid. Changes save automatically."
     >
-      <FormSection
-        title="Diet"
-        action={count(diet.length)}
-        description="Vegetarian, vegan, pescatarian, halal, kosher and “-free” diets hide food that doesn’t fit. Other choices, like high-protein, don’t hide anything."
-      >
-        <ChipPicker
-          label="Diet"
-          presets={DIETARY_PREFERENCES}
-          selected={diet}
-          onChange={(dietaryPreferences) => void save({ dietaryPreferences })}
-          otherLabel="Other preferences"
-          otherPlaceholder="e.g. Low FODMAP, halal"
-        />
-      </FormSection>
-      <FormSection
-        title="Allergies"
-        action={count(allergies.length)}
-        description={
-          <div className="flex items-start gap-2.5 rounded-xl bg-missed-dose-surface p-3 text-text-primary">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
+        <section aria-label="Dietary preferences" className="rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5">
+          <header className="mb-4 flex items-start gap-3">
+            <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy-soft text-primary">
+              <Icon name="leaf" size={23} color="currentColor" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg type-section-title text-brand-navy">Dietary preferences</h2>
+              <p className="mt-1 text-xs type-meta text-text-secondary">Vegetarian, vegan, pescatarian, halal, kosher and “-free” diets hide food that doesn’t fit.</p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-navy-soft px-2 py-1 text-xs text-primary">{count(diet.length)}</span>
+          </header>
+          <ChipPicker
+            label="Diet"
+            presets={DIETARY_PREFERENCES}
+            selected={diet}
+            onChange={(dietaryPreferences) => void save({ dietaryPreferences })}
+            otherLabel="Other preferences"
+            otherPlaceholder="e.g. Low FODMAP, halal"
+          />
+        </section>
+        <section aria-label="Food allergies" className="rounded-2xl border border-border-divider bg-white p-3.5 sm:p-5">
+          <header className="mb-4 flex items-start gap-3">
+            <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+              <Icon name="shield" size={23} color="currentColor" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg type-section-title text-brand-navy">Food allergies</h2>
+              <p className="mt-1 text-xs type-meta text-text-secondary">Choose ingredients you need to avoid.</p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-navy-soft px-2 py-1 text-xs text-primary">{count(allergies.length)}</span>
+          </header>
+          <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-missed-dose-surface p-3 text-text-primary">
             <Icon name="alert" size={16} color="var(--color-text-secondary)" />
             <p className="min-w-0 flex-1 type-meta text-[13px] leading-5">
               We hide recipes and Fast Hacks that name something you avoid. We match on words, so we
@@ -155,17 +177,16 @@ export function DietaryPreferencesScreen() {
               restaurant.
             </p>
           </div>
-        }
-      >
-        <ChipPicker
-          label="Allergies"
-          presets={ALLERGENS}
-          selected={allergies}
-          onChange={(a) => void save({ allergies: a })}
-          otherLabel="Other allergies"
-          otherPlaceholder="e.g. Mustard, celery"
-        />
-      </FormSection>
+          <ChipPicker
+            label="Allergies"
+            presets={ALLERGENS}
+            selected={allergies}
+            onChange={(a) => void save({ allergies: a })}
+            otherLabel="Other allergies"
+            otherPlaceholder="e.g. Mustard, celery"
+          />
+        </section>
+      </div>
     </ProfileLayout>
   );
 }

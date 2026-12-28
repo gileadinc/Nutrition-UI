@@ -8,7 +8,14 @@ import type { IconName } from "@/components/Icon";
 import { getErrorMessage } from "@/lib/api";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { useNavigate } from "@/lib/nav";
-import { ACTIVITY_HINT, ACTIVITY_KEYS, ACTIVITY_LABEL, type ActivityKey } from "@/lib/nutrition";
+import {
+  ACTIVITY_HINT,
+  ACTIVITY_KEYS,
+  ACTIVITY_LABEL,
+  normalizeSurgicalContext,
+  type ActivityKey,
+  type SurgicalContext,
+} from "@/lib/nutrition";
 import { toast, useProfile } from "@/lib/store";
 
 const CARD_FOR: Record<GoalChoice, GoalCardId> = {
@@ -26,15 +33,32 @@ const ACTIVITY_ICON: Record<ActivityKey, IconName> = {
   extremelyActive: "dumbbell",
 };
 
-/** `/you/goal` (kind="goal") and `/you/activity-level` (kind="activity"): one full-page question each. */
-export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" }) {
+/* The answers the API stores, under the design's labels. */
+const HEALTH_OPTIONS: { value: SurgicalContext; title: string; icon: IconName }[] = [
+  { value: "Preparing for surgery", title: "Preparing for or recovering from plastic surgery", icon: "surgeryPrep" },
+  { value: "Recovering from surgery", title: "History of bariatric surgery", icon: "surgeryRecovery" },
+  { value: "No surgery", title: "None of the above", icon: "leaf" },
+  { value: "Prefer not to say", title: "Prefer not to say", icon: "shield" },
+];
+
+const COPY = {
+  goal: { title: "Goals", subtitle: "Select all goals that apply.", question: "What's your main goal?", note: "Goals update your daily plan." },
+  activity: { title: "Activity Level", subtitle: "Pick the level that best describes your typical week.", question: "How active are you right now?", note: "Changes apply when you save." },
+  health: { title: "Health Context", subtitle: "Select what applies to you.", question: "Do any of these apply to you?", note: "Changes apply when you save." },
+};
+
+/** `/you/health-context`, `/you/goal` (kind="goal") and `/you/activity-level` (kind="activity"): one full-page question each. */
+export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" | "health" }) {
   const uid = useId();
   const navigate = useNavigate();
   const { profile, update } = useProfile();
   const isGoal = kind === "goal";
   const [goals, setGoals] = useState<GoalChoice[] | null>(null);
   const [activity, setActivity] = useState<ActivityKey | null | undefined>(undefined);
+  const [health, setHealth] = useState<SurgicalContext | null>(null);
   const [busy, setBusy] = useState(false);
+  const currentHealth = health ?? normalizeSurgicalContext(profile?.surgicalContext);
+  const copy = COPY[kind];
 
   const currentGoals: GoalChoice[] =
     goals ??
@@ -50,7 +74,9 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
     setBusy(true);
     try {
       if (isGoal) await update({ goal: goalKeyFor(currentGoals.map((g) => CARD_FOR[g])) });
-      else if (currentActivity) await update({ activityLevel: currentActivity });
+      else if (kind === "health") {
+        if (currentHealth) await update({ surgicalContext: currentHealth });
+      } else if (currentActivity) await update({ activityLevel: currentActivity });
       navigate("/you");
     } catch (e) {
       toast.error(getErrorMessage(e));
@@ -71,17 +97,17 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
   return (
     <ProfileLayout
       wide
-      title={isGoal ? "Goals" : "Activity Level"}
-      subtitle={isGoal ? "Select all goals that apply." : "Pick the level that best describes your typical week."}
+      title={copy.title}
+      subtitle={copy.subtitle}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 text-sm type-meta text-text-secondary">
-            {isGoal ? "Goals update your daily plan." : "Changes apply when you save."}
+            {copy.note}
           </p>
           <PrimaryButton
             label={busy ? "Saving..." : "Save changes"}
             onPress={() => void save()}
-            disabled={busy || (isGoal ? count === 0 : !currentActivity)}
+            disabled={busy || (isGoal ? count === 0 : kind === "health" ? !currentHealth : !currentActivity)}
             size="medium"
             className="w-auto px-5 md:min-w-44"
           />
@@ -90,7 +116,7 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
     >
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 id={uid} className="text-base type-section-title text-brand-navy">
-          {isGoal ? "What's your main goal?" : "How active are you right now?"}
+          {copy.question}
         </h2>
         <span className="text-xs type-meta text-text-secondary">
           {isGoal ? `${count} selected` : "Choose one"}
@@ -98,6 +124,15 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
       </div>
       {isGoal ? (
         <GoalCards compact value={currentGoals} onChange={setGoals} labelledBy={uid} className="lg:grid-cols-4" />
+      ) : kind === "health" ? (
+        <OptionRadioGroup
+          settings
+          options={HEALTH_OPTIONS}
+          value={currentHealth}
+          onChange={setHealth}
+          labelledBy={uid}
+          className="gap-2 md:grid md:grid-cols-2 md:gap-3"
+        />
       ) : (
         <OptionRadioGroup
           settings
@@ -108,7 +143,12 @@ export function ProfilePreferenceScreen({ kind }: { kind: "goal" | "activity" })
           className="gap-2 md:grid md:grid-cols-2 md:gap-3"
         />
       )}
-      {!isGoal && (
+      {kind === "health" && (
+        <p className="mt-4 rounded-xl border border-border-default bg-white p-3.5 text-sm type-meta leading-relaxed text-text-secondary">
+          Private and editable. Prefer not to say keeps guidance general and hides surgery resources.
+        </p>
+      )}
+      {kind === "activity" && (
         <p className="mt-4 rounded-xl border border-border-default bg-white p-3.5 text-sm type-meta leading-relaxed text-text-secondary">
           Activity contributes to your daily energy target. You can update it whenever your routine changes.
         </p>

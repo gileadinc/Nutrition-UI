@@ -165,13 +165,19 @@ export function CustomReminders() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-labelledby="custom-reminders-heading" className="panel p-4">
-        <h2 id="custom-reminders-heading" className="text-[17px] type-section-title leading-6 tracking-[-0.5px] text-brand-navy">
-          Set a Reminder
-        </h2>
-        <p className="mt-1 text-xs type-meta leading-5 text-text-secondary">
-          Saved in this browser, and shown in your notifications while ForkThis is open. Medication
-          times are set under medication.
-        </p>
+        <div className="flex items-start gap-3">
+          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+            <Icon name="calendarAdd" size={20} color="currentColor" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="custom-reminders-heading" className="text-base type-section-title leading-5 text-brand-navy">
+              Set a Reminder
+            </h2>
+            <p className="mt-1 text-xs type-meta leading-5 text-text-secondary">
+              Choose what and when. Saved in this browser; medication times are set under medication.
+            </p>
+          </div>
+        </div>
 
         <form
           className="mt-4 flex flex-col gap-5"

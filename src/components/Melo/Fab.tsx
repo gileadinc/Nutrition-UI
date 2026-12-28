@@ -14,7 +14,7 @@ import { MeloPanel } from "./Panel";
  */
 const OWNS_BOTTOM_BAR =
   /^\/recipes\/[^/]+\/(ingredients|cook)$|^\/recipes\/(new|recover|mine(\/[^/]+(\/edit)?)?)$|^\/you\/personal-details$/;
-const FOCUSED_TASKS = ["/you/goal", "/you/activity-level", "/you/notifications"];
+const FOCUSED_TASKS = ["/you/goal", "/you/activity-level", "/you/health-context", "/you/notifications"];
 const LOG_HISTORY = /^\/track\/(?:meals|(?:water|activity|medication)\/history)$/;
 
 /** Whether this route shows the button at all. */

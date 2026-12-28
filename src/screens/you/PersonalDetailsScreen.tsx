@@ -225,7 +225,7 @@ function Editor({
       >
         <section aria-label="Personal information">
           <h2 className="mb-3 text-base type-section-title text-brand-navy">Personal information</h2>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border-default bg-white p-3 md:p-4">
             <NameFields
               labelAbove
               lastBeside
@@ -252,7 +252,7 @@ function Editor({
             <p className="mb-3 type-meta text-[13px] text-text-secondary">
               Private details used for your target, TDEE and BMI.
             </p>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 rounded-2xl border border-border-default bg-white p-3 md:p-4">
               <div className="grid grid-cols-1 items-start gap-3 min-[360px]:grid-cols-2">
                 <AppTextField labelAbove label="Date of birth" placeholder="MM/DD/YYYY" autoComplete="bday" value={form.dob} error={errors.dob} onChange={(dob) => set({ dob })} />
                 <AppTextField labelAbove label="Weight (lb)" type="number" value={form.pounds} error={errors.weight} onChange={(pounds) => set({ pounds })} />
