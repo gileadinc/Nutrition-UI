@@ -49,14 +49,14 @@ export function LegalScreen() {
         ))}
       </nav>
       <article className="mt-7">
-        <p className="rounded-xl bg-navy-soft p-4 text-[15px] leading-6 text-text-primary">{d.intro}</p>
+        <p className="rounded-2xl bg-navy-soft px-4 py-4 text-base font-medium leading-[1.65] text-brand-navy sm:px-5 sm:py-5">{d.intro}</p>
         {d.sections.map((s) => (
           <section key={s.heading} className="mt-6 border-b border-border-divider pb-6 last:border-b-0">
-            <h2 className="text-base type-section-title tracking-[-0.3px] text-brand-navy">
+            <h2 className="text-[1.125rem] type-section-title leading-snug tracking-[-0.2px] text-brand-navy">
               {s.heading}
             </h2>
             {s.body.map((p) => (
-              <p key={p} className="mt-2 text-[14px] leading-6 text-text-primary">
+              <p key={p} className="mt-3 text-base leading-[1.7] text-text-primary">
                 {p}
               </p>
             ))}

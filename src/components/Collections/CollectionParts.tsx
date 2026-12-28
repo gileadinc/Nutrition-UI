@@ -151,9 +151,12 @@ export function CollectionFormDialog({
   collection,
   onClose,
   onDone,
+  onDelete,
 }: {
   collection?: SavedCollection;
   onClose: () => void;
+  /** Adds "Delete collection" to the edit form. */
+  onDelete?: () => void;
   /** Called with the saved collection after a successful create / update. */
   onDone?: (c: SavedCollection) => void;
 }) {
@@ -179,7 +182,7 @@ export function CollectionFormDialog({
 
   return (
     <Dialog
-      title={collection ? "Rename collection" : "New Collection"}
+      title={collection ? (onDelete ? "Edit Collection" : "Rename collection") : "New Collection"}
       description={
         collection ? undefined : "A folder for saved recipes and hacks, like Weeknight dinners."
       }
@@ -209,6 +212,14 @@ export function CollectionFormDialog({
             onPress={() => void submit()}
           />
         </div>
+        {collection && onDelete && (
+          <SecondaryButton
+            label="Delete collection"
+            onPress={onDelete}
+            disabled={busy}
+            className="mt-3"
+          />
+        )}
       </form>
     </Dialog>
   );

@@ -17,6 +17,10 @@ const OWNS_BOTTOM_BAR =
 const FOCUSED_TASKS = ["/you/goal", "/you/activity-level", "/you/health-context", "/you/notifications"];
 const LOG_HISTORY = /^\/track\/(?:meals|(?:water|activity|medication)\/history)$/;
 
+/** Full pages on a phone: no tab bar and no assistant button there. */
+export const PHONE_FULL_PAGE =
+  /^\/recipes\/(new|recover|mine(\/[^/]+(\/edit)?)?)$|^\/recipes\/[^/]+\/(ingredients|cook|cook\/complete)$|^\/search$|^\/track\/check-in$|^\/you\/legal\/|^\/you\/saved\/collections\//;
+
 /** Whether this route shows the button at all. */
 export function assistantFabOnRoute(pathname: string): boolean {
   if (FOCUSED_TASKS.includes(pathname)) return false;
@@ -205,6 +209,7 @@ export function MeloLayer() {
             hidden ? "hidden" : "flex",
             // LogThis! carries its own Ask ForkThis! button in its header.
             pathname === "/track" && !open && "hidden",
+            PHONE_FULL_PAGE.test(pathname) && !open && "max-md:hidden",
             "fixed bottom-[calc(81px+env(safe-area-inset-bottom))] right-4 z-30 h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm type-button text-white transition-[colors,transform] hover:-translate-y-0.5 hover:scale-105 hover:bg-primary-hover active:scale-95 motion-reduce:transform-none md:bottom-6 md:right-6",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:animate-[melo-rise_300ms_ease-out_backwards]",
             open && "md:hidden",

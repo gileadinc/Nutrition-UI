@@ -12,6 +12,7 @@ import { GuestGateProvider } from "./GuestGate";
 import { NotificationBell } from "@/components/Notifications";
 import { PILL } from "@/components/styles";
 import { MeloLayer } from "@/components/Melo";
+import { PHONE_FULL_PAGE } from "@/components/Melo/Fab";
 import { LogSheetHost, useLogSheet, type LogTab } from "@/components/Track/LogSheet";
 import { useMedicationAlerts } from "@/components/Track/MedicationAlerts";
 
@@ -414,7 +415,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     main.current?.focus({ preventScroll: true });
   }, [pathname]);
-  const pad = showsBottomPad(pathname);
+  const phoneFull = !desktop && PHONE_FULL_PAGE.test(pathname);
+  const pad = !phoneFull && showsBottomPad(pathname);
   // The page behind a modal route (the recipe editor opened over a list) keeps its identity, so
   // it does not remount or replay its entrance while the modal opens.
   const [pageKey, setPageKey] = useState(pathname);
@@ -437,7 +439,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 // ForkThis! button's footprint, so the last row scrolls clear of both.
                 pad
                   ? "pb-[calc(144px+env(safe-area-inset-bottom))] md:pb-[92px]"
-                  : !desktop && "pb-[calc(64px+env(safe-area-inset-bottom))]",
+                  : !desktop && !phoneFull && "pb-[calc(64px+env(safe-area-inset-bottom))]",
               )}
             >
               <div
@@ -452,7 +454,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </main>
           </div>
         </div>
-        {!desktop && <TabBar />}
+        {!desktop && !phoneFull && <TabBar />}
         <MeloLayer />
         <LogSheetHost />
       </div>

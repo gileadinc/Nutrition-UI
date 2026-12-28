@@ -241,6 +241,7 @@ export function RecipesScreen() {
       </FilterSection>
       <FilterSection
         title="Nutrition & Shopping"
+        defaultOpen
         summary={summary([
           cur.minProtein > 0 && `${cur.minProtein}g+ protein`,
           cur.maxCalories < DEF.maxCalories && `Under ${cur.maxCalories} kcal`,

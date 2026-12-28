@@ -54,13 +54,6 @@ const GOALS: Record<string, (h: HackVM) => boolean> = {
   "Lower carb": (h) => h.carbs <= 30,
   "Under 500 kcal": (h) => h.calories < 500,
 };
-const MEALS = [
-  { value: "breakfast", label: "Breakfast", icon: "mealBreakfast" },
-  { value: "lunch", label: "Lunch", icon: "mealLunch" },
-  { value: "dinner", label: "Dinner", icon: "mealDinner" },
-  { value: "snack", label: "Snacks", icon: "mealSnack" },
-  { value: "dessert", label: "Desserts", icon: "mealDessert" },
-] as const;
 const DEF = { maxCalories: 1000, minProtein: 0 };
 const SPARSE = 2;
 
@@ -214,7 +207,6 @@ export function FastHacksScreen() {
         title="Diet & Preferences"
         summary={summary([cur.goals.join(", ")])}
         active={cur.goals.length > 0}
-        defaultOpen
       >
         <ChipGroup
           legend="Diet & Preferences"

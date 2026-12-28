@@ -409,7 +409,7 @@ export function SearchScreen() {
           className="rail-scroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
         >
           {tab("all", "All", q && fresh ? all : null)}
-          {tab("hacks", "Fast hacks", q && fresh ? hacks.length : null)}
+          {tab("hacks", "Fast Hacks", q && fresh ? hacks.length : null)}
           {tab("recipes", "Recipes", q && fresh ? recipes.length : null)}
         </div>
 

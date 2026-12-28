@@ -3,21 +3,17 @@
 import { useEffect, useState } from "react";
 import {
   CenteredShell,
-  EmptyState,
   Icon,
   PageContainer,
-  SecondaryButton,
   StatePanel,
 } from "@/components";
 import {
   CollectionFormDialog,
   ConfirmDialog,
-  CollectionCover,
   itemCountLabel,
 } from "@/components/Collections";
-import { FoodCard } from "@/components/Cards";
 import { DetailPageSkeleton } from "@/components/Feedback";
-import { useBack, useNavigate, useParams } from "@/lib/nav";
+import { Link, useBack, useNavigate, useParams } from "@/lib/nav";
 import {
   useAppSession,
   useCollection,
@@ -28,13 +24,13 @@ import {
 import type { SavedItem } from "@/lib/api";
 import { useAllFastHacks, useAllRecipes } from "@/lib/store/catalog";
 
-const LINK =
-  "tap-44 relative flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary";
+const BAR_BUTTON =
+  "flex size-12 shrink-0 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-navy-50";
 
 export function CollectionDetailScreen() {
-  // Saved entries carry no photo, so it comes from the catalogue.
-  const recipePhotos = new Map(useAllRecipes().data?.items.map((r) => [r.id, r.imageUrl]));
-  const hackPhotos = new Map(useAllFastHacks().data?.items.map((h) => [h.id, h.imageUrl]));
+  // Saved entries carry no photo or nutrition, so both come from the catalogue.
+  const recipesById = new Map(useAllRecipes().data?.items.map((r) => [r.id, r]));
+  const hacksById = new Map(useAllFastHacks().data?.items.map((h) => [h.id, h]));
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const back = useBack("/you/saved");
@@ -114,74 +110,83 @@ export function CollectionDetailScreen() {
   };
 
   return (
-    <PageContainer className="max-w-[1400px]">
-      <header className="flex items-start gap-3">
-        <button
-          type="button"
-          aria-label="Go back"
-          onClick={back}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
-        >
-          <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
+    <PageContainer className="max-w-3xl">
+      <header className="-ml-3 -mr-1 flex items-center">
+        <button type="button" aria-label="Go back" onClick={back} className={BAR_BUTTON}>
+          <Icon name="arrowBack" size={20} color="currentColor" />
         </button>
-        <CollectionCover collection={c} size={44} className="rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <h1
-            className="truncate text-2xl type-display text-brand-navy"
-            style={{ letterSpacing: "-1.08px" }}
-          >
-            {c.name}
-          </h1>
-          <p className="mt-0.5 text-sm type-meta text-text-secondary">
-            {itemCountLabel(items.length)}
-            {c.description ? ` · ${c.description}` : ""}
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 text-center text-lg type-section-title text-brand-navy">
+          Collection details
+        </p>
         <button
           type="button"
-          aria-label="Rename collection"
+          aria-label="Edit collection"
+          aria-haspopup="dialog"
           onClick={() => setRenaming(true)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
+          className={BAR_BUTTON}
         >
-          <Icon name="pencilEdit" size={16} color="var(--color-primary)" />
+          <Icon name="pencilEdit" size={18} color="currentColor" />
         </button>
       </header>
 
+      <h1 className="mt-3 break-words text-2xl type-display leading-8 tracking-[-0.84px] text-brand-navy">
+        {c.name}
+      </h1>
+      <p className="mt-1 text-[0.9375rem] text-text-secondary">
+        {itemCountLabel(items.length)} in this collection
+        {c.description ? ` · ${c.description}` : ""}
+      </p>
+
       {items.length === 0 ? (
-        <EmptyState
-          className="mt-6"
-          icon="folder"
-          title="This collection is empty"
-          body="Open Saved and use Add to collection on a recipe or hack to file it here."
-          action={{ label: "Go to saved", to: "/you/saved" }}
-        />
+        <div className="mt-10 flex flex-col items-center gap-3 text-center text-[0.9375rem] text-text-secondary">
+          <Icon name="folder" size={40} color="var(--color-text-secondary)" />
+          <p>Nothing here yet. Save a recipe or hack and add it to this collection.</p>
+          <Link to="/you/saved" className="tap-44 relative type-button text-primary">
+            Go to saved
+          </Link>
+        </div>
       ) : (
-        <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4">
           {items.map((i) => {
             const recipe = i.itemType === "recipe";
+            const found = (recipe ? recipesById : hacksById).get(i.itemId);
+            const nutrition =
+              found?.calories != null && found.protein != null
+                ? `${found.calories} kcal · ${found.protein}g protein`
+                : (i.subtitle ?? (recipe ? "Recipe" : "Fast hack"));
             return (
-              <li key={i.savedItemId} className="min-w-0">
-                <FoodCard
-                  layout="grid"
-                  image={(recipe ? recipePhotos : hackPhotos).get(i.itemId)}
-                  title={i.title}
-                  subtitle={i.subtitle ?? undefined}
-                  brandName={recipe ? undefined : (i.subtitle ?? undefined)}
-                  meta={i.subtitle ?? (recipe ? "Recipe" : "Fast hack")}
-                  saved
-                  onSave={() =>
-                    void saved.toggle({
-                      itemType: i.itemType,
-                      itemId: i.itemId,
-                      title: i.title,
-                      subtitle: i.subtitle ?? undefined,
-                    })
-                  }
-                  to={recipe ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
-                />
-                <button type="button" onClick={() => removeItem(i)} className={LINK}>
-                  <Icon name="close" size={14} color="var(--color-primary)" />
-                  Remove from collection
+              <li
+                key={i.savedItemId}
+                className="panel relative mb-3 flex items-center gap-3 p-3 shadow-card"
+              >
+                {found?.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- catalogue photo
+                  <img
+                    src={found.imageUrl}
+                    alt=""
+                    className="size-14 shrink-0 rounded-xl object-contain"
+                  />
+                ) : (
+                  <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-navy-50">
+                    <Icon name="folder" size={22} color="var(--color-text-secondary)" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={recipe ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+                    className="block text-sm type-item-title leading-[1.28] text-text-primary after:absolute after:inset-0 after:rounded-2xl"
+                  >
+                    {i.title}
+                  </Link>
+                  <p className="text-xs type-meta text-text-secondary">{nutrition}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove ${i.title} from collection`}
+                  onClick={() => removeItem(i)}
+                  className="relative z-10 flex size-12 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-error-red"
+                >
+                  <Icon name="trash" size={18} color="currentColor" />
                 </button>
               </li>
             );
@@ -189,11 +194,16 @@ export function CollectionDetailScreen() {
         </ul>
       )}
 
-      <div className="mt-8 max-w-xs">
-        <SecondaryButton label="Delete collection" onPress={() => setConfirming(true)} />
-      </div>
-
-      {renaming && <CollectionFormDialog collection={c} onClose={() => setRenaming(false)} />}
+      {renaming && (
+        <CollectionFormDialog
+          collection={c}
+          onClose={() => setRenaming(false)}
+          onDelete={() => {
+            setRenaming(false);
+            setConfirming(true);
+          }}
+        />
+      )}
       {confirming && (
         <ConfirmDialog
           title={`Delete ${c.name}?`}
