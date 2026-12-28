@@ -11,8 +11,8 @@ import { useSession } from "@/lib/auth/useSession";
 import { useApiResource } from "@/lib/hooks";
 
 const CATEGORIES = [
-  { value: "idea", label: "An idea" },
-  { value: "bug", label: "A problem" },
+  { value: "idea", label: "Idea" },
+  { value: "bug", label: "Problem" },
   { value: "content", label: "Recipes & hacks" },
   { value: "praise", label: "Praise" },
   { value: "other", label: "General" },

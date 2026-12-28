@@ -167,7 +167,7 @@ export function SavedScreen() {
   );
 
   const myRecipesSection = myRecipes.length > 0 && (
-    <FormSection title="My Recipes" action={String(myRecipes.length)} className="mb-7">
+    <FormSection title="My Recipes" action={String(myRecipes.length)}>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {myRecipes.map((r) => {
           const { perServing } = recipeNutrition(r);
@@ -196,7 +196,8 @@ export function SavedScreen() {
   const newCollection = () => {
     if (requireAccount("Collections")) setCreating(true);
   };
-  const showCollections = session.isSignedIn;
+  // As in the design: collections sit under the saved items, not above an empty page.
+  const showCollections = session.isSignedIn && (collections.collections.length > 0 || !empty);
 
   const collectionsSection = showCollections && (
     <FormSection
@@ -204,7 +205,7 @@ export function SavedScreen() {
       action={
         collections.collections.length > 0 ? String(collections.collections.length) : undefined
       }
-      className="mb-7"
+      className="mt-7"
     >
       {collections.isLoading && collections.collections.length === 0 ? (
         <p className="type-meta text-[13px] text-text-secondary">Loading…</p>
@@ -238,14 +239,12 @@ export function SavedScreen() {
 
   return (
     <ProfileLayout icon="bookmark" title="Saved" subtitle={subtitle}>
-      {collectionsSection}
-      {myRecipesSection}
       {session.isSignedIn && saved.isLoading && empty ? (
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
       ) : empty || !session.isSignedIn ? (
         <>
           <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">
-            <Icon name="info" size={28} color="var(--color-primary)" className="mx-auto" />
+            <Icon name="heart" size={28} color="var(--color-primary)" className="mx-auto" />
             <h2 className="mt-2.5 text-lg leading-6 type-section-title text-brand-navy">
               Nothing Saved Yet
             </h2>
@@ -308,14 +307,19 @@ export function SavedScreen() {
             {tab === "all" ? (
               <>
                 {hacks.length > 0 && hackSection}
+                {myRecipesSection}
                 {recipes.length > 0 && recipeSection}
               </>
             ) : tab === "hacks" ? (
               hackSection
             ) : (
-              recipeSection
+              <>
+                {myRecipesSection}
+                {recipeSection}
+              </>
             )}
           </div>
+          {collectionsSection}
         </>
       )}
       {creating && <CollectionFormDialog onClose={() => setCreating(false)} />}
