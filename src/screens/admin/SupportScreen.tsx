@@ -256,7 +256,7 @@ export function SupportScreen() {
           <Icon name="lifebuoy" size={220} />
         </span>
         <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-accent">Help center</p>
-        <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">What can we help with?</h2>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">What can we help with?</h2>
         <p className="mt-2 text-sm text-white/85">Tell us what happened and where you saw it.</p>
         <Button variant="secondary" onClick={() => setReporting("bug")} className="mt-5 min-h-11 border-white bg-white px-5 text-brand-navy hover:bg-white/90">
           Report an issue <span aria-hidden>→</span>
@@ -272,8 +272,8 @@ export function SupportScreen() {
                 <span className="row-span-2 grid size-8 place-items-center rounded-lg bg-accent-soft text-accent-ink sm:row-span-1">
                   <Icon name={t.icon} size={16} />
                 </span>
-                <span className="col-start-2 text-sm font-bold text-text-primary sm:col-span-3 sm:col-start-1 sm:row-start-2 sm:mt-2">{t.label}</span>
-                <span className="col-start-2 text-xs text-text-secondary sm:col-span-3 sm:col-start-1 sm:row-start-3">{t.blurb}</span>
+                <span className="col-start-2 text-sm font-bold text-text-primary max-sm:text-base sm:col-span-3 sm:col-start-1 sm:row-start-2 sm:mt-2">{t.label}</span>
+                <span className="col-start-2 text-xs text-text-secondary max-sm:text-sm sm:col-span-3 sm:col-start-1 sm:row-start-3">{t.blurb}</span>
                 <span aria-hidden className="col-start-3 row-span-2 row-start-1 text-brand-navy sm:row-span-1">
                   →
                 </span>

@@ -358,9 +358,13 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-3">
+      {/* One card per step, its parts divided by rules rather than boxed again. */}
+      <div className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border-default bg-white p-5 shadow-card sm:p-6 [&>section]:rounded-none [&>section]:border-x-0 [&>section]:border-b-0 [&>section]:border-t [&>section]:border-border-divider [&>section]:px-0 [&>section]:pb-0 [&>section]:pt-5 [&>fieldset>section]:rounded-none [&>fieldset>section]:border-x-0 [&>fieldset>section]:border-b-0 [&>fieldset>section]:border-t [&>fieldset>section]:border-border-divider [&>fieldset>section]:px-0 [&>fieldset>section]:pb-0 [&>fieldset>section]:pt-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-accent-ink">
+            {String(index + 1).padStart(2, "0")} · {steps[index].label}
+          </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-brand-navy">{title}</h1>
           <p className="truncate text-[13px] text-text-secondary">{subtitle}</p>
         </div>
@@ -625,10 +629,10 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
         </Card>
       )}
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-[var(--admin-icon-well)] px-4 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
         {index > 0 ? (
-          <Button variant="ghost" onClick={() => void go(steps[index - 1].key)} disabled={busy}>
-            Back
+          <Button variant="secondary" onClick={() => void go(steps[index - 1].key)} disabled={busy}>
+            ← Back
           </Button>
         ) : fresh ? (
           <Button variant="ghost" disabled={busy} onClick={() => void editor.run("draft")}>
@@ -639,7 +643,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
         )}
         {index < steps.length - 1 ? (
           <Button loading={busy} onClick={() => void go(steps[index + 1].key)}>
-            {step === "image" && !image ? "Skip photo for now" : `Continue to ${steps[index + 1].label.toLowerCase()}`}
+            {step === "image" && !image ? "Skip photo for now" : "Continue →"}
           </Button>
         ) : editable ? (
           <Button loading={busy} onClick={() => void editor.run("submit", jumpTo)}>
@@ -661,6 +665,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </footer>
       </div>
       <aside aria-label="Live card preview" className="sticky top-4 hidden xl:block">
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-text-secondary">Live preview</p>
         {livePreview}
       </aside>
       </div>

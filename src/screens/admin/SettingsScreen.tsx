@@ -98,7 +98,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
               <h2 id="password-title" className="text-lg font-bold tracking-tight text-text-primary">
                 Password
               </h2>
-              <p className="text-xs text-text-secondary">We email you a link to set a new one.</p>
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">We email you a link to set a new one.</p>
             </div>
             <Link to={ROUTES.adminForgotPassword} className="inline-flex min-h-10 items-center rounded-full border border-border-default bg-white px-4 text-[13px] font-semibold text-brand-navy hover:bg-navy-soft">
               Change password
@@ -230,7 +230,7 @@ function ProfilePanel() {
       <h2 id="profile-title" className="text-lg font-bold tracking-tight text-text-primary">
         Your profile
       </h2>
-      <p className="text-xs text-text-secondary">
+      <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">
         The name shown in your account menu. It’s saved in this browser and doesn’t change your account.
       </p>
       <form onSubmit={submit} noValidate className="mt-4">

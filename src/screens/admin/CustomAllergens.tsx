@@ -41,7 +41,7 @@ export function CustomAllergens() {
       <h2 id="allergens-title" className={SETTINGS_TITLE}>
         Custom allergens
       </h2>
-      <p className="text-xs text-text-secondary">Names your team watches for. They don’t change what the app shows.</p>
+      <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">Names your team watches for. They don’t change what the app shows.</p>
       <form onSubmit={add} noValidate className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end">
         <div className="w-full min-w-0 sm:flex-1">
           <Field label="Allergen name" htmlFor="custom-allergen" error={error || undefined}>

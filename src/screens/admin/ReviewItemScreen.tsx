@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode, useEffect } from "react";
 import { AppImage } from "@/components/AppImage";
-import { Dialog } from "@/components/Collections";
 import { Icon } from "@/components/Icon";
 import { adminApi, getErrorMessage, type AdminItem } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
@@ -17,9 +16,10 @@ import { contentType, itemName, toFormValues, type ContentType } from "./content
 import { PreviewCard } from "./EditorScreen";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
+import { RejectPanel } from "./RejectPanel";
 import { useReviewQueue } from "./ReviewScreen";
 import { useAdminSettings } from "./settingsStore";
-import { CARD, FIELD, Loading, StatusBadge } from "./ui";
+import { CARD, Loading, StatusBadge } from "./ui";
 
 export function ReviewItemScreen({ kind, id }: { kind: string; id: string }) {
   const type = contentType(kind);
@@ -47,7 +47,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 
 function Rows({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
+    <dl className="grid gap-x-4 gap-y-2 text-[13px] max-sm:[&_dd]:mb-2 sm:grid-cols-[140px_minmax(0,1fr)]">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-text-secondary">{k}</dt>
@@ -67,6 +67,8 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Phones show one of the two at a time. */
+  const [view, setView] = useState<"details" | "preview">("details");
 
   const name = itemName(type, item);
   const placeholder = placeholderFor(library, type.kind, item.id);
@@ -102,7 +104,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
     <div className="flex flex-col gap-5">
       <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-background-base px-4 py-3 md:-mx-6 md:px-6">
         <Link to={ROUTES.adminReview} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
-          <Icon name="chevronLeft" size={14} /> Back to queue
+          <Icon name="chevronLeft" size={14} /> <span className="max-sm:sr-only">Back to queue</span>
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg type-display text-brand-navy">{name}</h1>
@@ -112,8 +114,9 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
           </p>
         </div>
         <Link to={ROUTES.adminCatalogueItem(type.kind, item.id)} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
-          <Icon name="pencilEdit" size={13} /> Edit
+          <Icon name="pencilEdit" size={13} /> <span className="max-sm:sr-only">Edit</span>
         </Link>
+        <span className="basis-full sm:hidden" />
         <StatusBadge status={item.status} />
         {pos >= 0 && (
           <span className="flex items-center gap-1 text-xs text-text-secondary">
@@ -126,7 +129,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
             </button>
           </span>
         )}
-        <Button size="sm" disabled={status === "APPROVED"} loading={busy} onClick={() => void decide("APPROVED")}>
+        <Button size="sm" className="max-sm:ml-auto" disabled={status === "APPROVED"} loading={busy} onClick={() => void decide("APPROVED")}>
           Approve
         </Button>
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(true)}>
@@ -134,10 +137,40 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
         </Button>
       </div>
 
+      {rejecting && (
+        <div className="relative z-20 -mt-3 md:-mt-5 md:h-0">
+          <div className="md:absolute md:right-0 md:top-2 md:w-[420px]">
+            <RejectPanel
+              author={authorOf(item)}
+              kind={type.kind}
+              note={note}
+              onNote={setNote}
+              busy={busy}
+              onSubmit={() => void decide("REJECTED")}
+              onClose={() => setRejecting(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      <div role="group" aria-label="Show" className="flex w-fit gap-1 rounded-xl border border-border-default bg-white p-1 md:hidden">
+        {(["details", "preview"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+            className={cn("rounded-lg px-4 py-2 text-xs type-button capitalize", view === v ? "bg-brand-navy text-text-on-dark" : "text-text-secondary")}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+
       <div className="grid items-start gap-5 lg:grid-cols-[160px_minmax(0,1fr)] xl:grid-cols-[160px_minmax(0,1fr)_320px]">
         <SectionRail sections={sections} />
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className={cn("flex min-w-0 flex-col gap-4", view === "preview" && "max-md:hidden")}>
           <Section id="summary" title="Summary" intro="What it is, who sent it, and when.">
             <Rows
               rows={[
@@ -236,7 +269,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
           </Section>
         </div>
 
-        <aside className="flex flex-col gap-4 lg:col-span-2 xl:sticky xl:top-4 xl:col-span-1">
+        <aside className={cn("flex flex-col gap-4 lg:col-span-2 xl:sticky xl:top-4 xl:col-span-1", view === "details" && "max-md:hidden")}>
           <p className="text-xs font-semibold text-text-secondary">As people see it in the app</p>
           <PreviewCard type={type} values={item} placeholder={placeholder} />
           <div className={CARD}>
@@ -253,20 +286,6 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
         </aside>
       </div>
 
-      {rejecting && (
-        <Dialog title={`Send ${name} back`} onClose={() => setRejecting(false)} className="max-w-md">
-          <label htmlFor="reject-note" className="text-xs font-semibold text-text-primary">
-            Note for the author
-          </label>
-          <textarea id="reject-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} className={cn(FIELD, "mt-1")} placeholder="What needs to change?" />
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRejecting(false)}>Cancel</Button>
-            <Button disabled={!note.trim()} loading={busy} onClick={() => void decide("REJECTED")}>
-              Send back
-            </Button>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

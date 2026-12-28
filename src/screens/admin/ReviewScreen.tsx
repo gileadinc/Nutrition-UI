@@ -60,6 +60,10 @@ function ageTag(days: number | null) {
   return { label: "Fresh", tone: "bg-navy-soft text-text-secondary" };
 }
 
+/** The dialog's filters; "all" means anything. */
+const NO_PICKS = { kind: "all", author: "all", category: "all" };
+type Picks = typeof NO_PICKS;
+
 const NO_CUTS = { age: "all", source: "all", image: "all", attention: "all" };
 type Cuts = typeof NO_CUTS;
 const CUTS: Record<keyof Cuts, { label: string; options: [string, string][] }> = {
@@ -81,7 +85,9 @@ export function ReviewScreen() {
   const cat = useCatalogue();
   const library = useLibrary();
   const queue = useReviewQueue(cat.data);
-  const [kind, setKind] = useState<AdminContentKind | "all">("all");
+  const [picks, setPicks] = useState<Picks>(NO_PICKS);
+  /** What the open dialog shows, applied only on Apply. */
+  const [draft, setDraft] = useState<Picks>(NO_PICKS);
   const [cuts, setCuts] = useState<Cuts>(NO_CUTS);
   const [cutsOpen, setCutsOpen] = useState(false);
   const [filtering, setFiltering] = useState(false);
@@ -92,9 +98,22 @@ export function ReviewScreen() {
 
   const activeCuts = (Object.keys(CUTS) as (keyof Cuts)[]).filter((k) => cuts[k] !== "all").length;
   const shown = queue
-    .filter((e) => (kind === "all" || e.kind === kind) && (Object.keys(CUTS) as (keyof Cuts)[]).every((k) => matches(e, k, cuts[k])))
+    .filter(
+      (e) =>
+        (picks.kind === "all" || e.kind === picks.kind) &&
+        (picks.author === "all" || authorOf(e.item) === picks.author) &&
+        (picks.category === "all" || String(e.item.category ?? "") === picks.category),
+    )
+    .filter((e) => (Object.keys(CUTS) as (keyof Cuts)[]).every((k) => matches(e, k, cuts[k])))
     .sort((a, b) => ((b.waitingDays ?? 0) - (a.waitingDays ?? 0)) * (oldestFirst ? 1 : -1));
-  const pg = usePagination(shown, `${kind}|${cuts.age}|${cuts.source}|${cuts.image}|${cuts.attention}|${oldestFirst}`);
+  const activePicks = Object.values(picks).filter((v) => v !== "all").length;
+  const unique = (values: string[]) => [...new Set(values.filter((v) => v && v !== "—"))].sort();
+  const choices: { key: keyof Picks; label: string; options: [string, string][] }[] = [
+    { key: "kind", label: "Type", options: CONTENT_TYPES.map((t) => [t.kind, t.label]) },
+    { key: "author", label: "Author", options: unique(queue.map((e) => authorOf(e.item))).map((v) => [v, v]) },
+    { key: "category", label: "Category", options: unique(queue.map((e) => String(e.item.category ?? ""))).map((v) => [v, v]) },
+  ];
+  const pg = usePagination(shown, `${picks.kind}|${picks.author}|${picks.category}|${cuts.age}|${cuts.source}|${cuts.image}|${cuts.attention}|${oldestFirst}`);
   /** The rows on screen: keyboard movement and "select all" work within the page. */
   const visible = pg.pageItems;
   const cur = Math.min(cursor, Math.max(0, visible.length - 1));
@@ -175,8 +194,12 @@ export function ReviewScreen() {
         <Button variant="secondary" size="sm" aria-expanded={cutsOpen} onClick={() => setCutsOpen(!cutsOpen)}>
           Queue filters{activeCuts ? ` (${activeCuts})` : ""}
         </Button>
-        <Button variant="secondary" size="sm" icon="filterSliders" onClick={() => setFiltering(true)}>
-          Filters{kind !== "all" ? " (1)" : ""}
+        <Button variant="secondary" size="sm" icon="filterSliders" onClick={() => {
+            setDraft(picks);
+            setFiltering(true);
+          }}
+        >
+          Filters{activePicks ? ` (${activePicks})` : ""}
         </Button>
         <Button
           variant="secondary"
@@ -208,24 +231,43 @@ export function ReviewScreen() {
         </div>
       )}
       {filtering && (
-        <Dialog title="Filters" className="md:max-w-lg" onClose={() => setFiltering(false)}>
-          <label className="block text-xs font-semibold text-text-primary">
-            Content type
-            <select value={kind} onChange={(e) => setKind(e.target.value as AdminContentKind | "all")} className={cn(FIELD, "mt-1")}>
-              <option value="all">All types</option>
-              {CONTENT_TYPES.map((t) => (
-                <option key={t.kind} value={t.kind}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => setFiltering(false)}>Show {shown.length} items</Button>
+        <Dialog title="Filters" description="Pick what you want to narrow down." className="md:max-w-lg" onClose={() => setFiltering(false)}>
+          <p className="text-sm font-semibold text-text-primary">Content</p>
+          <p className="border-b border-border-divider pb-3 text-xs text-text-secondary">Which recipes and fast hacks</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {choices.map((c) => (
+              <label key={c.key} className="block text-xs font-semibold text-text-primary">
+                {c.label}
+                <select value={draft[c.key]} onChange={(e) => setDraft({ ...draft, [c.key]: e.target.value })} className={cn(FIELD, "mt-1")}>
+                  <option value="all">Any</option>
+                  {c.options.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <div className="mt-5 flex items-center gap-2">
+            <Button variant="ghost" onClick={() => setDraft(NO_PICKS)} className="mr-auto">
+              Clear all
+            </Button>
+            <Button variant="secondary" onClick={() => setFiltering(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setPicks(draft);
+                setFiltering(false);
+              }}
+            >
+              Apply
+            </Button>
           </div>
         </Dialog>
       )}
-      <p className="text-[11px] text-text-secondary">J/K to move · Enter to open · X to select</p>
+      <p className="hidden text-[11px] text-text-secondary md:block">J/K to move · Enter to open · X to select</p>
 
       {cat.error ? (
         <div className={CARD}>
@@ -323,7 +365,7 @@ export function ReviewScreen() {
                       {e.waitingDays !== null && <b>{e.waitingDays}d </b>}
                       {age.label}
                     </span>
-                    <button type="button" onClick={() => open(e)} className="text-xs type-button text-brand-navy">
+                    <button type="button" onClick={() => open(e)} className="text-xs type-button text-brand-navy max-md:hidden">
                       Review ›
                     </button>
                   </div>
