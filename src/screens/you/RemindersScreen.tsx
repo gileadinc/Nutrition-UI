@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { Link } from "@/lib/nav";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
+import { CustomReminders } from "@/components/Track/CustomReminders";
 import { getErrorMessage, profileApi, type NotificationPrefs } from "@/lib/api";
 import { toast, useAppSession, useProfile } from "@/lib/store";
 
@@ -90,6 +91,7 @@ export function RemindersScreen() {
   return (
     <ProfileLayout title="Reminders" subtitle="Choose what ForkThis reminds you about.">
       <div className="flex flex-col gap-4">
+        <CustomReminders />
         <RemindersPanel />
         <Link
           to="/track/medication/reminders"

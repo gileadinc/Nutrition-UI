@@ -97,6 +97,13 @@ function recipeReviewLook(n: AppNotification): Pick<NotificationVM, "icon" | "ic
   };
 }
 
+/** A reminder the person set in this browser: it opens the matching log. */
+function customReminderLook(n: AppNotification): Pick<NotificationVM, "icon" | "iconSurface" | "iconColor" | "to"> | null {
+  if (n.type !== "custom_reminder") return null;
+  const { to } = n.data as { to: string };
+  return { ...look(n.title), to };
+}
+
 export function toNotificationVM(n: AppNotification): NotificationVM {
   return {
     id: n.id,
@@ -105,7 +112,7 @@ export function toNotificationVM(n: AppNotification): NotificationVM {
     read: n.read,
     time: ago(n.createdAt),
     group: sameDay(n.createdAt) ? "Today" : "Earlier",
-    ...(recipeReviewLook(n) ?? look(`${n.title} ${n.body ?? ""}`)),
+    ...(recipeReviewLook(n) ?? customReminderLook(n) ?? look(`${n.title} ${n.body ?? ""}`)),
   };
 }
 
