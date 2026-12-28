@@ -59,6 +59,10 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
       setError("The “I’m not a robot” box is still loading. Try again in a moment.");
       return;
     }
+    if (captcha === "failed") {
+      setError("We can’t send this until the “I’m not a robot” check loads. Try loading it again.");
+      return;
+    }
     if (captcha === "ready" && !token) {
       setError("Tick “I’m not a robot” to continue.");
       return;

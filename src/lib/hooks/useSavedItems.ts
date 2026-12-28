@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { savedItemsApi, type SavedItem } from "@/lib/api";
 import { getSession, subscribe as subscribeAuth } from "@/lib/auth";
+import { fetchAllPages } from "@/lib/store/catalog";
 
 /**
  * Loads the current user's saved items once and caches them module-wide so
@@ -35,8 +36,8 @@ function load(force = false): Promise<void> {
   if (inflight && !force) return inflight;
 
   setSnapshot({ items: snapshot.items, loading: true });
-  inflight = savedItemsApi
-    .listSavedItems({ limit: 200 })
+  // The API caps a page at 100, so read every page.
+  inflight = fetchAllPages((page) => savedItemsApi.listSavedItems({ page, limit: 100 }))
     .then((res) => setSnapshot({ items: res.items, loading: false }))
     .catch(() => setSnapshot({ items: snapshot.items ?? [], loading: false }))
     .finally(() => {

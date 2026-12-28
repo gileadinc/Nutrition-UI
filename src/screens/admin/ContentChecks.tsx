@@ -616,6 +616,9 @@ export function ContentChecks() {
             <Chip on={stepStatus === "needs_review"} onClick={() => setStepStatus("needs_review")}>
               Needs review
             </Chip>
+            <Chip on={stepStatus === "unreviewed"} onClick={() => setStepStatus("unreviewed")}>
+              Never reviewed
+            </Chip>
             <Chip on={stepStatus === "missing"} onClick={() => setStepStatus("missing")}>
               No steps yet
             </Chip>

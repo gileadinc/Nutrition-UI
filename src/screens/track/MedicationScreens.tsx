@@ -30,13 +30,12 @@ import {
   type Medication,
   type MedicationReminderSetting,
 } from "@/lib/store";
+import { MedicationForm } from "@/components/Track/MedicationForm";
 import { MedicationAlertSettings } from "@/components/Track/MedicationAlerts";
 import {
   ChoiceSheet,
-  FREQUENCIES,
   isScheduleValid,
   MedicationScheduleFields,
-  newSchedule,
   PickerField,
   scheduleInput,
   scheduleOf,
@@ -53,61 +52,8 @@ const useHydrated = () =>
     () => false,
   );
 
-const COMMON_MEDICATIONS = [
-  "Vitamin D",
-  "Vitamin B12",
-  "Iron",
-  "Omega-3",
-  "Multivitamin",
-  "Magnesium",
-] as const;
-const DOSE_UNITS = ["mg", "mcg", "IU", "tablet", "capsule"] as const;
-type DoseUnit = (typeof DOSE_UNITS)[number];
-
-/** "500mg", "2 tablets": counted units take a space and a plural. */
-const joinDose = (amount: string, unit: DoseUnit) =>
-  unit === "tablet" || unit === "capsule"
-    ? `${amount} ${unit}${Number(amount) === 1 ? "" : "s"}`
-    : `${amount}${unit}`;
-
-const HEADING = "mb-2.5 block text-[0.9375rem] type-item-title leading-[19px] text-text-primary";
-const FIELD =
-  "block h-14 w-full rounded-2xl border border-border-default bg-white px-4 text-base type-body text-text-primary placeholder:text-text-neutral-500 focus:border-primary focus:outline-1 focus:outline-primary";
 const EDIT_FIELD =
   "block h-12 w-full rounded-xl border border-border-default bg-white px-3.5 text-base type-body text-text-primary focus:border-primary focus:outline-none";
-
-function ChipRail({
-  label,
-  options,
-  value,
-  onPick,
-}: {
-  label: string;
-  options: readonly string[];
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="rail-scroll mt-2.5 flex gap-2 overflow-x-auto">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          aria-pressed={o === value}
-          onClick={() => onPick(o)}
-          className={cn(
-            "tap-44 relative h-10 shrink-0 rounded-full border px-4 text-[0.8125rem] type-item-title focus-visible:outline-2 focus-visible:outline-focus",
-            o === value
-              ? "border-brand-navy bg-navy-soft text-brand-navy"
-              : "border-border-default bg-white text-text-primary",
-          )}
-        >
-          {o}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -363,38 +309,8 @@ export function MedicationFormScreen({ mode }: { mode: "add" | "edit" }) {
 }
 
 function AddMedicationForm() {
-  const id = useId();
   const navigate = useNavigate();
-  const requireAccount = useRequireAccount();
-  const { meds, reminders, add } = useMedications();
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState<DoseUnit>("mg");
-  const [schedule, setSchedule] = useState(newSchedule);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const trimmed = name.trim();
-  const dose = joinDose(amount, unit);
-  const ready = trimmed !== "" && Number(amount) > 0 && isScheduleValid(schedule);
-
-  const rename = (value: string) => {
-    setName(value);
-    setError(null);
-  };
-  const submit = async () => {
-    if (!ready || saving || !requireAccount("Tracking")) return;
-    if ([...reminders, ...meds].some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
-      setError(`${trimmed} is already on your list.`);
-      return;
-    }
-    setSaving(true);
-    const created = await add({ name: trimmed, dose, ...scheduleInput(schedule) });
-    setSaving(false);
-    if (!created) return;
-    toast.success(`${trimmed} added`, { body: dose });
-    navigate("/track/medication");
-  };
+  const { meds } = useMedications();
 
   return (
     <TrackLogLayout
@@ -409,71 +325,13 @@ function AddMedicationForm() {
         />
       }
     >
-      <form
-        noValidate
+      <MedicationForm
         className="panel p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
+        onAdded={(name, dose, _when, another) => {
+          toast.success(`${name} added`, { body: dose });
+          if (!another) navigate("/track/medication");
         }}
-      >
-        <label htmlFor={`${id}-name`} className={HEADING}>
-          What are you taking?
-        </label>
-        <input
-          id={`${id}-name`}
-          value={name}
-          onChange={(e) => rename(e.target.value)}
-          placeholder="Medication or supplement"
-          autoCapitalize="words"
-          autoComplete="off"
-          className={FIELD}
-        />
-        <ChipRail
-          label="Common medications"
-          options={COMMON_MEDICATIONS}
-          value={name}
-          onPick={rename}
-        />
-        <label htmlFor={`${id}-amount`} className={cn(HEADING, "mt-[22px]")}>
-          How much?
-        </label>
-        <input
-          id={`${id}-amount`}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-          placeholder="Amount, e.g. 500"
-          inputMode="decimal"
-          autoComplete="off"
-          className={FIELD}
-        />
-        <ChipRail
-          label="Unit"
-          options={DOSE_UNITS}
-          value={unit}
-          onPick={(v) => setUnit(v as DoseUnit)}
-        />
-        <div className="mt-[22px]">
-          <MedicationScheduleFields value={schedule} onChange={setSchedule} />
-        </div>
-        {error && (
-          <p role="alert" className="mt-2 text-[0.8125rem] type-meta text-error-ink">
-            {error}
-          </p>
-        )}
-        <div className="mt-2 border-t border-border-divider pb-1 pt-3">
-          <p className="mb-2 text-center text-xs type-meta leading-4 text-text-secondary">
-            {ready
-              ? `${trimmed} · ${dose} · ${FREQUENCIES[schedule.frequency]}`
-              : "Add a name and amount, and check your schedule."}
-          </p>
-          <PrimaryButton
-            type="submit"
-            label={saving ? "Adding..." : "Add medication"}
-            disabled={!ready || saving}
-          />
-        </div>
-      </form>
+      />
     </TrackLogLayout>
   );
 }

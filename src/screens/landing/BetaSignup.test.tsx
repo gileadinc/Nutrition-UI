@@ -117,6 +117,28 @@ describe("BetaSignupButton with the reCAPTCHA checkbox", () => {
     delete (window as { grecaptcha?: unknown }).grecaptcha;
   });
 
+  it("holds the form and offers a retry when the check can’t load", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_CHECKBOX_SITE_KEY_DEV", "dev-key");
+    const append = document.head.appendChild.bind(document.head);
+    let attempts = 0;
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (!(node instanceof HTMLScriptElement)) return append(node);
+      attempts += 1;
+      queueMicrotask(() => node.onerror?.(new Event("error")));
+      return node;
+    });
+    // A detached script can't be removed, which the loader does on failure.
+    vi.spyOn(HTMLScriptElement.prototype, "remove").mockImplementation(() => {});
+    const user = await openAndFill();
+
+    expect(await screen.findByText(/check didn’t load/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /join the beta/i }));
+    expect(submit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+    await waitFor(() => expect(attempts).toBe(2));
+  });
+
   it("needs the box ticked, sends its token, and clears it after a failure", async () => {
     vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_CHECKBOX_SITE_KEY_DEV", "dev-key");
     let tick: (token: string) => void = () => {};
@@ -152,4 +174,5 @@ describe("BetaSignupButton with the reCAPTCHA checkbox", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/not a robot/i);
     expect(submit).toHaveBeenCalledTimes(1);
   });
+
 });

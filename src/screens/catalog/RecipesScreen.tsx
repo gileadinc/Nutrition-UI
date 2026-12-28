@@ -378,11 +378,11 @@ export function RecipesScreen() {
           actions={
             <Link
               to="/recipes/new"
-              aria-label="New recipe"
-              className="tap-44 relative hidden h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-2 text-[0.8125rem] type-button text-white md:flex md:h-10 md:gap-2 md:px-3"
+              aria-label="New Recipe"
+              className="tap-44 relative flex size-[44px] items-center justify-center gap-1.5 rounded-full bg-primary text-[0.8125rem] type-button text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:h-11 md:w-auto md:px-4"
             >
               <Icon name="plusSign" size={14} color="currentColor" />
-              <span className="hidden md:inline">New recipe</span>
+              <span className="hidden md:inline">New Recipe</span>
             </Link>
           }
         />

@@ -53,6 +53,40 @@ function RecipeTile({ recipe }: { recipe: CustomRecipe }) {
   );
 }
 
+/** One clear creation affordance, without a second button within a card. */
+function CreateRecipeCard({ first = true }: { first?: boolean }) {
+  return (
+    <Link
+      to="/recipes/new"
+      aria-label="Create new recipe"
+      className="group flex min-h-[104px] w-full max-w-[520px] items-center gap-2.5 rounded-[20px] border border-border-default bg-white px-3 py-3.5 text-left shadow-sm transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-[108px] sm:gap-4 sm:px-4"
+    >
+      <span
+        aria-hidden
+        className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent-ink sm:size-[52px] sm:rounded-[16px]"
+      >
+        <Icon name="chefHat" size={27} color="currentColor" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9375rem] type-display leading-5 text-brand-navy sm:text-base">
+          Create new recipe
+        </span>
+        <span className="mt-1 block text-xs type-meta leading-4 text-text-secondary">
+          {first
+            ? "Save your ingredients and nutrition for easy logging."
+            : "Add another meal to your recipe collection."}
+        </span>
+      </span>
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-white text-primary transition-colors group-hover:border-primary group-hover:bg-navy-soft sm:size-10"
+      >
+        <Icon name="plusSign" size={20} color="currentColor" />
+      </span>
+    </Link>
+  );
+}
+
 /**
  * "My recipes" on CookThis! (forkthis-web `MyRecipesSection`): the person's own recipes, newest
  * first. `flat` is the phone's version (no band, two across); otherwise a slate band. An empty
@@ -67,55 +101,12 @@ export function MyRecipesSection({
 }) {
   const shown = recipes.slice(0, SHOWN);
   const total = recipes.length;
-  const empty = flat ? (
-    <div className="mt-4 rounded-[24px] bg-primary-soft p-5">
-      <p className="text-[0.75rem] type-meta leading-4 text-text-secondary">Nothing here yet</p>
-      <h3 className="mt-1 text-[0.875rem] type-section-title leading-[17px] text-text-primary">
-        Turn a meal you repeat into a one-tap log.
-      </h3>
-      <p className="mt-1 text-[0.75rem] type-meta leading-4 text-text-secondary">
-        Add the ingredients once. ForkThis! works out each serving and keeps the recipe private to
-        you.
-      </p>
-      <Link
-        to="/recipes/new"
-        className="mt-4 flex h-14 w-full items-center justify-center rounded-full border border-border-default bg-white text-sm type-button-secondary tracking-[-0.63px] text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:w-72"
-      >
-        Create your first recipe
-      </Link>
-    </div>
-  ) : (
-    <div className="mt-4 flex flex-col gap-4 rounded-[24px] bg-navy-soft px-5 py-5 sm:flex-row sm:items-center sm:px-6">
-      <span
-        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-brand-navy"
-        aria-hidden
-      >
-        <Icon name="chefHat" size={23} color="currentColor" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="eyebrow text-[0.75rem]">Nothing here yet</p>
-        <h3 className="mt-1 text-[1.125rem] type-section-title leading-6 tracking-[-0.45px] text-brand-navy">
-          Turn a meal you repeat into a one-tap log.
-        </h3>
-        <p className="mt-1 text-[0.8125rem] leading-5 text-text-secondary">
-          Add the ingredients once. ForkThis! works out each serving and keeps the recipe private to
-          you.
-        </p>
-      </div>
-      <Link
-        to="/recipes/new"
-        className="tap-44 relative inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-primary px-5 text-[0.8125rem] type-button text-white sm:self-center"
-      >
-        <Icon name="plusSign" size={15} color="currentColor" />
-        Create your first recipe
-      </Link>
-    </div>
-  );
-
   const body = (
     <>
       {total === 0 ? (
-        empty
+        <div className="mt-4">
+          <CreateRecipeCard />
+        </div>
       ) : (
         <ul
           aria-label="My recipes"
@@ -126,6 +117,11 @@ export function MyRecipesSection({
               : cn("grid grid-cols-2 gap-3", DESKTOP_CARD_GRID),
           )}
         >
+          {flat && (
+            <li className="col-span-2 min-w-0 md:hidden">
+              <CreateRecipeCard first={false} />
+            </li>
+          )}
           {shown.map((r) => (
             <RecipeTile key={r.id} recipe={r} />
           ))}

@@ -15,7 +15,7 @@ import { AppImage } from "@/components/AppImage";
 import { PrimaryButton } from "@/components/Button";
 import { AppTextField } from "@/components/TextField";
 import { Segmented } from "@/components/Segmented";
-import { useNavigate, useSearchParams } from "@/lib/nav";
+import { useSearchParams } from "@/lib/nav";
 import { mealApi, mealLabel, type MealLabel } from "@/lib/nutrition";
 import {
   toast,
@@ -28,6 +28,7 @@ import { dayCalories, dayWaterOz, useTrackDays } from "@/lib/track";
 import { cn } from "@/lib/utils";
 import { useBodyLog } from "./bodyLog";
 import { MealPanel } from "./MealPanel";
+import { MedicationPanel } from "./MedicationPanel";
 import { ActivityPanel, Footer, WaterPanel, WeightPanel, type Result } from "./LogPanels";
 export { WaterBottle } from "./LogPanels";
 
@@ -97,7 +98,7 @@ interface Flow {
 }
 
 const FLOWS: Flow[] = [
-  { key: "meal", label: "Meal or snack", group: "Food", icon: "forkSpoon" },
+  { key: "meal", label: "Meal", group: "Food", icon: "forkSpoon" },
   { key: "macros", label: "Macros", group: "Food", icon: "chartBar" },
   { key: "water", label: "Water", group: "Food", icon: "droplet" },
   { key: "activity", label: "Activity", group: "Move", icon: "walking" },
@@ -214,6 +215,7 @@ const AGAIN: Partial<Record<LogTab, string>> = {
   sleep: "Log sleep again",
   feelings: "Check in again",
   steps: "Update steps",
+  medication: "Back to today’s doses",
 };
 
 function LogSheet({
@@ -228,7 +230,6 @@ function LogSheet({
   onClose: () => void;
 }) {
   const id = useId();
-  const navigate = useNavigate();
   const [result, setResult] = useState<Result | null>(null);
   const [round, setRound] = useState(0);
   const [byHand, setByHand] = useState(tab === "macros");
@@ -236,12 +237,6 @@ function LogSheet({
   const meta =
     flow === "home" ? null : FLOWS.find((f) => f.key === (tab === "macros" ? "meal" : tab));
 
-  useEffect(() => {
-    if (tab === "medication") {
-      onClose();
-      navigate("/track/medication");
-    }
-  }, [tab, navigate, onClose]);
 
   const goHome = () => {
     setResult(null);
@@ -253,7 +248,9 @@ function LogSheet({
     flow === "home" ? "What Are You Logging?" : byHand ? "Enter by hand" : (meta?.label ?? "");
 
   return (
-    <SheetFrame labelledBy={id} onClose={onClose} className="md:max-w-2xl">
+    <SheetFrame labelledBy={id} onClose={onClose} className={
+        flow === "meal" ? "md:max-w-[820px]" : flow === "home" ? "md:max-w-3xl" : "md:max-w-2xl"
+      }>
       <header className="flex items-center gap-2 pt-3 md:pt-7">
         {flow !== "home" && (
           <button
@@ -266,7 +263,7 @@ function LogSheet({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          {flow !== "home" && (
+          {flow !== "home" && meta?.group !== title && (
             <p className="text-[12px] type-meta text-text-secondary">{meta?.group}</p>
           )}
           <h2
@@ -318,6 +315,7 @@ function LogSheet({
             {flow === "water" && <WaterPanel />}
             {flow === "activity" && <ActivityPanel report={setResult} />}
             {flow === "weight" && <WeightPanel report={setResult} />}
+            {flow === "medication" && <MedicationPanel onClose={onClose} report={setResult} />}
             {(flow === "steps" || flow === "sleep" || flow === "feelings" || flow === "body") && (
               <BodyPanel kind={flow} report={setResult} />
             )}

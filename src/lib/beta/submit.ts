@@ -7,7 +7,7 @@
  * to be non-empty.
  *
  * reCAPTCHA: the form's checkbox supplies `recaptchaToken`. It is left out when there is no checkbox
- * (no site key for the host, or Google couldn't be reached), and the endpoint decides.
+ * (no site key for the host), and the endpoint decides. A checkbox that fails to load blocks the form.
  */
 
 import { recaptchaMessage } from "@/lib/recaptcha";
