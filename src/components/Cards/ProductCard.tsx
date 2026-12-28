@@ -51,16 +51,14 @@ export function ProductCardImage({
   sizes?: string;
   className?: string;
   imageClassName?: string;
-  /** `contain` = plate inset on white (the prototype's cut-out photos); `cover` = full-bleed. Defaults by source. */
+  /** `cover` (default) = full-bleed; `contain` = inset, for art that must not be cropped. */
   fit?: "contain" | "cover";
   /** Shown when there is no `src`. */
   fallback?: ReactNode;
   children?: ReactNode;
 }) {
-  const mode = fit ?? (src && src.startsWith("/img/") ? "contain" : "cover");
-  // Photos shot on their own backdrop (forkthis-web 2026-11-28) fill the well: contained, the
-  // backdrop would show as a grey block on the white card.
-  const backdrop = !!src && src.startsWith("/img/dishes-2026-11/");
+  // Photos fill the card by default, including the shipped plates with their own white backdrop.
+  const mode = fit ?? "cover";
   return (
     <div
       data-slot="product-card-image"
@@ -68,15 +66,20 @@ export function ProductCardImage({
     >
       {src ? (
         <AppImage
-          src={backdrop && mode === "contain" ? src.replace(/(-thumb|-detail)?$/, "-detail") : src}
+          src={
+            // These have a larger cut for filling a card.
+            src.startsWith("/img/dishes-2026-11/")
+              ? src.replace(/(-thumb|-detail)?$/, "-detail")
+              : src
+          }
           alt=""
           sizes={sizes}
           className={cn(
-            mode === "cover" || backdrop
+            mode === "cover"
               ? "absolute inset-0 size-full object-cover"
               : "absolute left-1/2 top-1/2 h-[72%] w-[78%] -translate-x-1/2 -translate-y-1/2 object-contain",
             "motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out",
-            !backdrop && imageClassName,
+            imageClassName,
           )}
         />
       ) : (

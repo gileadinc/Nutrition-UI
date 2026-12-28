@@ -26,11 +26,15 @@ import {
   useSaved,
 } from "@/lib/store";
 import type { SavedItem } from "@/lib/api";
+import { useAllFastHacks, useAllRecipes } from "@/lib/store/catalog";
 
 const LINK =
   "tap-44 relative flex min-h-11 items-center gap-1.5 px-1 text-[13px] type-button text-primary";
 
 export function CollectionDetailScreen() {
+  // Saved entries carry no photo, so it comes from the catalogue.
+  const recipePhotos = new Map(useAllRecipes().data?.items.map((r) => [r.id, r.imageUrl]));
+  const hackPhotos = new Map(useAllFastHacks().data?.items.map((h) => [h.id, h.imageUrl]));
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const back = useBack("/you/saved");
@@ -159,6 +163,7 @@ export function CollectionDetailScreen() {
               <li key={i.savedItemId} className="min-w-0">
                 <FoodCard
                   layout="grid"
+                  image={(recipe ? recipePhotos : hackPhotos).get(i.itemId)}
                   title={i.title}
                   subtitle={i.subtitle ?? undefined}
                   brandName={recipe ? undefined : (i.subtitle ?? undefined)}

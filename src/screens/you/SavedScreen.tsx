@@ -105,6 +105,7 @@ export function SavedScreen() {
           <li key={i.savedItemId} className="min-w-0">
             <FoodCard
               layout="grid"
+              image={full?.imageUrl}
               title={i.title}
               subtitle={full?.description || (i.subtitle ?? undefined)}
               brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}

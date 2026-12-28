@@ -66,9 +66,7 @@ export function FoodCard({
   if (layout === "discover") {
     // Every named restaurant gets a tile: its logo, or its first letter when we have no logo.
     const logoFor = brandName?.trim() ? brandName : undefined;
-    // Shipped plate cut-outs sit inset on white; remote photos fill the frame.
     const photo = image || fallbackFoodImage(title);
-    const cutout = photo.startsWith("/img/");
     return (
       <ProductCard className="h-full w-full">
         <Link
@@ -77,8 +75,6 @@ export function FoodCard({
         >
           <ProductCardImage
             src={photo}
-            fit={cutout ? "contain" : "cover"}
-            imageClassName={cutout ? "h-[94%] w-[94%]" : undefined}
             sizes="(min-width: 1280px) 22rem, (min-width: 768px) 20rem, 252px"
             className="aspect-[4/3]"
           >
@@ -144,7 +140,8 @@ export function FoodCard({
       className={cn(
         layout === "rail" &&
           "h-[314px] w-[252px] shrink-0 [--image-h:214px] md:h-auto md:w-auto md:[--image-h:224px]",
-        layout === "grid" && "h-full w-full [--image-h:188px]",
+        // 4:3 photo at any card width: `cqw` is measured against the card itself.
+        layout === "grid" && "h-full w-full [--image-h:75cqw] [container-type:inline-size]",
         layout === "compact" && "h-[248px] w-full [--image-h:168px]",
       )}
     >

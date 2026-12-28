@@ -53,7 +53,6 @@ export function DishCard({
   const distance = item.brandName ? item.leadingBadge : undefined;
   const fits = personalised && !!item.fit && fitsToday(item.fit);
   const image = item.image || fallbackFoodImage(item.title);
-  const contain = image.startsWith("/img/dishes-white/");
 
   if (layout === "compact") {
     const pill = distance ?? (!item.brandName && fits ? "Fits" : null);
@@ -125,7 +124,6 @@ export function DishCard({
     >
       <ProductCardImage
         src={image}
-        fit={contain ? "contain" : "cover"}
         sizes={row ? "128px" : sizes}
         className={row ? "w-32 self-stretch" : "aspect-square w-full"}
       >
