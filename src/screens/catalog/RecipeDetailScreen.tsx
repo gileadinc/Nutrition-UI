@@ -298,6 +298,18 @@ export function RecipeDetailScreen() {
                 />
               </FooterAction>
             )}
+            {isDesktop && (
+              <FooterAction caption="Share" className="flex-none basis-14">
+                <button
+                  type="button"
+                  aria-label="Share recipe"
+                  onClick={() => void share()}
+                  className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-border-default bg-white text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <Icon name="share" size={22} color="currentColor" />
+                </button>
+              </FooterAction>
+            )}
             <FooterAction caption="Add it to today's log">
               <SecondaryButton
                 label="Log this meal"

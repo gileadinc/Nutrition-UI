@@ -777,7 +777,7 @@ export function ProfileScreen() {
                 />
                 <SettingsItem
                   icon="medication"
-                  label="Health context"
+                  label="Health Context"
                   sub={own(profile?.surgicalContext ?? "Not set")}
                   to={`/questionnaire?step=surgery&returnTo=${encodeURIComponent("/you")}`}
                 />

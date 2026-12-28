@@ -4,14 +4,17 @@ import { useState, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { PageContainer } from "@/components/Layout";
 import { PrimaryButton } from "@/components/Button";
+import { ICON_WELL } from "@/components/styles";
+import { cn } from "@/lib/utils";
 import { AppTextField } from "@/components/TextField";
 import { AdvancedFilters, FacetGroup } from "@/components/Filters";
 import {
   DayGroupedList,
   HistoryHeader,
+  ChipRow,
+  HistoryPrivate,
   LogSectionTitle,
   ProgressCard,
-  QuickList,
   TodayPanel,
   TrackLogLayout,
   dayGroupHeading,
@@ -20,7 +23,7 @@ import {
 import { Link, useBack, useNavigate } from "@/lib/nav";
 import { useFilterParams } from "@/lib/hooks";
 import { isoDate } from "@/lib/nutrition";
-import { toast, useActivity, useRequireAccount } from "@/lib/store";
+import { toast, useActivity, useAppSession, useRequireAccount } from "@/lib/store";
 
 const noopSub = () => () => {};
 const useHydrated = () =>
@@ -31,12 +34,11 @@ const useHydrated = () =>
   );
 
 const PRESETS = [
-  { name: "Strength workout", minutes: 32, calories: 190 },
-  { name: "Brisk walk", minutes: 24, calories: 125 },
-  { name: "Evening walk", minutes: 26, calories: 133 },
-  { name: "Easy run", minutes: 20, calories: 190 },
+  { name: "Walking", minutes: 25, calories: 140 },
+  { name: "Strength training", minutes: 35, calories: 210 },
+  { name: "Running", minutes: 20, calories: 190 },
   { name: "Cycling", minutes: 30, calories: 240 },
-  { name: "Yoga", minutes: 30, calories: 110 },
+  { name: "Swimming", minutes: 30, calories: 230 },
 ];
 
 const iconFor = (name: string): IconName => {
@@ -47,8 +49,10 @@ const iconFor = (name: string): IconName => {
       ? "runningShoes"
       : t.includes("cycl") || t.includes("bike")
         ? "bicycle"
-        : t.includes("strength") || t.includes("weight") || t.includes("gym")
-          ? "dumbbell"
+        : t.includes("swim")
+          ? "swimming"
+          : t.includes("strength") || t.includes("weight") || t.includes("gym")
+            ? "dumbbell"
           : "activity";
 };
 
@@ -80,7 +84,7 @@ function TodayActivityPanel() {
   const list = hydrated ? todayEntries : [];
   return (
     <TodayPanel
-      title="Today's activity"
+      title="Today's Activity"
       total={list.length ? `${todayMinutes} min` : undefined}
       empty="Nothing logged yet today."
       rows={list.map((e) => ({
@@ -131,11 +135,21 @@ export function LogActivityPickerScreen() {
   ];
   const minutes = hydrated ? todayMinutes : 0;
   const kcal = hydrated ? todayCalories : 0;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
+  const selected = items.find((i) => i.name === picked) ?? items[0];
+  const length = duration ?? selected.minutes;
+  const durations = [...new Set([10, 20, 30, 45, 60, selected.minutes])].sort((a, b) => a - b);
+  const burn = Math.max(1, Math.round((selected.calories / selected.minutes) * length));
+  const select = (activity: (typeof items)[number]) => {
+    setPicked(activity.name);
+    setDuration(activity.minutes);
+  };
   return (
     <TrackLogLayout
       title="Log Activity"
-      subtitle="Tap to log. Undo is in the notification."
-      asideLabel="Today's activity"
+      subtitle="Choose an activity, adjust the time, then review before logging."
+      asideLabel="Today's Activity"
       aside={<TodayActivityPanel />}
     >
       <ProgressCard
@@ -146,22 +160,72 @@ export function LogActivityPickerScreen() {
         color="var(--color-brand-navy)"
         extra={kcal > 0 ? `${kcal} kcal burned` : undefined}
       />
-      <section className="mt-6" aria-label="Quick add">
-        <LogSectionTitle>Quick add</LogSectionTitle>
-        <QuickList
-          label="Activities"
-          items={items.map((e) => ({
-            key: e.name,
-            title: e.name,
-            tag: e.recent ? "Recent" : undefined,
-            icon: iconFor(e.name),
-            meta: `${e.minutes} min · ${e.calories} kcal`,
-            onAdd: () => void log({ name: e.name, minutes: e.minutes, calories: e.calories }),
-          }))}
-        />
+      <section className="mt-5" aria-label="Choose an activity">
+        <LogSectionTitle>1 · Choose an Activity</LogSectionTitle>
+        <div role="radiogroup" aria-label="Activity type" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {items.map((activity) => {
+            const active = selected.name === activity.name;
+            return (
+              <button
+                key={activity.name}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => select(activity)}
+                className={cn(
+                  "panel flex min-h-[88px] flex-col items-start p-3 text-left transition-colors",
+                  active
+                    ? "border-brand-navy bg-navy-soft text-brand-navy"
+                    : "text-text-primary hover:border-brand-navy/30 hover:bg-navy-soft/40",
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className={cn("flex size-9 items-center justify-center rounded-full", ICON_WELL)}>
+                    <Icon name={iconFor(activity.name)} size={17} color="var(--color-icon-well-ink)" />
+                  </span>
+                  {active && <Icon name="checkCircle" size={18} color="var(--color-accent-graphic)" />}
+                </span>
+                <span className="mt-2 line-clamp-1 text-[13px] type-item-title">{activity.name}</span>
+                <span className="line-clamp-1 text-[11px] type-meta text-text-secondary">
+                  {activity.minutes} min · {activity.calories} kcal{activity.recent && " · Recent"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 rounded-[20px] border border-border-divider bg-white p-4 md:p-5">
+          <LogSectionTitle>2 · Set the Duration</LogSectionTitle>
+          <ChipRow
+            label="Duration"
+            options={durations}
+            value={length}
+            onChange={setDuration}
+            format={(m) => `${m} min`}
+          />
+          <div className="mt-4 flex items-center gap-4 rounded-2xl bg-brand-warm-gray px-4 py-3">
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", ICON_WELL)}>
+              <Icon name={iconFor(selected.name)} size={18} color="var(--color-icon-well-ink)" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] type-item-title text-text-primary">
+                {selected.name}
+              </span>
+              <span className="block text-[12px] type-meta text-text-secondary">
+                {length} min · about {burn} kcal
+              </span>
+            </span>
+          </div>
+          <div className="mt-4">
+            <PrimaryButton
+              label={`Log ${length} min`}
+              onPress={() => void log({ name: selected.name, minutes: length, calories: burn })}
+            />
+          </div>
+        </div>
         <Link
           to="/track/activity/custom"
-          className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full border border-dashed border-border-default bg-white text-[13px] type-button-secondary text-text-primary transition-colors hover:border-text-neutral-400"
+          className="panel mt-3 flex min-h-12 items-center justify-center gap-2 border-dashed px-4 text-[13px] type-button-secondary text-text-primary transition-colors hover:border-text-neutral-400"
         >
           <Icon name="pencilEdit" size={15} color="var(--color-text-primary)" />
           Something else? Enter it yourself
@@ -202,7 +266,7 @@ export function LogActivityScreen() {
     <TrackLogLayout
       title="Custom Activity"
       subtitle="What you did and for how long."
-      asideLabel="Today's activity"
+      asideLabel="Today's Activity"
       aside={<TodayActivityPanel />}
     >
       <form
@@ -292,6 +356,8 @@ export function ActivityHistoryScreen() {
   const hydrated = useHydrated();
   const navigate = useNavigate();
   const { entries } = useActivity();
+  const session = useAppSession();
+  const signedOut = session.ready && !session.isSignedIn;
   const f = useFilterParams({}, ["adv"]);
   const adv = f.get("adv") === "1";
   const day = f.get("day");
@@ -340,7 +406,11 @@ export function ActivityHistoryScreen() {
     });
   return (
     <PageContainer variant="focused" pathname="/track/activity/history">
-      <HistoryHeader title="Activity History" />
+      <HistoryHeader kind="activity" />
+      {signedOut ? (
+        <HistoryPrivate kind="activity" />
+      ) : (
+      <>
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -380,6 +450,8 @@ export function ActivityHistoryScreen() {
         </div>
       ) : (
         <DayGroupedList groups={groups} />
+      )}
+      </>
       )}
     </PageContainer>
   );

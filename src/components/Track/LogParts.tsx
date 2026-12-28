@@ -6,8 +6,8 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { CheckMark, PageContainer, TwoColumn } from "@/components/Layout";
-import { PrimaryButton } from "@/components/Button";
-import { useBack } from "@/lib/nav";
+import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { Link, useBack } from "@/lib/nav";
 import { ICON_WELL, SELECTED_CHIP } from "@/components/styles";
 import {
   MEAL_TYPES,
@@ -19,7 +19,7 @@ import {
   scaleMacros,
   type MealLabel,
 } from "@/lib/nutrition";
-import { toast, useProfile, useRequireAccount, useTrackingActions } from "@/lib/store";
+import { toast, useAppSession, useProfile, useRequireAccount, useTrackingActions } from "@/lib/store";
 import { useNavigate } from "@/lib/nav";
 
 /* -------------------------------------------------------------- Layout */
@@ -213,25 +213,75 @@ const timeOf = (iso: string) =>
 /* ----------------------------------------------------- History screens */
 
 /** Simple back-arrow + title header shared by the Track history screens. */
-export function HistoryHeader({ title }: { title: string }) {
-  const back = useBack("/track");
+const HISTORY = {
+  meals: { label: "Meals", icon: "forkSpoon", path: "/track/meals" },
+  water: { label: "Water", icon: "droplet", path: "/track/water/history" },
+  activity: { label: "Activity", icon: "walking", path: "/track/activity/history" },
+  medication: { label: "Medication", icon: "medication", path: "/track/medication/history" },
+} as const satisfies Record<string, { label: string; icon: IconName; path: string }>;
+
+export type HistoryKind = keyof typeof HISTORY;
+
+export function HistoryHeader({ kind }: { kind: HistoryKind }) {
+  const session = useAppSession();
+  const signedOut = session.ready && !session.isSignedIn;
   return (
-    <header className="flex items-start gap-3">
-      <button
-        type="button"
-        aria-label="Go back"
-        onClick={back}
-        className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
+    <header>
+      <Link
+        to="/track"
+        className="inline-flex min-h-12 items-center gap-2 px-1 text-[14px] type-button-secondary text-brand-navy hover:underline"
       >
-        <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
-      </button>
-      <div>
-        <h1 className="text-2xl type-display text-brand-navy" style={{ letterSpacing: "-1.08px" }}>
-          {title}
-        </h1>
-        <p className="mt-1 text-sm text-text-secondary">Review your recent tracking activity.</p>
-      </div>
+        <Icon name="chevronLeft" size={18} color="currentColor" />
+        Back to LogThis!
+      </Link>
+      <h1
+        className="mt-1 text-2xl type-display leading-7 text-brand-navy"
+        style={{ letterSpacing: "-0.84px" }}
+      >
+        Log History
+      </h1>
+      <p className="mt-1.5 text-[15px] type-supporting leading-5 text-text-secondary">
+        {signedOut ? "Sign in to see what you’ve logged." : "Browse your entries by category or day."}
+      </p>
+      <nav aria-label="History categories" className="mt-4 flex gap-2 overflow-x-auto">
+        {(Object.keys(HISTORY) as HistoryKind[]).map((k) => (
+          <Link
+            key={k}
+            to={HISTORY[k].path}
+            aria-current={k === kind ? "page" : undefined}
+            className={cn(
+              "flex h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[13px] type-button",
+              k === kind ? "bg-brand-navy text-white" : "bg-navy-soft text-brand-navy",
+            )}
+          >
+            <Icon name={HISTORY[k].icon} size={15} color="currentColor" />
+            {HISTORY[k].label}
+          </Link>
+        ))}
+      </nav>
     </header>
+  );
+}
+
+/** What a history screen shows instead of entries when nobody is signed in. */
+export function HistoryPrivate({ kind }: { kind: HistoryKind }) {
+  const navigate = useNavigate();
+  return (
+    <div className="panel mt-4 flex flex-col items-center p-5 text-center">
+      <span className={cn("flex size-10 items-center justify-center rounded-full", ICON_WELL)}>
+        <Icon name={HISTORY[kind].icon} size={20} color="var(--color-icon-well-ink)" />
+      </span>
+      <p className="mt-3 text-sm type-button text-text-primary">Your history is private</p>
+      <p className="mt-1.5 text-[15px] type-supporting leading-5 text-text-secondary">
+        Sign in to review your logged entries.
+      </p>
+      <div className="mt-4 w-full">
+        <SecondaryButton
+          label="Sign in"
+          onPress={() => navigate(`/signin?next=${encodeURIComponent(HISTORY[kind].path)}`)}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -330,7 +380,7 @@ export function TodayPanel({
   return (
     <section aria-label={title} className="panel px-4 pb-2 pt-3.5">
       <div className="flex items-baseline gap-2">
-        <h2 className="eyebrow flex-1 text-[12px]">{title}</h2>
+        <h2 className="flex-1 text-[12px] type-section-title text-text-primary">{title}</h2>
         {total && (
           <span className="text-[12px] type-row-figure tabular-nums text-text-primary">
             {total}

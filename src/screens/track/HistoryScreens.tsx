@@ -19,6 +19,7 @@ import {
 import {
   DayGroupedList,
   HistoryHeader,
+  HistoryPrivate,
   dayGroupHeading,
   type HistoryDayGroup,
 } from "@/components/Track/LogParts";
@@ -38,7 +39,7 @@ import {
   type TrackDay,
   type TrackMetric,
 } from "@/lib/track";
-import { doseStatus, useMedications, type Medication } from "@/lib/store";
+import { doseStatus, useAppSession, useMedications, type Medication } from "@/lib/store";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const timeOf = (iso: string) =>
@@ -884,7 +885,7 @@ export function TrackInsightsScreen() {
       : `${mdOf(days[0].date)} – ${mdOf(days[days.length - 1].date)}`;
   const noun = count === 1 ? "day" : count === 7 ? "week" : count === 30 ? "month" : "period";
   const last = days[days.length - 1];
-  const [compare, setCompare] = useState(false);
+  const [compare, setCompare] = useState(true);
   const [category, setCategory] = useState("all");
   const logged = days.filter(dayLogged).length;
   const findings = buildInsights(days, medHistory);
@@ -1058,8 +1059,8 @@ export function TrackInsightsScreen() {
 /* ------------------------------------------------- Entry history screen */
 
 const KIND = {
-  meals: { title: "Meal History", icon: "forkSpoon" as const, color: "var(--color-accent-ink)" },
-  water: { title: "Water History", icon: "droplet" as const, color: "var(--color-water)" },
+  meals: { icon: "forkSpoon" as const, color: "var(--color-accent-ink)" },
+  water: { icon: "droplet" as const, color: "var(--color-water)" },
 };
 const longDay = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -1074,6 +1075,8 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
   const { days } = useTrackDays(14);
   const navigate = useNavigate();
   const cfg = KIND[kind];
+  const session = useAppSession();
+  const signedOut = session.ready && !session.isSignedIn;
   const f = useFilterParams({}, ["adv"]);
   const adv = f.get("adv") === "1";
   const day = f.get("day");
@@ -1129,7 +1132,11 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
       variant="focused"
       pathname={kind === "meals" ? "/track/meals" : "/track/water/history"}
     >
-      <HistoryHeader title={cfg.title} />
+      <HistoryHeader kind={kind} />
+      {signedOut ? (
+        <HistoryPrivate kind={kind} />
+      ) : (
+      <>
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -1169,6 +1176,8 @@ export function TrackEntryHistoryScreen({ kind }: { kind: "meals" | "water" }) {
         </div>
       ) : (
         <DayGroupedList groups={groups} />
+      )}
+      </>
       )}
     </PageContainer>
   );

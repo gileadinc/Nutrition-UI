@@ -14,6 +14,7 @@ import {
   ChipRow,
   DayGroupedList,
   HistoryHeader,
+  HistoryPrivate,
   MultiChipRow,
   LogSectionTitle,
   TodayPanel,
@@ -28,6 +29,7 @@ import {
   firstNameOf,
   timeToMinutes,
   toast,
+  useAppSession,
   useMedications,
   useProfile,
   useRequireAccount,
@@ -981,6 +983,8 @@ export function MedicationHistoryScreen() {
   const hydrated = useHydrated();
   const navigate = useNavigate();
   const { history } = useMedications({ history: true });
+  const session = useAppSession();
+  const signedOut = session.ready && !session.isSignedIn;
   const f = useFilterParams({}, ["adv"]);
   const adv = f.get("adv") === "1";
   const day = f.get("day");
@@ -1034,7 +1038,11 @@ export function MedicationHistoryScreen() {
     });
   return (
     <PageContainer variant="focused" pathname="/track/medication/history">
-      <HistoryHeader title="Medication History" />
+      <HistoryHeader kind="medication" />
+      {signedOut ? (
+        <HistoryPrivate kind="medication" />
+      ) : (
+      <>
       <div className="mt-4">
         <AdvancedFilters
           open={adv}
@@ -1074,6 +1082,8 @@ export function MedicationHistoryScreen() {
         </div>
       ) : (
         <DayGroupedList groups={groups} />
+      )}
+      </>
       )}
     </PageContainer>
   );

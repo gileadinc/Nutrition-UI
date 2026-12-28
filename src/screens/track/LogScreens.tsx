@@ -19,6 +19,7 @@ import {
   TrackLogLayout,
   usePortionSheet,
 } from "@/components/Track/LogParts";
+import { useLogSheet } from "@/components/Track/LogSheet";
 import { Link, useBack, useNavigate, useParams, useSearchParams } from "@/lib/nav";
 import { useDebouncedValue, useNow } from "@/lib/hooks";
 import {
@@ -82,7 +83,7 @@ function TodayMealsPanel() {
   const kcal = meals.reduce((s, m) => s + m.calories, 0);
   return (
     <TodayPanel
-      title="Today's meals"
+      title="Today's Meals"
       total={meals.length ? `${f(kcal)} kcal` : undefined}
       empty="Nothing logged yet today."
       rows={meals.map((m) => ({
@@ -123,6 +124,7 @@ export function LogMealPickerScreen() {
     () => parseMealLabel(params.get("meal")) ?? mealForTime(),
   );
   const portion = usePortionSheet(meal);
+  const logs = useLogSheet();
   const [query, setQuery] = useState("");
   const q = useDebouncedValue(query.trim(), 250);
   const hacks = useFastHacks({ search: q || undefined, limit: 8 });
@@ -176,7 +178,7 @@ export function LogMealPickerScreen() {
     ...(recipes.data?.items ?? []).map((r) => ({
       key: `recipe-${r.id}`,
       title: r.title,
-      source: `${r.prepTimeMinutes} min`,
+      source: r.prepTimeMinutes ? `${r.prepTimeMinutes} min` : "Recipe",
       image: r.imageUrl,
       calories: Math.round(r.calories),
       protein: Math.round(r.protein),
@@ -191,15 +193,23 @@ export function LogMealPickerScreen() {
   return (
     <TrackLogLayout
       title="Log Meal"
-      subtitle="Tap a meal to choose the portion. Undo is in the notification."
-      asideLabel="Today's meals"
+      subtitle="Tap a meal to log the serving size."
+      asideLabel="Today's Meals"
       aside={<TodayMealsPanel />}
     >
       <CaloriesToday />
       <div className="mt-5">
         <ChipRow label="Logging as" options={MEAL_TYPES} value={meal} onChange={setMeal} />
       </div>
-      <div className="mt-4 flex gap-2">
+      <button
+        type="button"
+        onClick={() => logs.open("macros")}
+        className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 text-sm type-button text-primary"
+      >
+        <Icon name="filterSliders" size={16} color="currentColor" />
+        Log macros
+      </button>
+      <div className="mt-2 flex gap-2">
         <SearchField
           label="Search meals"
           value={query}
@@ -217,7 +227,7 @@ export function LogMealPickerScreen() {
       </div>
       {recents.length > 0 && (
         <section className="mt-6" aria-label="Log again">
-          <LogSectionTitle>Log again</LogSectionTitle>
+          <LogSectionTitle>Log Again</LogSectionTitle>
           <QuickList
             label="Recent meals"
             items={recents.map(({ entry, count }) => ({
@@ -241,8 +251,8 @@ export function LogMealPickerScreen() {
           />
         </section>
       )}
-      <section className="mt-6" aria-label="From the catalogue">
-        <LogSectionTitle>From the catalogue</LogSectionTitle>
+      <section className="mt-6" aria-label="From the Catalogue">
+        <LogSectionTitle>From the Catalogue</LogSectionTitle>
         {loading && catalogue.length === 0 ? (
           <CatalogueSkeleton />
         ) : catalogue.length === 0 ? (
@@ -381,7 +391,7 @@ export function LogMealScreen() {
     <TrackLogLayout
       title="Log a meal"
       subtitle="Name and calories are all you need."
-      asideLabel="Today's meals"
+      asideLabel="Today's Meals"
       aside={<TodayMealsPanel />}
     >
       <form
@@ -552,6 +562,7 @@ export function LogWaterScreen() {
               values={week.map((d) => d.oz)}
               goal={goal}
               labels={week.map((d) => d.label)}
+              color="var(--color-water)"
               highlightLast
             />
             <p className="mt-3 text-center text-xs type-meta text-text-secondary">

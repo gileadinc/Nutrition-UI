@@ -93,7 +93,7 @@ function WeightForm() {
   const recent = readings.slice(0, 7);
   return (
     <TrackLogLayout
-      title="Weigh-in"
+      title="Weigh-In"
       subtitle="One reading a day is plenty."
       asideLabel="Recent readings"
       aside={

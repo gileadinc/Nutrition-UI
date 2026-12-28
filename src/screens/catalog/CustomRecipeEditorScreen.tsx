@@ -431,7 +431,12 @@ function Editor({ existing }: { existing: CustomRecipe | undefined }) {
                     </div>
                   )}
                   <SecondaryButton
-                    label={draft.photo ? "Replace photo" : "Add a photo (optional)"}
+                    label={
+                      <span className="inline-flex items-center gap-2">
+                        <Icon name="image" size={16} color="currentColor" />
+                        {draft.photo ? "Replace photo" : "Add a photo (optional)"}
+                      </span>
+                    }
                     className="h-11 text-onb-body"
                     onPress={() => fileRef.current?.click()}
                   />

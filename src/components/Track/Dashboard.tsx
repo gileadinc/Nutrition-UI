@@ -35,8 +35,12 @@ export function TrackSwitch({ current }: { current: "today" | "insights" }) {
           <span
             key={v.id}
             aria-current="page"
-            className="flex h-11 items-center rounded-full bg-white px-4 text-[13px] type-button text-brand-navy ring-1 ring-brand-navy"
+            className={cn(
+              "flex h-11 items-center gap-1 rounded-full px-4 text-[13px] type-button",
+              SELECTED_CHIP,
+            )}
           >
+            <CheckMark size={12} />
             {v.label}
           </span>
         ) : (

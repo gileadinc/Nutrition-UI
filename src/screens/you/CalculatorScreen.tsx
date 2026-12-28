@@ -740,8 +740,8 @@ function Tdee() {
             className="mt-2 text-5xl type-numeral leading-none tabular-nums tracking-[-1.4px] text-brand-navy"
           >
             {fmt(i.tdee)}
+            <span className="ml-1 type-unit text-sm tracking-normal text-text-secondary">kcal/day</span>
           </p>
-          <p className="mt-2 type-unit text-sm text-text-secondary">kcal per day</p>
           <p className="mt-4 type-meta text-[0.8125rem] leading-[17px] text-text-secondary">
             The energy your body is estimated to use in a typical day. Eating around this amount
             would maintain your current weight.
@@ -828,7 +828,7 @@ function Tdee() {
       strip={i.tdee === null ? null : `TDEE ${fmt(i.tdee)}kcal/day`}
     >
       <div className="mb-3 flex min-h-5 items-center justify-between gap-3">
-        <SectionTitle>Your body details</SectionTitle>
+        <SectionTitle>Your Body Details</SectionTitle>
         <SourceNote
           source={i.fromProfile ? "profile" : "example"}
           edited={i.edited}
@@ -904,7 +904,7 @@ function Calories() {
     ) : (
       <section aria-label="Calorie Target" className="panel overflow-hidden">
         <div className="p-5">
-          <p className="text-[0.8125rem] type-meta text-text-secondary">Daily target</p>
+          <p className="text-[0.8125rem] type-meta text-text-secondary">Daily Target</p>
           <p className="mt-1 text-5xl type-numeral leading-none tabular-nums text-brand-navy">
             {fmt(target)}
             <span className="text-base type-unit text-text-secondary">kcal/day</span>
@@ -981,7 +981,7 @@ function Calories() {
       strip={target === null ? null : `Target ${fmt(target)}kcal/day`}
     >
       <div className="flex min-h-5 items-center justify-between gap-3">
-        <SectionTitle>Your goal</SectionTitle>
+        <SectionTitle>Your Goal</SectionTitle>
         <SourceNote
           source={i.fromProfile ? "profile" : "example"}
           edited={edited}
