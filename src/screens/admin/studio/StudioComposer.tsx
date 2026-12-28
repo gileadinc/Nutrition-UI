@@ -7,14 +7,15 @@ import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Select } from "../primitives";
 import { Segmented } from "../ui";
+import { RestaurantAutocomplete } from "../forkstudio/RestaurantAutocomplete";
 import { DishAutocomplete } from "./DishAutocomplete";
 import { StyleOptionsPanel } from "./StyleOptionsPanel";
 import { choicesFor, instructionFor, type SelectorField } from "./styleOptions";
-import type { StudioMode, ImageStudio } from "./useImageStudio";
+import { VARIATIONS, type StudioMode, type ImageStudio } from "./useImageStudio";
 
 const MODES: { value: StudioMode; label: string; hint: string }[] = [
-  { value: "brief", label: "Studio brief", hint: "Describe the dish. The studio asks what it needs, then makes four options on pure white." },
-  { value: "studio", label: "Studio rules", hint: "Make four options from a saved dish’s details and the style options. Needs a dish." },
+  { value: "brief", label: "Studio brief", hint: "Describe the dish. The studio asks what it needs, then makes the photo on pure white." },
+  { value: "studio", label: "Studio rules", hint: "Make photos from a saved dish’s details and the style options. Needs a dish." },
   { value: "custom", label: "Custom prompt", hint: "Your words go to the image model as written. The house avoid-list still applies." },
   { value: "chat", label: "Conversation", hint: "Ask for changes in plain English, one image at a time. Needs a saved dish." },
 ];
@@ -25,7 +26,17 @@ const WORDED_FIELDS: SelectorField[] = ["plateStyle", "packagingStyle", "lightin
 const QUICK_EDITS = ["Brighter", "Warmer", "Zoom in", "Crisper", "More space"];
 
 /** The prompt bar at the foot of the Image Studio: brief, answers to its questions, or an edit of the selected image. */
-export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: ImageStudio; hasSeedDish: boolean; seedImage?: string }) {
+export function StudioComposer({
+  studio,
+  hasSeedDish,
+  seedImage,
+  onAddRestaurant,
+}: {
+  studio: ImageStudio;
+  hasSeedDish: boolean;
+  seedImage?: string;
+  onAddRestaurant: () => void;
+}) {
   const { settings, set, text, setText, editing, selected, clarification, generating, presets, config, modelKey, dish, submit } = studio;
   const area = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
@@ -55,8 +66,9 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
           ? "Write the prompt exactly as the model should read it…"
           : settings.mode === "chat"
             ? "e.g. Add a light drizzle of maple syrup on top"
-            : "e.g. Crispy chicken sandwich — lettuce, pickles, no sauce";
-  const action = editing ? "Make the edit" : clarification ? "Send" : studioRules ? "Generate 4" : settings.mode === "chat" ? "Send" : "Generate 4";
+            : "Describe the dish and what should be visible…";
+  const action = editing ? "Make the edit" : clarification || settings.mode === "chat" ? "Send" : "Generate";
+  const modelName = (config?.models ?? []).find((m) => m.key === modelKey);
   const canSend = !generating && (studioRules ? !!dish : !!text.trim());
 
   function pickReference(file: File | undefined) {
@@ -118,6 +130,21 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
               ))}
             </div>
           </fieldset>
+
+          {settings.mode !== "chat" && (
+            <div>
+              <p className="text-[11px] font-semibold text-text-secondary">Variations</p>
+              <div className="mt-1.5">
+                <Segmented
+                  label="Variations"
+                  value={String(settings.count)}
+                  options={VARIATIONS.map((n) => ({ value: String(n), label: `${n}×` }))}
+                  onChange={(v) => set("count", Number(v) as typeof settings.count)}
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-text-secondary">One photo is the fastest.</p>
+            </div>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             {!hasSeedDish && (
@@ -325,8 +352,9 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
             onClick={submit}
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-primary-hover active:scale-95 disabled:opacity-40 motion-reduce:transform-none"
           >
-            {generating ? <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <Icon name="sparkles" size={14} />}
+            {generating && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />}
             {generating ? "Working…" : action}
+            {!generating && <Icon name="arrowUpSmall" size={14} />}
           </button>
         </div>
         <p id="studio-mode-hint" className="sr-only">
@@ -359,22 +387,17 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
                   />
                 )}
                 {studio.kind === "fast_hack" && (
-                  <label className="flex min-w-36 max-w-64 flex-1 items-center gap-1.5 text-[11px] text-text-secondary">
-                    <span className="shrink-0">Restaurant</span>
-                    <Select
-                      aria-label="Restaurant preset"
+                  <div className="min-w-40 max-w-60 flex-1">
+                    <RestaurantAutocomplete
+                      ariaLabel="Restaurant preset"
+                      options={presets.map((p) => ({ id: p.key, label: (p.displayName ?? p.key).replace(/\s+Style$/i, "") }))}
                       value={studio.restaurantKey}
-                      onChange={(e) => set("restaurantKey", e.target.value)}
-                      className="h-8 min-w-0 flex-1 !px-2 text-xs"
-                    >
-                      <option value="">{presets.length ? "Match from the dish" : studio.configError ? "Presets unavailable" : "Loading…"}</option>
-                      {presets.map((p) => (
-                        <option key={p.key} value={p.key}>
-                          {(p.displayName ?? p.key).replace(/\s+Style$/i, "")}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
+                      onChange={(id) => set("restaurantKey", id)}
+                      onAdd={onAddRestaurant}
+                      upward
+                      className="h-10 text-xs"
+                    />
+                  </div>
                 )}
                 {dish && (
                   <span className="inline-flex max-w-48 items-center gap-1 truncate rounded-full bg-[var(--admin-icon-well)] px-2.5 py-1 text-[11px] font-semibold text-brand-navy">
@@ -388,10 +411,12 @@ export function StudioComposer({ studio, hasSeedDish, seedImage }: { studio: Ima
               aria-expanded={optionsOpen}
               aria-controls="studio-options"
               onClick={() => setOptionsOpen((o) => !o)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold text-text-secondary hover:bg-navy-soft"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-border-default px-3.5 text-xs font-semibold text-brand-navy hover:bg-navy-soft"
             >
               <Icon name="filterSliders" size={14} />
-              <span className="max-sm:sr-only">{mode.label}</span>
+              <span className="max-w-40 truncate max-sm:sr-only">{settings.mode === "brief" ? (modelName?.label ?? modelName?.key ?? "Studio default") : mode.label}</span>
+              {settings.mode !== "chat" && <span className="font-mono">{settings.count}×</span>}
+              <span aria-hidden className="size-1.5 rounded-full bg-accent-ink" />
               <span className="sr-only">: model and studio options</span>
             </button>
           </div>

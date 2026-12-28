@@ -73,6 +73,7 @@ export interface StudioSettings {
   aspectRatio: ChatAspectRatio | "";
   /** Conversation only: keep the next turn's guidance for this restaurant. Turns itself off once sent. */
   saveRestaurant: boolean;
+  count: (typeof VARIATIONS)[number];
 }
 
 const DEFAULT_SETTINGS: StudioSettings = {
@@ -88,9 +89,11 @@ const DEFAULT_SETTINGS: StudioSettings = {
   chatMode: "auto",
   aspectRatio: "",
   saveRestaurant: false,
+  count: 1,
 };
 
-export const OPTION_COUNT = 4;
+/** How many photos one request makes. One is the default: it is the fastest. */
+export const VARIATIONS = [1, 2, 4] as const;
 /** Used by the free-form (custom prompt) mode, which sends the operator's words as they are. */
 const CUSTOM_AVOID =
   "hands, faces, people, logos, brand marks, cutlery in action, scattered ingredients, stacked props, garnish drama, steam, black slate, marble, dark moody boards, extreme macro, dramatic low angle, shallow bokeh, flash, rim light, hard highlights, hyper-glossy AI sheen, watermark, text or numerals";
@@ -121,7 +124,7 @@ const imageOf = (u: { hero?: string; feed?: string } | undefined) => u?.hero ?? 
 
 /**
  * All of the Image Studio's conversation state and the calls it makes to the image service
- * (`/api/admin/images/*`): brief → four options → pick → refine → approve.
+ * (`/api/admin/images/*`): brief → photo → pick → refine → approve.
  */
 export function useImageStudio({
   open,
@@ -364,7 +367,7 @@ export function useImageStudio({
         briefing: briefMessages,
         title: brief.dish,
         brief,
-        options: pendingOptions(OPTION_COUNT, true),
+        options: pendingOptions(settings.count, true),
         promptUsed: compileStudioPrompt(brief, 0),
       };
       setSelectedId(null);
@@ -372,14 +375,14 @@ export function useImageStudio({
         ...targetFor(brief.dish),
         ...style,
         cameraAngle: camera,
-        customPrompt: compileStudioPrompt(brief, slot + OPTION_COUNT * attempt),
+        customPrompt: compileStudioPrompt(brief, slot + turn.options.length * attempt),
         customNegativePrompt: STUDIO_NEGATIVE_PROMPT,
         ...(brief.kind === "fast_hack" && restaurantKey && { restaurantKey }),
         ...(modelKey && { modelKey }),
         ...referenceFor(),
       }));
     },
-    [settings.style, restaurantKey, modelKey, startTurn, targetFor, referenceFor],
+    [settings.style, settings.count, restaurantKey, modelKey, startTurn, targetFor, referenceFor],
   );
 
   const runStudioRules = useCallback(() => {
@@ -391,7 +394,7 @@ export function useImageStudio({
       prompt: "",
       briefing: [],
       title: dish.name,
-      options: pendingOptions(OPTION_COUNT, whiteEdgeRequired),
+      options: pendingOptions(settings.count, whiteEdgeRequired),
       promptUsed: "Built by the image service from this dish’s saved details and the studio rules.",
     };
     setSelectedId(null);
@@ -402,7 +405,7 @@ export function useImageStudio({
       ...(modelKey && { modelKey }),
       ...referenceFor(),
     }));
-  }, [dish, settings.style, restaurantKey, modelKey, whiteEdgeRequired, startTurn, targetFor, referenceFor]);
+  }, [dish, settings.style, settings.count, restaurantKey, modelKey, whiteEdgeRequired, startTurn, targetFor, referenceFor]);
 
   const runCustom = useCallback(
     (prompt: string) => {
@@ -415,7 +418,7 @@ export function useImageStudio({
         prompt: prompt.trim(),
         briefing: [],
         title,
-        options: pendingOptions(OPTION_COUNT, true),
+        options: pendingOptions(settings.count, true),
         promptUsed: full,
       };
       setSelectedId(null);
@@ -428,7 +431,7 @@ export function useImageStudio({
         ...referenceFor(),
       }));
     },
-    [catalogueContext, dish, startTurn, targetFor, settings.style, modelKey, referenceFor],
+    [catalogueContext, dish, startTurn, targetFor, settings.style, settings.count, modelKey, referenceFor],
   );
 
   const runEdit = useCallback(

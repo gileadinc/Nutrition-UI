@@ -35,7 +35,7 @@ export function ForkStudioApp() {
 
 const TOOLBAR: { view: View; label: string; icon: IconName }[] = [
   { view: "image-studio", label: "Image Studio", icon: "camera" },
-  { view: "bulk", label: "Bulk upload", icon: "folderAdd" },
+  { view: "bulk", label: "Bulk Upload", icon: "folderAdd" },
   { view: "library", label: "Library", icon: "folder" },
 ];
 
@@ -97,6 +97,8 @@ function ForkStudio() {
     [data.cards],
   );
 
+  const waiting = data.cards.filter((c) => c.status === "IN_REVIEW").length;
+  const item = "flex items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-navy-soft";
   const pill = "inline-flex min-h-10 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-navy-soft";
 
   return (
@@ -112,44 +114,47 @@ function ForkStudio() {
           </button>
         </div>
       ) : (
+        <>
+        <nav aria-label="Content sections" className="inline-flex w-fit gap-1 rounded-2xl border border-border-default bg-[var(--admin-icon-well)] p-1 text-sm font-semibold">
+          <span aria-current="page" className="rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">Content library</span>
+          <Link to={ROUTES.adminReview} className="rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
+            Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
+          </Link>
+        </nav>
         <PageHeader
           title="Content"
           actions={
             <>
-              {TOOLBAR.slice(0, 1).map((t) => (
-                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
-                  <Icon name={t.icon} size={15} /> {t.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => setModal("prompts")} className={pill}>
-                <Icon name="sparkles" size={15} /> Restaurant prompts
-              </button>
-              {TOOLBAR.slice(1).map((t) => (
-                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
-                  <Icon name={t.icon} size={15} /> {t.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => setModal("keys")} className={pill}>
-                <Icon name="lock" size={15} /> API keys
-              </button>
               <Button icon="plusSign" onClick={() => update({ create: "1" })}>
-                Create
+                Create Content
               </Button>
+              {TOOLBAR.map((t) => (
+                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
+                  <Icon name={t.icon} size={15} /> {t.label}
+                </button>
+              ))}
+              {/* Tools the design has no button for. */}
+              <details className="relative">
+                <summary className={cn(pill, "cursor-pointer select-none list-none")}>More</summary>
+                <div className="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-xl border border-border-default bg-white p-1 text-xs font-semibold text-brand-navy shadow-lg">
+                  <button type="button" onClick={() => setModal("prompts")} className={item}>
+                    <Icon name="sparkles" size={14} /> Restaurant prompts
+                  </button>
+                  <button type="button" onClick={() => setModal("keys")} className={item}>
+                    <Icon name="lock" size={14} /> API keys
+                  </button>
+                  <button type="button" onClick={() => update({ view: "checks", for: null })} className={item}>
+                    <Icon name="shield" size={14} /> Allergens &amp; steps
+                  </button>
+                  <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={item}>
+                    <Icon name="restaurant" size={14} /> Restaurants &amp; menu items
+                  </Link>
+                </div>
+              </details>
             </>
           }
         />
-      )}
-
-      {!creating && !checking && (
-        // Not in the handoff's toolbar, so they sit under it and leave that row as designed.
-        <div className="-mt-3 flex flex-wrap justify-end gap-x-4 text-xs font-semibold text-brand-navy">
-          <button type="button" onClick={() => update({ view: "checks", for: null })} className="inline-flex min-h-8 items-center gap-1.5 hover:underline">
-            <Icon name="shield" size={14} /> Allergens &amp; steps
-          </button>
-          <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className="inline-flex min-h-8 items-center gap-1.5 hover:underline">
-            <Icon name="restaurant" size={14} /> Restaurants &amp; menu items
-          </Link>
-        </div>
+        </>
       )}
 
       {checking ? (

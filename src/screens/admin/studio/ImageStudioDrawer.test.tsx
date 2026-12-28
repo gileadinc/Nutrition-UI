@@ -54,7 +54,7 @@ async function ask(text: string) {
   const box = screen.getByRole("textbox", { name: /describe the dish/i });
   await user.clear(box);
   await user.type(box, text);
-  await user.click(screen.getByRole("button", { name: /generate 4/i }));
+  await user.click(screen.getByRole("button", { name: /^generate$/i }));
   return user;
 }
 
@@ -102,6 +102,9 @@ describe("ImageStudioDrawer", () => {
       .mockResolvedValueOnce(preview(3))
       .mockResolvedValueOnce(preview(4));
     render(<ImageStudioDrawer open onClose={() => {}} seed={{ title: "", kind: "fast_hack" }} />);
+    const picker = userEvent.setup();
+    await picker.click(screen.getByRole("button", { name: /model and studio options/i }));
+    await picker.click(screen.getByRole("button", { name: "4×" }));
     await ask("Crispy chicken sandwich — lettuce, pickles");
 
     expect(await screen.findByText("Model overloaded")).toBeInTheDocument();
@@ -116,14 +119,14 @@ describe("ImageStudioDrawer", () => {
     await user.click(screen.getByRole("button", { name: /retry option 2/i }));
     await waitFor(() => expect(images.preview).toHaveBeenCalledTimes(5));
     await waitFor(() => expect(screen.queryByText("Model overloaded")).toBeNull());
-    expect(screen.getAllByRole("button", { name: /^Select Option/ })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /^Expand Option/ })).toHaveLength(4);
   });
 
   it("won't approve an image whose outer edge failed the white check", async () => {
     images.preview.mockResolvedValue(preview(1, { whiteEdgeVerified: false, overallQaPass: false }));
     render(<ImageStudioDrawer open onClose={() => {}} seed={{ title: "Lentil soup", kind: "recipe", entityId: "r1" }} />);
     const user = await ask("Tomato lentil soup — lentils and carrots");
-    await user.click((await screen.findAllByRole("button", { name: /^Select Option 1/ }))[0]);
+    await user.click(await screen.findByRole("button", { name: "Build card" }));
 
     const panel = await screen.findByRole("complementary", { name: /selected image/i });
     expect(within(panel).getByText(/Outer white edge failed/)).toBeInTheDocument();
@@ -140,7 +143,7 @@ describe("ImageStudioDrawer", () => {
     const onClose = vi.fn();
     render(<ImageStudioDrawer open onClose={onClose} onUsePhoto={onUse} seed={{ title: "Lentil soup", kind: "recipe", entityId: "r1" }} />);
     const user = await ask("Tomato lentil soup — lentils and carrots");
-    await user.click((await screen.findAllByRole("button", { name: /^Select Option 1/ }))[0]);
+    await user.click(await screen.findByRole("button", { name: "Build card" }));
 
     const panel = await screen.findByRole("complementary", { name: /selected image/i });
     for (const box of within(panel).getAllByRole("checkbox")) await user.click(box);
@@ -172,23 +175,18 @@ describe("ImageStudioDrawer", () => {
     expect(screen.queryByText("No image came back for this turn.")).toBeNull();
   });
 
-  it("opens an image, confirms it and refines it in the preview chat", async () => {
+  it("makes one photo by default, views it and refines it from the composer", async () => {
     images.preview.mockResolvedValue(preview(1));
     render(<ImageStudioDrawer open onClose={() => {}} seed={{ title: "Lentil soup", kind: "recipe", entityId: "r1" }} />);
     const user = await ask("Tomato lentil soup — lentils and carrots");
-    await user.click((await screen.findAllByRole("button", { name: "Expand Option 1" }))[0]);
+    await user.click(await screen.findByRole("button", { name: "Expand Photo" }));
+    expect(images.preview).toHaveBeenCalledTimes(1);
+    const viewer = within(screen.getByRole("dialog", { name: "Tomato lentil soup" }));
+    await user.click(viewer.getByRole("button", { name: /close/i }));
 
-    const viewer = within(screen.getByRole("dialog", { name: /Option 1/ }));
-    await user.click(viewer.getByRole("button", { name: "Confirm selection" }));
-    await user.click(viewer.getByRole("button", { name: "Edit image" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     images.preview.mockResolvedValueOnce(preview(9));
-    await user.type(viewer.getByRole("textbox", { name: "Refine photo" }), "Brighter{Enter}");
-
+    await user.type(screen.getByRole("textbox", { name: "Describe the change to make" }), "Brighter{Enter}");
     await waitFor(() => expect(images.preview).toHaveBeenLastCalledWith(expect.objectContaining({ customPrompt: "Brighter", sourceStagingKey: "staging/hero-1.jpg" })));
-    const log = within(screen.getByRole("log", { name: "Edit conversation" }));
-    expect(await log.findByText("Here’s the updated image")).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("log", { name: "Edit conversation" })).toBeNull();
-    expect(screen.getByRole("dialog", { name: "Image Studio" })).toBeInTheDocument();
   });
 });

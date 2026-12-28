@@ -9,7 +9,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
-import { formatDate, updatedAt } from "../catalogue";
+import { updatedAt } from "../catalogue";
 import { requirements } from "../checks";
 import { contentType, toFormValues } from "../contentTypes";
 import { placeholderFor, useLibrary } from "../imageLibrary";
@@ -95,9 +95,7 @@ export function WorkspaceOverview({
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState(initialSearch);
   const [view, setView] = useState<"table" | "cards">("table");
-  const [desc, setDesc] = useState(true);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirm, setConfirm] = useState<StudioCard[] | null>(null);
+  const [confirm, setConfirm] = useState<StudioCard | null>(null);
   const [busy, setBusy] = useState(false);
 
   const keyOf = (c: StudioCard) => `${c.kind}:${c.item.id}`;
@@ -123,16 +121,13 @@ export function WorkspaceOverview({
   );
 
   const stats = useMemo(() => {
-    const live = cards.filter((c) => c.status === "PUBLISHED");
     const calories = cards.map((c) => num(c.item.calories)).filter((n): n is number => n !== null);
     const protein = cards.map((c) => num(c.item.protein)).filter((n): n is number => n !== null);
     return {
       total: cards.length,
       hacks: cards.filter((c) => c.kind === "fast-hacks").length,
       recipes: cards.filter((c) => c.kind === "recipes").length,
-      live: live.length,
-      liveHacks: live.filter((c) => c.kind === "fast-hacks").length,
-      liveRecipes: live.filter((c) => c.kind === "recipes").length,
+      withCalories: calories.length,
       avgCalories: Math.round(average(calories)),
       avgProtein: average(protein),
       withProtein: protein.length,
@@ -150,77 +145,45 @@ export function WorkspaceOverview({
     })
     .sort((a, b) => {
       const t = (updatedAt(a.card.item)?.getTime() ?? 0) - (updatedAt(b.card.item)?.getTime() ?? 0);
-      return desc ? -t : t;
+      return -t;
     });
-  const pg = usePagination(rows, `${kind}|${filter}|${q}|${desc}|${view}`, view === "cards" ? 10 : 10);
+  const pg = usePagination(rows, `${kind}|${filter}|${q}|${view}`, 10);
   const count = (f: StatusFilter) => (f === "all" ? tagged.length : tagged.filter((r) => r.tags[f]).length);
-  const allOn = pg.pageItems.length > 0 && pg.pageItems.every((r) => selected.has(keyOf(r.card)));
-  const toggle = (card: StudioCard) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(keyOf(card))) n.delete(keyOf(card));
-      else n.add(keyOf(card));
-      return n;
-    });
-  const chosen = tagged.map((r) => r.card).filter((c) => selected.has(keyOf(c)));
-
   const pickKind = (k: KindFilter) => {
     setKind(k);
     onKindChange?.(k);
   };
 
-  async function run(action: "review" | "delete", list: StudioCard[]) {
+  async function remove(card: StudioCard) {
     setBusy(true);
-    const results = await Promise.allSettled(
-      list.map((c) => (action === "delete" ? adminApi.remove(c.kind, c.item.id) : adminApi.publish(c.kind, c.item.id, { status: "IN_REVIEW" }))),
-    );
-    const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    if (failed.length) toast.error(`${failed.length} of ${list.length} failed: ${getErrorMessage(failed[0].reason)}`);
-    else toast.success(action === "delete" ? (list.length === 1 ? `Deleted “${list[0].name}”` : `${list.length} deleted`) : `${list.length} sent for review`);
-    setSelected(new Set());
+    try {
+      await adminApi.remove(card.kind, card.item.id);
+      toast.success(`Deleted “${card.name}”`);
+      refetch();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
     setConfirm(null);
     setBusy(false);
-    refetch();
   }
 
   const open = (c: StudioCard) => ROUTES.adminCatalogueItem(c.kind, c.item.id);
-  const photoLabel = (c: StudioCard) => (c.item.imageUrl ? "Added" : "Needs photo");
+  const round = "grid size-9 place-items-center rounded-full border border-border-default bg-white text-text-secondary hover:bg-navy-soft";
 
   const rowActions = (card: StudioCard) => (
-    <div className="inline-flex items-center gap-1.5">
+    <div className="inline-flex items-center gap-2">
       <Link
         to={open(card)}
         aria-label={`Edit ${card.name}`}
-        className="inline-flex h-7 items-center gap-1 rounded-full border border-border-default bg-white px-2.5 text-[11px] font-medium text-brand-navy hover:bg-navy-soft"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-default bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-navy-soft"
       >
-        <Icon name="pencilEdit" size={12} /> Edit
+        <Icon name="pencilEdit" size={13} /> Edit
       </Link>
-      <button
-        type="button"
-        onClick={() => onPhoto(card)}
-        aria-label={`Open the Image Studio for ${card.name}`}
-        title="Image Studio"
-        className="grid size-7 place-items-center rounded-full border border-border-default bg-white text-text-secondary hover:bg-navy-soft"
-      >
-        <Icon name="camera" size={13} />
+      <button type="button" onClick={() => exportJson(card)} aria-label={`Export ${card.name} JSON`} title="Export JSON" className={round}>
+        <Icon name="download" size={14} />
       </button>
-      <button
-        type="button"
-        onClick={() => exportJson(card)}
-        aria-label={`Export ${card.name} JSON`}
-        title="Export JSON"
-        className="grid size-7 place-items-center rounded-full border border-border-default bg-white text-text-secondary hover:bg-navy-soft"
-      >
-        <Icon name="cloudUpload" size={13} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirm([card])}
-        aria-label={`Delete ${card.name}`}
-        title="Delete"
-        className="grid size-7 place-items-center rounded-full border border-border-default bg-white text-text-secondary hover:border-error-red hover:text-error-ink"
-      >
-        <Icon name="trash" size={13} />
+      <button type="button" onClick={() => setConfirm(card)} aria-label={`Delete ${card.name}`} title="Delete" className={cn(round, "hover:border-error-red hover:text-error-ink")}>
+        <Icon name="trash" size={14} />
       </button>
     </div>
   );
@@ -231,75 +194,66 @@ export function WorkspaceOverview({
   return (
     <div className="flex w-full flex-col gap-5 pb-12">
       <div className="grid grid-cols-2 gap-4 tabular-nums lg:grid-cols-4">
-        <Tile label="Live on App" value={stats.live} caption={`${stats.liveHacks} hacks · ${stats.liveRecipes} recipes`} icon="restaurant" dot />
-        <Tile label="Avg Calories" value={stats.avgCalories} caption="kcal per dish" icon="fire" />
-        <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards`} icon="dumbbell" />
+        <Tile label="Food cards" value={stats.total} caption={`${stats.hacks} hacks · ${stats.recipes} recipes`} icon="restaurant" dot />
+        <Tile label="Avg Calories" value={stats.avgCalories} caption={`kcal per recorded dish · ${stats.withCalories} with data`} icon="fire" />
+        <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards with data`} icon="dumbbell" />
         <button type="button" onClick={onOpenLibrary} className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
           <Tile label="Library Assets" value={library.images.length} caption="Open Library →" icon="folder" />
         </button>
       </div>
 
       <section aria-label="Content library" className="overflow-hidden rounded-2xl border border-border-default bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-default px-5 py-3.5">
           <h2 className="inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
             <span aria-hidden className="size-2 rounded-full bg-teal-action" />
-            Foods on App
+            Food cards
           </h2>
-          <div role="group" aria-label="Type" className="inline-flex rounded-full bg-[var(--admin-icon-well)] p-0.5">
-            {(
-              [
-                ["all", `All (${stats.total})`],
-                ["fast-hacks", `Fast-Food Hacks (${stats.hacks})`],
-                ["recipes", `Recipes (${stats.recipes})`],
-              ] as const
-            ).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={kind === id} onClick={() => pickKind(id)} className={seg(kind === id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <details className="relative">
+            <summary className="inline-flex h-10 cursor-pointer select-none list-none items-center gap-2 rounded-full border border-border-default px-4 text-xs font-semibold text-brand-navy hover:bg-navy-soft">
+              <Icon name="filterSliders" size={14} /> Filters{kind !== "all" || filter !== "all" ? " · on" : ""}
+            </summary>
+            <div className="absolute left-0 top-full z-20 mt-1 w-64 space-y-3 rounded-xl border border-border-default bg-white p-3 text-xs font-semibold text-text-primary shadow-lg">
+              <label className="block">
+                Type
+                <select value={kind} onChange={(e) => pickKind(e.target.value as KindFilter)} className={cn(FIELD, "mt-1 h-9 py-0")}>
+                  <option value="all">All ({stats.total})</option>
+                  <option value="fast-hacks">Fast-Food Hacks ({stats.hacks})</option>
+                  <option value="recipes">Recipes ({stats.recipes})</option>
+                </select>
+              </label>
+              <label className="block">
+                Status
+                <select value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)} className={cn(FIELD, "mt-1 h-9 py-0")}>
+                  {STATUS_FILTERS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                      {status === "ready" ? ` (${count(f.id)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </details>
+          {status === "ready" && <span className="text-xs text-text-secondary">{rows.length} shown</span>}
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:ml-auto sm:w-auto">
             <input
               type="search"
               aria-label="Search cards"
               placeholder="Search dishes…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={cn(FIELD, "h-9 min-w-0 flex-1 sm:w-60 sm:flex-none")}
+              className={cn(FIELD, "h-10 min-w-0 flex-1 sm:w-60 sm:flex-none")}
             />
-            <select aria-label="Status" value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)} className={cn(FIELD, "h-9 w-auto py-0")}>
-              {STATUS_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                  {status === "ready" ? ` (${count(f.id)})` : ""}
-                </option>
-              ))}
-            </select>
             <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-full bg-[var(--admin-icon-well)] p-0.5">
               {(["table", "cards"] as const).map((v) => (
                 <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn(seg(view === v), "inline-flex items-center gap-1")}>
-                  <Icon name={v === "table" ? "task" : "tabRecipes"} size={13} />
+                  <Icon name={v === "table" ? "table" : "grid"} size={13} />
                   {v === "table" ? "Table" : "Cards"}
                 </button>
               ))}
             </div>
           </div>
         </div>
-
-        {chosen.length > 0 && (
-          <div role="region" aria-label="Selected cards" className="flex flex-wrap items-center gap-2 border-b border-border-divider bg-[var(--admin-icon-well)] px-5 py-2">
-            <span className="text-xs font-semibold text-brand-navy">{chosen.length} selected</span>
-            <Button variant="secondary" size="sm" loading={busy} onClick={() => void run("review", chosen)}>
-              Send to review
-            </Button>
-            <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirm(chosen)}>
-              Delete
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
-              Clear
-            </Button>
-          </div>
-        )}
 
         {status === "unavailable" ? (
           <div className="px-5 py-8">
@@ -364,34 +318,11 @@ export function WorkspaceOverview({
             <table aria-label="Content library table" className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border-divider bg-[var(--admin-icon-well)]/50 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  <th scope="col" className="w-10 py-3 pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all on this page"
-                      checked={allOn}
-                      onChange={() =>
-                        setSelected((s) => {
-                          const n = new Set(s);
-                          for (const r of pg.pageItems) {
-                            if (allOn) n.delete(keyOf(r.card));
-                            else n.add(keyOf(r.card));
-                          }
-                          return n;
-                        })
-                      }
-                    />
-                  </th>
-                  <th scope="col" className="px-3 py-3">Dish</th>
+                  <th scope="col" className="px-5 py-3">Dish</th>
                   <th scope="col" className="px-3 py-3">Type</th>
-                  <th scope="col" className="px-3 py-3">Restaurant / Category</th>
+                  <th scope="col" className="px-3 py-3">Restaurant / Tags</th>
                   <th scope="col" className="px-3 py-3">Nutrition</th>
-                  <th scope="col" className="px-3 py-3">Status</th>
-                  <th scope="col" className="px-3 py-3">Photo</th>
-                  <th scope="col" className="px-3 py-3" aria-sort={desc ? "descending" : "ascending"}>
-                    <button type="button" onClick={() => setDesc(!desc)} className="inline-flex items-center gap-1 uppercase">
-                      Updated <Icon name={desc ? "arrowDownSmall" : "arrowUpSmall"} size={12} />
-                    </button>
-                  </th>
+                  <th scope="col" className="px-3 py-3">Content</th>
                   <th scope="col" className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -399,28 +330,31 @@ export function WorkspaceOverview({
                 {pg.pageItems.map(({ card }) => {
                   const img = String(card.item.imageUrl ?? "");
                   const cal = num(card.item.calories);
+                  const tags = Array.isArray(card.item.goalTags) ? card.item.goalTags.map(String).slice(0, 2) : [];
+                  const size = (v: unknown) => (Array.isArray(v) ? v.length : 0);
                   return (
                     <tr key={keyOf(card)} className="hover:bg-navy-soft/50">
-                      <td className="py-3 pl-4">
-                        <input type="checkbox" aria-label={`Select ${card.name}`} checked={selected.has(keyOf(card))} onChange={() => toggle(card)} />
-                      </td>
-                      <td className="px-3 py-3">
+                      <td className="px-5 py-3">
                         <div className="flex min-w-[190px] items-center gap-3">
-                          <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-default bg-white text-text-secondary">
-                            {img ? <AppImage src={img} alt="" className="size-full object-contain" /> : <Icon name="image" size={16} />}
-                          </span>
+                          {img ? (
+                            <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-default bg-white">
+                              <AppImage src={img} alt="" className="size-full object-contain" />
+                            </span>
+                          ) : (
+                            <button type="button" onClick={() => onPhoto(card)} aria-label={`Add a photo for ${card.name}`} title="Add a photo" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border-default bg-white text-text-secondary hover:bg-navy-soft">
+                              <Icon name="image" size={16} />
+                            </button>
+                          )}
                           <div className="min-w-0">
-                            <Link to={open(card)} className="block max-w-64 truncate text-[13px] font-semibold text-text-primary hover:underline">
+                            <Link to={open(card)} className="block max-w-72 truncate text-[13px] font-semibold text-text-primary hover:underline">
                               {card.name}
                             </Link>
-                            {!!card.item.description && <div className="max-w-[240px] truncate text-[11px] text-text-secondary">{String(card.item.description)}</div>}
+                            {!!card.item.description && <div className="max-w-[260px] truncate text-[11px] text-text-secondary">{String(card.item.description)}</div>}
                           </div>
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", card.kind === "fast-hacks" ? "bg-brand-teal-soft text-positive-ink" : "bg-accent-soft text-accent-ink")}>
-                          {card.kind === "fast-hacks" ? "Fast-Food Hack" : "Recipe"}
-                        </span>
+                        <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink">{card.kind === "fast-hacks" ? "Fast-Food Hack" : "Recipe"}</span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
                         {card.kind === "fast-hacks" ? (
@@ -429,34 +363,18 @@ export function WorkspaceOverview({
                             {card.place || "—"}
                           </span>
                         ) : (
-                          <span className="text-text-secondary">{card.place || "—"}</span>
+                          <span className="text-text-secondary">{tags.join(", ") || "—"}</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">
-                        {cal !== null ? (
-                          <>
-                            <span className="font-semibold text-brand-navy">{cal} kcal</span>
-                            <span className="ml-1.5 text-[11px] text-text-secondary">
-                              {num(card.item.protein) ?? 0}P · {num(card.item.carbs) ?? 0}C · {num(card.item.fat) ?? 0}F
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-text-secondary">{card.kind === "fast-hacks" ? "On menu item" : "—"}</span>
-                        )}
+                      <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums">
+                        <span className="block font-semibold text-brand-navy">{cal !== null ? `${cal} kcal` : "Not calculated"}</span>
+                        <span className="block text-[11px] text-text-secondary">
+                          {cal !== null ? `${num(card.item.protein) ?? 0}P · ${num(card.item.carbs) ?? 0}C · ${num(card.item.fat) ?? 0}F` : "— · — · —"}
+                        </span>
                       </td>
-                      <td className="px-3 py-3">
-                        <StatusBadge status={card.item.status} />
+                      <td className="whitespace-nowrap px-3 py-3 text-text-secondary">
+                        {size(card.item.ingredients)} ing · {size(card.item.steps)} steps
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {img ? (
-                          <span className="text-positive-ink">{photoLabel(card)}</span>
-                        ) : (
-                          <button type="button" onClick={() => onPhoto(card)} className="font-semibold text-brand-navy hover:underline">
-                            Needs photo ↗
-                          </button>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-text-secondary">{formatDate(updatedAt(card.item))}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">{rowActions(card)}</td>
                     </tr>
                   );
@@ -473,18 +391,13 @@ export function WorkspaceOverview({
       </section>
 
       {confirm && (
-        <Dialog
-          title={confirm.length === 1 ? `Delete “${confirm[0].name}”?` : `Delete ${confirm.length} cards?`}
-          role="alertdialog"
-          onClose={() => setConfirm(null)}
-          className="max-w-md"
-        >
-          <p className="text-sm text-text-secondary">This removes {confirm.length === 1 ? "it" : "them"} for everyone and cannot be undone.</p>
+        <Dialog title={`Delete “${confirm.name}”?`} role="alertdialog" onClose={() => setConfirm(null)} className="max-w-md">
+          <p className="text-sm text-text-secondary">This removes it for everyone and cannot be undone.</p>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setConfirm(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={busy} onClick={() => void run("delete", confirm)}>
+            <Button variant="danger" loading={busy} onClick={() => void remove(confirm)}>
               Delete
             </Button>
           </div>

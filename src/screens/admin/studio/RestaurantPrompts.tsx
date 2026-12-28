@@ -32,15 +32,17 @@ const PILL = "rounded-full border border-slate-300 px-3 py-2 text-sm font-semibo
 export function RestaurantPrompts({
   onClose,
   onUse,
+  initialView = "fast_hack",
 }: {
   /** Kept for callers; the packaging records come from the prompt system. */
   presets?: RestaurantPreset[];
   onClose: () => void;
+  initialView?: keyof typeof VIEWS;
   /** Fill the Image Studio with this restaurant and dish. */
   onUse?: (key: string | undefined, dish: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<keyof typeof VIEWS>("fast_hack");
+  const [view, setView] = useState<keyof typeof VIEWS>(initialView);
   const [search, setSearch] = useState("");
   const [key, setKey] = useState("");
   const [dish, setDish] = useState("");

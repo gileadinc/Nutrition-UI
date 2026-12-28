@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ROUTES } from "@/lib/constants/routes";
 import { lockBodyScroll } from "@/lib/hooks/scrollLock";
+import { useNavigate } from "@/lib/nav";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
@@ -14,6 +16,7 @@ import { StudioStream } from "./StudioStream";
 import { matchPreset } from "./studioSession";
 import { BACKDROP, BACKDROP_NAME } from "./promptSystem/buildPrompt";
 import { useImageStudio, type StudioSeed } from "./useImageStudio";
+import type { StudioOption } from "./studioSession";
 
 /** Ready-made starting points, from the handoff's quick presets. They only fill the composer. */
 const QUICK_STARTS: {
@@ -54,8 +57,8 @@ const QUICK_STARTS: {
 ];
 
 /**
- * The Image Studio: a conversation that turns a brief into four photo options on pure white, lets the operator pick
- * one, refine it in plain language, and approve it for a dish. Everything runs against the image service
+ * The Image Studio: a conversation that turns a brief into a photo on pure white, lets the operator
+ * refine it in plain language, and approve it for a dish. Everything runs against the image service
  * (`/api/admin/images/*`); nothing is stored but the browser library the operator chooses to save into.
  */
 export function ImageStudioDrawer({
@@ -70,7 +73,9 @@ export function ImageStudioDrawer({
   onUsePhoto?: (photo: { imageUrl: string; filename?: string }) => void;
 }) {
   const studio = useImageStudio({ open, seed, onUsePhoto, onClose });
-  const [prompts, setPrompts] = useState(false);
+  const [prompts, setPrompts] = useState<"fast_hack" | "add" | null>(null);
+  const [building, setBuilding] = useState<string | null>(null);
+  const navigate = useNavigate();
   const [showHistory, setShowHistory] = useState(false);
   const [conversationId, setConversationId] = useState(newConversationId);
   const history = useStudioHistory(conversationId, studio.turns, studio.selectedId);
@@ -85,7 +90,16 @@ export function ImageStudioDrawer({
 
   if (!open) return null;
 
-  const inspecting = !!selected && selected.state === "ready";
+  // The review and approval panel opens from "Build card".
+  const inspecting = !!selected && selected.state === "ready" && building === selected.id;
+
+  /** A saved dish gets its approval panel; anything else starts a new card, with the photo kept in the library. */
+  async function buildCard(option: StudioOption, title: string) {
+    studio.select(option.id);
+    if (studio.dish || studio.canUse) return setBuilding(option.id);
+    await studio.saveOption(option, title);
+    navigate(`${ROUTES.adminCatalogueNew(studio.kind === "recipe" ? "recipes" : "fast-hacks")}?title=${encodeURIComponent(title)}`);
+  }
   const pendingCount = turns.flatMap((t) => t.options).filter((o) => o.state === "pending").length;
 
   return (
@@ -114,23 +128,27 @@ export function ImageStudioDrawer({
           />
         }
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setPrompts(true)}
-              className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50"
-            >
-              Restaurant prompts
-            </button>
-            <button
-              type="button"
-              aria-expanded={showHistory}
-              onClick={() => setShowHistory(true)}
-              className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 md:hidden"
-            >
-              Chat history
-            </button>
-          </>
+          <details className="relative text-xs font-semibold text-brand-navy">
+            <summary className="cursor-pointer select-none rounded-full px-3 py-1.5 hover:bg-slate-50">Options</summary>
+            <div className="absolute right-0 top-full z-30 mt-1 flex w-48 flex-col rounded-xl border border-border-default bg-white p-1 shadow-lg">
+              {[
+                { label: "Chat history", run: () => setShowHistory(true) },
+                { label: "Restaurant prompts", run: () => setPrompts("fast_hack") },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    item.run();
+                  }}
+                  className="rounded-lg px-3 py-2 text-left hover:bg-navy-soft"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </details>
         }
       >
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -155,7 +173,7 @@ export function ImageStudioDrawer({
                   </div>
                 )}
 
-                {!started ? <Welcome studio={studio} seed={seed} /> : <StudioStream studio={studio} />}
+                {!started ? <Welcome studio={studio} seed={seed} /> : <StudioStream studio={studio} onBuildCard={(option, title) => void buildCard(option, title)} />}
 
                 {generating && (
                   <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
@@ -172,7 +190,7 @@ export function ImageStudioDrawer({
 
             <div className="shrink-0 border-t border-border-divider bg-white/95 px-3 pb-3 pt-3 sm:px-6 sm:pb-4">
               <div className="mx-auto w-full max-w-[52rem]">
-                <StudioComposer studio={studio} hasSeedDish={studio.dishLocked} seedImage={seed?.imageUrl} />
+                <StudioComposer studio={studio} hasSeedDish={studio.dishLocked} seedImage={seed?.imageUrl} onAddRestaurant={() => setPrompts("add")} />
               </div>
             </div>
           </div>
@@ -182,7 +200,8 @@ export function ImageStudioDrawer({
       {prompts && (
         <RestaurantPrompts
           presets={studio.presets}
-          onClose={() => setPrompts(false)}
+          initialView={prompts}
+          onClose={() => setPrompts(null)}
           onUse={(key, dish) => {
             studio.set("kind", "fast_hack");
             studio.set("mode", "brief");

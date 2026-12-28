@@ -139,7 +139,7 @@ export function StudioHistorySidebar({
         aria-label="Chat history"
         className={cn(
           open ? "flex" : "hidden",
-          "absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl md:relative md:z-auto md:flex md:w-[280px] md:shrink-0 md:shadow-none",
+          "absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl md:relative md:z-auto md:w-[280px] md:shrink-0 md:shadow-none",
         )}
       >
         <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5">
@@ -156,7 +156,7 @@ export function StudioHistorySidebar({
             type="button"
             aria-label="Close chat history"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200 md:hidden"
+            className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200"
           >
             <Icon name="close" size={17} />
           </button>
@@ -248,9 +248,6 @@ export function StudioHistorySidebar({
             ))
           )}
         </div>
-        <p className="border-t border-slate-200 px-5 py-4 text-xs leading-relaxed text-slate-500">
-          Saved in this browser only. Image links may expire.
-        </p>
       </aside>
     </>
   );

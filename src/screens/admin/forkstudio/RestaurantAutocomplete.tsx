@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
 import { FIELD } from "../ui";
 
@@ -20,6 +21,9 @@ export function RestaurantAutocomplete({
   placeholder = "Search restaurants",
   ariaLabel = "Restaurant",
   disabled,
+  onAdd,
+  upward,
+  className,
 }: {
   options: RestaurantOption[];
   value: string;
@@ -28,6 +32,11 @@ export function RestaurantAutocomplete({
   placeholder?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  /** Offers "Add New Restaurant" at the top of the list. */
+  onAdd?: () => void;
+  /** Opens the list above the field, for a field at the foot of the screen. */
+  upward?: boolean;
+  className?: string;
 }) {
   const listId = useId();
   const ref = useRef<HTMLInputElement>(null);
@@ -64,7 +73,7 @@ export function RestaurantAutocomplete({
         disabled={disabled}
         placeholder={placeholder}
         value={open ? query : current}
-        className={FIELD}
+        className={cn(FIELD, className)}
         onClick={() => show(true)}
         onFocus={() => show(true)}
         onBlur={() => setOpen(false)}
@@ -95,8 +104,25 @@ export function RestaurantAutocomplete({
         role="listbox"
         aria-label="Matching restaurants"
         hidden={!open}
-        className="absolute inset-x-0 top-full z-30 mt-1 max-h-48 overflow-y-auto rounded-xl border border-border-default bg-white p-1 shadow-lg"
+        className={cn("absolute inset-x-0 z-30 max-h-48 overflow-y-auto rounded-xl border border-border-default bg-white p-1 shadow-lg", upward ? "bottom-full mb-1" : "top-full mt-1")}
       >
+        {onAdd && (
+          <li role="presentation">
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setOpen(false);
+                ref.current?.blur();
+                onAdd();
+              }}
+              className="flex w-full items-center gap-2 rounded-lg bg-[var(--admin-icon-well)] px-2.5 py-2 text-sm font-semibold text-brand-navy"
+            >
+              <Icon name="plusSign" size={14} /> Add New Restaurant
+            </button>
+          </li>
+        )}
         {matches.map((o, i) => (
           <li
             key={o.id}
