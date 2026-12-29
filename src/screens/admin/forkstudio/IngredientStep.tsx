@@ -121,9 +121,14 @@ export function IngredientStep({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <label htmlFor={`${id}-input`} className="text-sm font-semibold text-brand-navy">
-          Search ingredients
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-input`} className="text-sm font-semibold text-brand-navy">
+            Search ingredients
+          </label>
+          <span title="Pick a match, or press Enter to add your own line, e.g. 2 cups red lentils." className="text-text-secondary">
+            <Icon name="info" size={16} />
+          </span>
+        </div>
         <div className="relative mt-2">
           <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-3 text-text-secondary" />
           <input
@@ -196,11 +201,44 @@ export function IngredientStep({
             </p>
           </div>
         </div>
-        <p className="mt-1.5 text-xs text-text-secondary">Pick a match, or press Enter to add your own line, e.g. “2 cups red lentils”.</p>
+        <p className="mt-1.5 text-xs text-text-secondary">Search by food name. Select a match, then set the amount below.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+          Try
+          {["Chicken", "Rice", "Mushrooms"].map((word) => (
+            <button
+              key={word}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setQuery(word);
+                input.current?.focus();
+              }}
+              className="min-h-9 rounded-full border border-border-default bg-[var(--admin-icon-well)] px-3 font-semibold text-brand-navy disabled:opacity-40"
+            >
+              {word}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div aria-label="Added ingredients" className="flex flex-col gap-2">
-        {lines.length === 0 && <p className="rounded-xl border border-dashed border-border-default px-4 py-4 text-sm text-text-secondary">No ingredients added yet.</p>}
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-brand-navy">Added ingredients</p>
+          <p className="text-xs text-text-secondary">
+            {lines.length} {lines.length === 1 ? "item" : "items"}
+          </p>
+        </div>
+        {lines.length === 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border-default bg-[var(--admin-icon-well)] p-4">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-brand-navy">
+              <Icon name="search" size={16} />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-brand-navy">No ingredients added yet.</p>
+              <p className="text-xs text-text-secondary">Start with a search above.</p>
+            </div>
+          </div>
+        )}
         {lines.map((line, i) => {
           const { amount, name } = splitIngredient(line);
           return (

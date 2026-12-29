@@ -47,7 +47,10 @@ export function CreatorNutrition({
   manual,
   onManual,
   disabled,
+  compact,
 }: {
+  /** One "Generate macros" button, as the recipe design has it. */
+  compact?: boolean;
   values: Record<Macro, string>;
   onChange: (key: Macro, value: string) => void;
   onApply: (values: Record<Macro, number>) => void;
@@ -87,6 +90,86 @@ export function CreatorNutrition({
     .filter((i) => i.status === "ai_estimated")
     .map((i) => i.match?.description ?? i.input.text ?? i.input.name ?? "ingredient");
   const notCounted = result && !result.complete ? (result.unmatched.length ? result.unmatched : result.notCounted) : [];
+
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await nutritionApi.calculateRecipe({
+        servings: servingsOk ? count : 1,
+        ingredients: lines.map((text) => ({ text })),
+      });
+      onResult(next);
+      onApply({
+        calories: whole(next.perServing.calories),
+        protein: whole(next.perServing.protein),
+        carbs: whole(next.perServing.carbs),
+        fat: whole(next.perServing.fat),
+      });
+    } catch (e) {
+      onResult(null);
+      setError(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sheets = (
+    <>
+      {manual && (
+        <SideSheet title="Enter nutrition values" onClose={() => onManual(false)}>
+          <div className="grid grid-cols-2 gap-3">
+            {MACROS.map(([key, label, unit]) => (
+              <Labelled key={key} label={`${label} (${unit})`} htmlFor={`f-${key}`}>
+                <input id={`f-${key}`} type="number" min={0} inputMode="decimal" value={values[key]} placeholder="0" onChange={(e) => onChange(key, e.target.value)} className={FIELD} />
+              </Labelled>
+            ))}
+          </div>
+          <MacroWarning values={values} />
+          <div className="mt-5 flex justify-end">
+            <Button onClick={() => onManual(false)}>Done</Button>
+          </div>
+        </SideSheet>
+      )}
+      {about && (
+        <SideSheet title="About these values" onClose={() => setAbout(false)}>
+          <p className="text-sm text-text-secondary">
+            Estimates come from the ForkThis nutrition service, matched from your ingredient lines. They are approximate: check the
+            food, preparation, portion size and anything left out before using them.
+          </p>
+        </SideSheet>
+      )}
+    </>
+  );
+
+  if (compact) {
+    const notCountedNow = notCounted.join(", ");
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-[var(--admin-icon-well)] p-3">
+          <Button variant="ghost" icon="sparkles" loading={busy} disabled={disabled || !lines.length || lines.length > 60} onClick={() => void generate()}>
+            Generate macros
+          </Button>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+            <label htmlFor="f-servings">Servings</label>
+            <input id="f-servings" type="number" min={1} max={200} value={servings} placeholder="1" onChange={(e) => onServings(e.target.value)} className={cn(FIELD, "w-20")} />
+            <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onManual(true)}>
+              Enter values yourself
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="text-xs text-error-ink">
+            {error}
+          </p>
+        )}
+        {notCountedNow && <p className="text-xs font-semibold text-accent-ink">Not counted: {notCountedNow}</p>}
+        {aiRows.length > 0 && <p className="text-xs text-text-secondary">AI estimated — verify: {aiRows.join(", ")}.</p>}
+        {hasSaved && <MacroWarning values={values} />}
+        {sheets}
+      </div>
+    );
+  }
 
   return (
     <Card
@@ -201,29 +284,7 @@ export function CreatorNutrition({
         </Button>
       </div>
 
-      {manual && (
-        <SideSheet title="Enter nutrition values" onClose={() => onManual(false)}>
-          <div className="grid grid-cols-2 gap-3">
-            {MACROS.map(([key, label, unit]) => (
-              <Labelled key={key} label={`${label} (${unit})`} htmlFor={`f-${key}`}>
-                <input id={`f-${key}`} type="number" min={0} inputMode="decimal" value={values[key]} placeholder="0" onChange={(e) => onChange(key, e.target.value)} className={FIELD} />
-              </Labelled>
-            ))}
-          </div>
-          <MacroWarning values={values} />
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => onManual(false)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
-      {about && (
-        <SideSheet title="About these values" onClose={() => setAbout(false)}>
-          <p className="text-sm text-text-secondary">
-            Estimates come from the ForkThis nutrition service, matched from your ingredient lines. They are approximate: check the
-            food, preparation, portion size and anything left out before using them.
-          </p>
-        </SideSheet>
-      )}
+      {sheets}
     </Card>
   );
 }

@@ -9,6 +9,7 @@ export function CreatorProgress({
   complete,
   current,
   type,
+  heading,
   onSelect,
 }: {
   steps: readonly string[];
@@ -16,14 +17,25 @@ export function CreatorProgress({
   /** 1-based. */
   current: number;
   type: string;
+  /** Long name of the current step. */
+  heading: string;
   onSelect: (step: number) => void;
 }) {
   return (
     <nav
       aria-label="Creation progress"
-      className="flex items-center gap-3 rounded-2xl border border-border-default bg-white p-2 sm:p-3"
+      className="rounded-2xl border border-border-default bg-white p-3 shadow-card sm:p-4"
     >
-      <ol className="grid min-w-0 flex-1 grid-cols-2 gap-1 sm:flex">
+      <div className="mb-4 flex items-start justify-between gap-3 px-1">
+        <div>
+          <p className="text-[11px] font-semibold text-text-secondary">{type} setup</p>
+          <p className="text-lg font-bold text-brand-navy">{heading}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold tabular-nums text-accent-ink">
+          Step {current} of {steps.length}
+        </span>
+      </div>
+      <ol className="grid min-w-0 grid-cols-2 gap-1 sm:flex">
         {steps.map((name, i) => {
           const active = i + 1 === current;
           const done = !active && complete[i];
@@ -34,7 +46,7 @@ export function CreatorProgress({
                 aria-current={active ? "step" : undefined}
                 onClick={() => onSelect(i + 1)}
                 className={cn(
-                  "flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold leading-snug text-brand-navy outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  "flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold leading-snug text-brand-navy outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   active ? "bg-accent-soft text-accent-ink" : "hover:bg-navy-soft",
                 )}
               >
@@ -58,10 +70,6 @@ export function CreatorProgress({
           );
         })}
       </ol>
-      <span className="hidden shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold tabular-nums text-accent-ink md:inline">
-        Step {current} of {steps.length}
-      </span>
-      <span className="sr-only">{type} setup</span>
     </nav>
   );
 }
