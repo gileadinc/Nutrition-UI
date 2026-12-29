@@ -16,6 +16,7 @@ import {
   type Missing,
   type VisualBrief,
 } from "./studioBrief";
+import { customRestaurants } from "./promptSystem/restaurantStore";
 import {
   allOptions,
   assetTypeOf,
@@ -185,9 +186,11 @@ export function useImageStudio({
   const dishEntry = dish ? dishes.find((e) => e.item.id === dish.entityId) : undefined;
   const kind: BriefKind = dish?.kind ?? settings.kind;
   // The restaurant the dish named (via the seed) stands in until the operator picks one.
-  const restaurantKey = settings.restaurantKey || (seed?.chain ? (matchPreset(presets, seed.chain)?.key ?? "") : "");
+  // A restaurant added in this browser has no server preset: it gives its name, and no key is sent.
+  const local = customRestaurants().find((r) => `local:${r.id}` === settings.restaurantKey);
+  const restaurantKey = local ? "" : settings.restaurantKey || (seed?.chain ? (matchPreset(presets, seed.chain)?.key ?? "") : "");
   const restaurant = presets.find((p) => p.key === restaurantKey);
-  const restaurantName = restaurant?.displayName?.replace(/\s+Style$/i, "") ?? seed?.chain;
+  const restaurantName = local?.name ?? restaurant?.displayName?.replace(/\s+Style$/i, "") ?? seed?.chain;
 
   const modelKey = settings.modelKey ?? openAiModelKey(config);
 
@@ -741,6 +744,8 @@ export function useImageStudio({
     kind,
     restaurantName,
     restaurantKey,
+    /** What the restaurant field shows, including one added in this browser. */
+    restaurantChoice: local ? settings.restaurantKey : restaurantKey,
     turns,
     options,
     selected,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { customRestaurants } from "./promptSystem/restaurantStore";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/lib/store/toast";
@@ -402,8 +403,13 @@ export function StudioComposer({
                   <div className="min-w-40 max-w-60 flex-1">
                     <RestaurantAutocomplete
                       ariaLabel="Restaurant preset"
-                      options={presets.map((p) => ({ id: p.key, label: (p.displayName ?? p.key).replace(/\s+Style$/i, "") }))}
-                      value={studio.restaurantKey}
+                      options={[
+                        ...presets.map((p) => ({ id: p.key, label: (p.displayName ?? p.key).replace(/\s+Style$/i, "") })),
+                        ...customRestaurants()
+                          .filter((r) => r.status === "active")
+                          .map((r) => ({ id: `local:${r.id}`, label: r.name })),
+                      ]}
+                      value={studio.restaurantChoice}
                       onChange={(id) => set("restaurantKey", id)}
                       onAdd={onAddRestaurant}
                       upward

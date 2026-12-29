@@ -8,6 +8,8 @@ import { AppImage } from "@/components/AppImage";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { Button, Notice } from "../primitives";
+import { toast } from "@/lib/store/toast";
+import { AddRestaurantChat } from "./AddRestaurantChat";
 import { RestaurantPrompts } from "./RestaurantPrompts";
 import { StudioComposer } from "./StudioComposer";
 import { StudioInspector } from "./StudioInspector";
@@ -203,7 +205,18 @@ export function ImageStudioDrawer({
           {inspecting && <StudioInspector studio={studio} />}
         </div>
       </StudioScreen>
-      {prompts && (
+      {prompts === "add" && (
+        <AddRestaurantChat
+          onClose={() => setPrompts(null)}
+          onSaved={(key, name) => {
+            studio.set("kind", "fast_hack");
+            studio.set("restaurantKey", key);
+            setPrompts(null);
+            toast.success(`${name} added`, { body: "Saved in this browser only." });
+          }}
+        />
+      )}
+      {prompts === "fast_hack" && (
         <RestaurantPrompts
           presets={studio.presets}
           initialView={prompts}

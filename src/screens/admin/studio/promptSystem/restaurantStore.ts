@@ -51,3 +51,20 @@ export function findPackaging(restaurant: string, dish: string): Item | undefine
     .filter(item => Object.hasOwn(ANGLE_BY_FOOD, item.foodType) && WORDS[item.foodType]?.test(dish))
     .sort((a, b) => score(b) - score(a))[0]
 }
+
+/** A restaurant from the guided "Add a restaurant" conversation, usable straight away. */
+export function saveRestaurant(name: string, ref: { dish?: string; foodType?: string; packaging?: string }): Restaurant {
+  const id = nameKey(name)
+  if (!id) throw new Error('Enter a restaurant name.')
+  if (allRestaurants().some(r => r.id === id || nameKey(r.name) === id)) throw new Error(`${name} already exists.`)
+  const restaurant: Restaurant = {
+    id,
+    name: name.trim(),
+    status: 'active',
+    items: ref.dish && ref.foodType && ref.packaging
+      ? [{ id: nameKey(ref.dish) || 'dish', name: ref.dish, foodType: ref.foodType.toLowerCase(), packaging: ref.packaging, evidence: 'needs-photo-check' }]
+      : [],
+  }
+  write([...customRestaurants(), restaurant])
+  return restaurant
+}
