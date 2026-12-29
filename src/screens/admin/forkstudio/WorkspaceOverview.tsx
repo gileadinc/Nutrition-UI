@@ -207,7 +207,7 @@ export function WorkspaceOverview({
   return (
     <div className="flex w-full flex-col gap-5 pb-12">
       <div className="grid grid-cols-2 gap-4 tabular-nums lg:grid-cols-4">
-        <Tile label="Food cards" value={stats.total} caption={`${stats.hacks} hacks · ${stats.recipes} recipes`} icon="restaurant" dot />
+        <Tile label="Food cards" value={stats.total} caption={`${stats.hacks} hacks · ${stats.recipes} recipes`} icon="storefront" dot />
         <Tile label="Avg Calories" value={stats.avgCalories} caption={`kcal per recorded dish · ${stats.withCalories} with data`} icon="fire" />
         <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards with data`} icon="dumbbell" />
         <button type="button" onClick={onOpenLibrary} className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">

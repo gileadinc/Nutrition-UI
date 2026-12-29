@@ -6,7 +6,7 @@ import { lockBodyScroll } from "@/lib/hooks/scrollLock";
 import { useNavigate } from "@/lib/nav";
 import { AppImage } from "@/components/AppImage";
 import { cn } from "@/lib/utils";
-import { Icon, type IconName } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { Button, Notice } from "../primitives";
 import { toast } from "@/lib/store/toast";
 import { AddRestaurantChat } from "./AddRestaurantChat";
@@ -272,13 +272,12 @@ function StudioScreen({
   }, []);
   return (
     <div role="dialog" aria-modal="true" aria-label="Image Studio" className="fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white">
-      <StudioRail />
       {history}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-default bg-white px-5 py-3">
           <div className="flex items-center gap-2">
             <Icon name="camera" size={18} className="text-accent-ink" />
-            <h2 className="text-sm font-bold text-brand-navy">Image Studio</h2>
+            <h2 className="text-sm font-bold text-accent-ink">Image Studio</h2>
           </div>
           <div className="flex items-center gap-2">
             {actions}
@@ -294,46 +293,6 @@ function StudioScreen({
         {children}
       </div>
     </div>
-  );
-}
-
-const RAIL: { label: string; icon: IconName; to: string }[] = [
-  { label: "Create content", icon: "sparkles", to: `${ROUTES.adminCatalogue}?create=1` },
-  { label: "Overview", icon: "adminOverview", to: ROUTES.admin },
-  { label: "People", icon: "adminPeople", to: ROUTES.adminPeople },
-  { label: "Content analytics", icon: "adminAnalytics", to: ROUTES.adminContent },
-  { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
-  { label: "Content", icon: "adminContent", to: ROUTES.adminCatalogue },
-  { label: "Support", icon: "adminSupport", to: ROUTES.adminSupport },
-  { label: "Settings", icon: "adminSettings", to: ROUTES.adminSettings },
-];
-
-/** The console's sections as icons, so the studio keeps a way to each of them. */
-function StudioRail() {
-  const navigate = useNavigate();
-  return (
-    <nav
-      aria-label="Admin sections"
-      className="my-3 ml-3 mr-3 hidden w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto rounded-2xl border border-border-default bg-white py-3 lg:flex"
-    >
-      {RAIL.map((item, i) => (
-        <button
-          key={item.label}
-          type="button"
-          aria-label={item.label}
-          title={item.label}
-          aria-current={item.label === "Content" ? "page" : undefined}
-          onClick={() => navigate(item.to)}
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-xl",
-            i === 0 ? "mb-2 bg-primary text-white" : "text-text-secondary hover:bg-navy-soft",
-            item.label === "Content" && "text-accent",
-          )}
-        >
-          <Icon name={item.icon} size={18} />
-        </button>
-      ))}
-    </nav>
   );
 }
 

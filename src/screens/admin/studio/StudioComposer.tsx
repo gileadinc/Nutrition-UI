@@ -303,7 +303,7 @@ export function StudioComposer({
       <div
         className={cn(
           "space-y-2 rounded-[24px] border bg-white px-4 py-3 shadow-[var(--admin-shadow-raised)] transition-colors",
-          editing ? "border-accent-ink ring-2 ring-accent-ink/15" : "border-border-default focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10",
+          editing ? "border-accent-ink ring-2 ring-accent-ink/15" : "border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10",
         )}
       >
         {editing && selected && (
@@ -387,17 +387,19 @@ export function StudioComposer({
             ) : (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 {settings.mode !== "chat" && (
+                  <div className="[&_[aria-pressed=true]]:!bg-primary [&_[aria-pressed=true]]:!text-white">
                   <Segmented
                     label="Image type"
                     value={studio.kind}
                     options={[
-                      { value: "fast_hack", label: "Fast Hack", icon: "restaurant" },
-                      { value: "recipe", label: "Recipe", icon: "chefHat" },
+                      { value: "fast_hack", label: "Fast Hack", icon: "storefront" },
+                      { value: "recipe", label: "Recipe", icon: "cookingPot" },
                     ]}
                     onChange={(v) => {
                       if (!dish) set("kind", v);
                     }}
                   />
+                  </div>
                 )}
                 {studio.kind === "fast_hack" && (
                   <div className="min-w-40 max-w-60 flex-1">
@@ -413,7 +415,7 @@ export function StudioComposer({
                       onChange={(id) => set("restaurantKey", id)}
                       onAdd={onAddRestaurant}
                       upward
-                      className="h-10 text-xs"
+                      className="h-10 !rounded-2xl !border-brand-navy text-xs"
                     />
                   </div>
                 )}

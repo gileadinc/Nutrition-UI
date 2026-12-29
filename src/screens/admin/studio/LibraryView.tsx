@@ -174,7 +174,7 @@ export function LibraryView({
                       <button type="button" onClick={() => setDetail(t.id)} aria-label={`Details: ${name}`} className="relative block aspect-square w-full overflow-hidden rounded-xl border border-border-default bg-white">
                         <AppImage src={t.src} alt={t.alt || t.title} className="size-full object-contain" />
                         <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-[var(--admin-icon-well)] px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-navy">
-                          <Icon name={t.bucket === "recipe" ? "kitchenUtensils" : t.bucket === "fast_hack" ? "restaurant" : "bookmark"} size={11} />
+                          <Icon name={t.bucket === "recipe" ? "cookingPot" : t.bucket === "fast_hack" ? "storefront" : "bookmark"} size={11} />
                           {t.bucket === "recipe" ? "Recipe" : t.bucket === "fast_hack" ? "Food Hack" : "Library"}
                         </span>
                       </button>

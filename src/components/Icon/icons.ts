@@ -42,7 +42,7 @@ import {
   InboxIcon,
   HeadsetIcon,
   Settings02Icon,
-  Csv02Icon, Pdf02Icon,
+  Csv02Icon, Pdf02Icon, CookingPotIcon, Store01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 
@@ -211,6 +211,8 @@ export const ICONS = {
   ...AppIcons,
   cloudUpload: CloudUploadIcon,
   csvFile: Csv02Icon,
+  cookingPot: CookingPotIcon,
+  storefront: Store01Icon,
   pdfFile: Pdf02Icon,
   download: Download01Icon,
   table: Table01Icon,
