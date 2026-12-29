@@ -18,6 +18,26 @@ const RESTAURANT_LETTERS: Record<string, string> = {};
 export const hasBrandMark = (name: string) =>
   name in RESTAURANT_LOGOS || name in RESTAURANT_LETTERS;
 
+/**
+ * Representative colors sampled from the bundled marks above, for
+ * brand-adjacent card tints only (forkthis-web `restaurantBrandAccent`).
+ * Never use these as app theme colors.
+ */
+const BRAND_ACCENTS: Record<string, string> = {
+  Chipotle: "#AD2419",
+  "Domino's": "#026490",
+  Sweetgreen: "#E6FF55",
+  "Chick-fil-A": "#DC1932",
+  "Panera Bread": "#586C1D",
+  Subway: "#028A3A",
+};
+
+/** A light tint of the restaurant's brand color, for a card's logo row background. */
+export const brandAccentTint = (restaurant: string): string | undefined => {
+  const accent = BRAND_ACCENTS[restaurant];
+  return accent ? `color-mix(in srgb, ${accent} 9%, white)` : undefined;
+};
+
 const TILE =
   "flex size-[22px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border-default bg-white";
 const TILE_MD =

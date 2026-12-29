@@ -8,7 +8,7 @@ import { useReducedMotion } from "@/lib/hooks";
 import { fitsToday } from "@/lib/nutrition/budget";
 import { Icon, type IconName } from "@/components/Icon";
 import { DishCard, type DishItem } from "@/components/Cards/DishCard";
-import { BrandMark, hasBrandMark } from "@/components/Cards/BrandMark";
+import { BrandMark, brandAccentTint, hasBrandMark } from "@/components/Cards/BrandMark";
 import {
   ProductCard,
   ProductCardContent,
@@ -684,13 +684,25 @@ export function RestaurantCard({
 }) {
   const known = distanceMi != null && Number.isFinite(distanceMi) && distanceMi >= 0;
   return (
-    <ProductCard data-slot="restaurant-card" className="h-full w-full min-w-0 rounded-2xl">
+    <ProductCard
+      data-slot="restaurant-card"
+      elevated={false}
+      className="h-full w-full min-w-0 rounded-2xl transition-colors hover:border-brand-navy"
+    >
       <Link
         to={to}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) {
+            event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+          }
+        }}
         className="flex min-w-0 flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <ProductCardContent className="gap-2.5 px-3 pb-0">
-          <div className="-mx-3 flex min-h-[64px] min-w-0 items-center gap-2 border-b border-border-divider px-3 py-3">
+          <div
+            className="-mx-3 flex min-h-[64px] min-w-0 items-center gap-2 border-b border-border-divider px-3 py-3"
+            style={{ backgroundColor: brandAccentTint(restaurant) }}
+          >
             {hasBrandMark(restaurant) && <BrandMark restaurant={restaurant} size="lg" />}
             <ProductCardTitle className="line-clamp-none min-w-0 break-words text-sm leading-[18px] text-brand-navy">
               {restaurant}
