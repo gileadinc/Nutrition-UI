@@ -77,7 +77,7 @@ const STEP_FOR_FIELD: Record<string, StepKey> = {
 /** What the API insists on before a new item can be created at all. */
 const NEEDED_TO_CREATE = { recipes: ["title", "description"], "fast-hacks": ["title", "description", "restaurantId"] };
 
-const BENEFITS: FieldDef = { key: "goalBenefits", label: "Goal benefits", type: "list" };
+const BENEFITS: FieldDef = { key: "goalTags", label: "Goal benefits", type: "list" };
 const REASONS: FieldDef = { key: "why", label: "Reasons", type: "list" };
 
 const rows = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
