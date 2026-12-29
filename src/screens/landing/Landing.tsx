@@ -8,6 +8,7 @@ import { LEGAL_LABEL, LEGAL_ORDER, LEGAL_PATHS } from "@/components/LegalDialog/
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
+import { KeyboardScroller } from "./KeyboardScroller";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
 
@@ -218,10 +219,13 @@ function Features() {
           <span className="hidden md:inline">and</span> help shape what comes next.
         </p>
       </div>
-      <div className="-mx-6 mt-8 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto">
+      <KeyboardScroller
+        label="Features: swipe or use the arrow keys to see Cook, Hack and Log"
+        className="-mx-6 mt-8 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto"
+      >
         <FeatureCard
           lead="Cook"
-          leadClass="text-[#f26a1b]"
+          leadClass="text-[#c74e00]"
           body="From meal prep to family dinners, find low calorie, high protein recipes that work for your real life."
         >
           <CardPhoto src={`${IMG}/card-cook.webp`} />
@@ -241,7 +245,7 @@ function Features() {
         >
           <CardPhoto src={`${IMG}/card-log.webp`} fit="cover" className="scale-[1.08] object-[0%_53%]" />
         </FeatureCard>
-      </div>
+      </KeyboardScroller>
     </section>
   );
 }
@@ -363,7 +367,7 @@ function RecipesAndHacks() {
           <a
             href="#contact"
             data-track="try_hacks_beta"
-            className={cn(CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold")}
+            className={cn(CTA, "mt-5 h-[52px] bg-[#c74e00] text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold")}
           >
             Try hacks in beta <span aria-hidden>↗</span>
           </a>
@@ -416,7 +420,7 @@ function RecipesAndHacks() {
                 </li>
               ))}
             </ol>
-            <a href="#contact" data-track="try_hacks_beta" className={cn(CTA, BETA_CTA, "bg-[#ff6200] text-white hover:opacity-90")}>
+            <a href="#contact" data-track="try_hacks_beta" className={cn(CTA, BETA_CTA, "bg-[#c74e00] text-white hover:opacity-90")}>
               Try hacks in beta <span aria-hidden className="hidden md:inline">↗</span>
             </a>
           </div>

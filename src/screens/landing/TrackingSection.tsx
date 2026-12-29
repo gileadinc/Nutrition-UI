@@ -197,7 +197,7 @@ export function TrackingSection() {
                       {m.v}
                     </span>
                   </ArcRing>
-                  <span className="text-[10px] uppercase tracking-[0.12em] text-text-neutral-400">
+                  <span className="text-[10px] uppercase tracking-[0.12em] text-text-neutral-500">
                     {m.l}
                   </span>
                 </div>
@@ -257,7 +257,7 @@ export function TrackingSection() {
           <div className={cn(CARD, "md:col-span-3")}>
             <p className={LABEL}>Fri</p>
             <p className="text-3xl type-body">Oct 10</p>
-            <p className="mt-1 text-[10px] uppercase tracking-wider text-accent">Next dose</p>
+            <p className="mt-1 text-[10px] uppercase tracking-wider text-accent-ink">Next dose</p>
             <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-xs">
               {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
                 <span key={i} className="pb-1 text-[10px] text-text-neutral-400">
