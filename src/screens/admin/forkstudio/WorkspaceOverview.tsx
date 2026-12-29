@@ -110,6 +110,7 @@ export function WorkspaceOverview({
   const [view, setView] = useState<"table" | "cards">("table");
   const [confirm, setConfirm] = useState<StudioCard | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filtering, setFiltering] = useState(false);
 
   const keyOf = (c: StudioCard) => `${c.kind}:${c.item.id}`;
 
@@ -221,32 +222,14 @@ export function WorkspaceOverview({
             <span aria-hidden className="size-2 rounded-full bg-brand-navy" />
             Food cards
           </h2>
-          <details className="relative">
-            <summary className="inline-flex h-10 cursor-pointer select-none list-none items-center gap-2 rounded-full border border-border-default px-4 text-xs font-semibold text-brand-navy hover:bg-navy-soft">
-              <Icon name="filterSliders" size={14} /> Filters{kind !== "all" || filter !== "all" ? " · on" : ""}
-            </summary>
-            <div className="absolute left-0 top-full z-20 mt-1 w-64 space-y-3 rounded-xl border border-border-default bg-white p-3 text-xs font-semibold text-text-primary shadow-lg">
-              <label className="block">
-                Type
-                <select value={kind} onChange={(e) => pickKind(e.target.value as KindFilter)} className={cn(FIELD, "mt-1 h-9 py-0")}>
-                  <option value="all">All ({stats.total})</option>
-                  <option value="fast-hacks">Fast-Food Hacks ({stats.hacks})</option>
-                  <option value="recipes">Recipes ({stats.recipes})</option>
-                </select>
-              </label>
-              <label className="block">
-                Status
-                <select value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)} className={cn(FIELD, "mt-1 h-9 py-0")}>
-                  {STATUS_FILTERS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label}
-                      {status === "ready" ? ` (${count(f.id)})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </details>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setFiltering(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-text-secondary px-4 text-xs font-semibold text-brand-navy hover:bg-navy-soft"
+          >
+            <Icon name="filterSliders" size={14} /> Filters{kind !== "all" || filter !== "all" ? " · on" : ""}
+          </button>
           {status === "ready" && <span className="text-xs text-text-secondary">{rows.length} shown</span>}
           <div className="flex w-full flex-wrap items-center gap-2.5 sm:ml-auto sm:w-auto">
             <input
@@ -411,6 +394,59 @@ export function WorkspaceOverview({
           </div>
         )}
       </section>
+
+      {filtering && (
+        <Dialog title="Filter food cards" description="Choose what to show. Changes apply immediately." onClose={() => setFiltering(false)} className="max-w-md">
+          <div role="group" aria-label="Type" className="flex flex-wrap gap-2 border-t border-border-divider pt-5">
+            {(
+              [
+                ["all", "All", stats.total],
+                ["fast-hacks", "Fast-Food Hacks", stats.hacks],
+                ["recipes", "Recipes", stats.recipes],
+              ] as const
+            ).map(([id, label, total]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={kind === id}
+                onClick={() => pickKind(id)}
+                className={cn(
+                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold",
+                  kind === id ? "border-primary bg-primary text-white" : "border-border-default bg-white text-brand-navy",
+                )}
+              >
+                {kind === id && <Icon name="tick" size={12} />}
+                {label} <span>{total}</span>
+              </button>
+            ))}
+          </div>
+          <label className="mt-4 flex items-center justify-between gap-3 text-xs font-semibold text-text-secondary">
+            Status
+            <select value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)} className={cn(FIELD, "h-9 w-48 py-0")}>
+              {STATUS_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                  {status === "ready" ? ` (${count(f.id)})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-5 flex items-center justify-between border-t border-border-divider pt-4">
+            <button
+              type="button"
+              disabled={kind === "all" && filter === "all"}
+              onClick={() => {
+                pickKind("all");
+                setFilter("all");
+              }}
+              className="min-h-11 px-3 text-sm font-semibold text-brand-navy disabled:text-text-neutral-400"
+            >
+              Clear
+            </button>
+            <Button onClick={() => setFiltering(false)}>Done</Button>
+          </div>
+        </Dialog>
+      )}
 
       {confirm && (
         <Dialog title={`Delete “${confirm.name}”?`} role="alertdialog" onClose={() => setConfirm(null)} className="max-w-md">

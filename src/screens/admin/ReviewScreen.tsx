@@ -169,11 +169,11 @@ export function ReviewScreen() {
   return (
     <div className="flex flex-col gap-5">
       <nav aria-label="Content sections" className="inline-flex w-fit gap-1 rounded-2xl border border-border-default bg-[var(--admin-icon-well)] p-1 text-sm font-semibold">
-        <Link to={ROUTES.adminCatalogue} className="rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
-          Content library
+        <Link to={ROUTES.adminCatalogue} className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
+          <Icon name="adminContent" size={17} /> Content library
         </Link>
-        <span aria-current="page" className="rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">
-          Review{reviewQueue.length ? <span className="ml-2 text-xs">{reviewQueue.length}</span> : null}
+        <span aria-current="page" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">
+          <Icon name="adminReview" size={17} /> Review{reviewQueue.length ? <span className="ml-2 text-xs">{reviewQueue.length}</span> : null}
         </span>
       </nav>
       <PageHeader

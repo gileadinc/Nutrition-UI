@@ -115,9 +115,11 @@ function ForkStudio() {
       ) : (
         <>
         <nav aria-label="Content sections" className="inline-flex w-fit gap-1 rounded-2xl border border-border-default bg-[var(--admin-icon-well)] p-1 text-sm font-semibold">
-          <span aria-current="page" className="rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">Content library</span>
-          <Link to={ROUTES.adminReview} className="rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
-            Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
+          <span aria-current="page" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">
+            <Icon name="adminContent" size={17} /> Content library
+          </span>
+          <Link to={ROUTES.adminReview} className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
+            <Icon name="adminReview" size={17} /> Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
           </Link>
         </nav>
         <div className="border-b border-border-default pb-5">
