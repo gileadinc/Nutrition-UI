@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { PageContainer, SectionHeader } from "@/components/Layout";
 import { RadialGauge } from "@/components/Charts";
 import { AppImage } from "@/components/AppImage";
 import { AccountActions } from "@/components/Profile/AccountActions";
+import { LegalDocumentDialog } from "@/components/LegalDialog";
 import { Sheet } from "@/components/Sheet/Sheet";
 import {
   PROFILE_AVATARS,
@@ -583,17 +584,23 @@ function SettingsItem({
   sub,
   to,
   badge,
+  onClick,
 }: {
   icon: IconName;
   label: string;
   sub?: string;
   to: string;
   badge?: number;
+  /** Intercepts a plain click (opens a modal instead); the href still works for a
+   * modified click (new tab, etc.) or a direct/deep link. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <li>
       <Link
         to={to}
+        onClick={onClick}
+        aria-haspopup={onClick ? "dialog" : undefined}
         className="group flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-navy-soft/60"
       >
         <span
@@ -642,6 +649,7 @@ export function ProfileScreen() {
   const guest = !session.isSignedIn;
   const budget = budgetFromSummary(summary);
   const [pictureOpen, setPictureOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
 
   const inches = profile?.heightCm ? cmToInches(profile.heightCm) : null;
   const pounds = profile?.weightKg ? kgToLb(profile.weightKg) : null;
@@ -867,6 +875,12 @@ export function ProfileScreen() {
                   label="Legal & Privacy"
                   sub="Terms, privacy and health notice"
                   to="/you/legal/terms"
+                  onClick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)
+                      return;
+                    event.preventDefault();
+                    setLegalOpen(true);
+                  }}
                 />
               </SettingsGroup>
             </div>
@@ -877,6 +891,7 @@ export function ProfileScreen() {
             </div>
           )}
         </div>
+        {legalOpen && <LegalDocumentDialog doc="terms" onClose={() => setLegalOpen(false)} />}
       </div>
       {pictureOpen && <ProfilePictureSheet onClose={() => setPictureOpen(false)} />}
     </PageContainer>
