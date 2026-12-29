@@ -8,6 +8,7 @@ import { FormSection, ProfileLayout } from "@/components/Track/ProfileParts";
 import { Icon } from "@/components/Icon";
 import { CollectionCard, CollectionFormDialog, CollectionPicker } from "@/components/Collections";
 import { Link, useSearchParams } from "@/lib/nav";
+import { refreshSavedItems } from "@/lib/hooks";
 import {
   useAllFastHacks,
   useAllRecipes,
@@ -245,6 +246,19 @@ export function SavedScreen() {
     <ProfileLayout icon="bookmark" title="Saved" subtitle={subtitle}>
       {session.isSignedIn && saved.isLoading && empty ? (
         <p className="panel p-4 text-[13px] type-meta text-text-secondary">Loading…</p>
+      ) : session.isSignedIn && saved.loadFailed && empty ? (
+        <div className="panel p-4 text-center">
+          <p className="text-[13px] type-meta text-text-secondary">
+            Couldn&apos;t load your saved items.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refreshSavedItems()}
+            className={cn(SAVED_LINK, "mx-auto mt-2 w-fit")}
+          >
+            Try again
+          </button>
+        </div>
       ) : empty || !session.isSignedIn ? (
         <>
           <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">

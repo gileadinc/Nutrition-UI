@@ -14,9 +14,12 @@ import { fetchAllPages } from "@/lib/store/catalog";
 interface Snapshot {
   items: SavedItem[] | null; // null = not loaded yet
   loading: boolean;
+  /** True when the last load attempt failed and left `items` as a stale or empty fallback,
+   * not a confirmed "nothing saved" — callers should show a retry state, not an empty state. */
+  failed: boolean;
 }
 
-let snapshot: Snapshot = { items: null, loading: false };
+let snapshot: Snapshot = { items: null, loading: false, failed: false };
 let inflight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
@@ -29,17 +32,21 @@ function setSnapshot(next: Snapshot) {
 
 function load(force = false): Promise<void> {
   if (!getSession().accessToken) {
-    setSnapshot({ items: [], loading: false });
+    setSnapshot({ items: [], loading: false, failed: false });
     return Promise.resolve();
   }
   if (snapshot.items && !force) return Promise.resolve();
   if (inflight && !force) return inflight;
 
-  setSnapshot({ items: snapshot.items, loading: true });
+  setSnapshot({ items: snapshot.items, loading: true, failed: false });
   // The API caps a page at 100, so read every page.
   inflight = fetchAllPages((page) => savedItemsApi.listSavedItems({ page, limit: 100 }))
-    .then((res) => setSnapshot({ items: res.items, loading: false }))
-    .catch(() => setSnapshot({ items: snapshot.items ?? [], loading: false }))
+    .then((res) => setSnapshot({ items: res.items, loading: false, failed: false }))
+    .catch(() =>
+      // `items` must end up non-null even on failure, or `subscribe()`'s "not loaded yet"
+      // check (`snapshot.items === null`) would retry on every re-render forever.
+      setSnapshot({ items: snapshot.items ?? [], loading: false, failed: true }),
+    )
     .finally(() => {
       inflight = null;
     });
@@ -49,14 +56,14 @@ function load(force = false): Promise<void> {
 // Reload whenever auth changes (sign in / out).
 if (typeof window !== "undefined") {
   subscribeAuth(() => {
-    snapshot = { items: null, loading: false };
+    snapshot = { items: null, loading: false, failed: false };
     void load(true);
   });
 }
 
 /** Optimistically patch the cache after a save/remove. */
 export function patchSavedItemsCache(mutate: (items: SavedItem[]) => SavedItem[]) {
-  setSnapshot({ items: mutate(snapshot.items ?? []), loading: snapshot.loading });
+  setSnapshot({ items: mutate(snapshot.items ?? []), loading: snapshot.loading, failed: false });
 }
 
 export function refreshSavedItems() {
@@ -71,11 +78,14 @@ function subscribe(cb: () => void) {
   };
 }
 
-const SERVER_SNAPSHOT: Snapshot = { items: null, loading: true };
+const SERVER_SNAPSHOT: Snapshot = { items: null, loading: true, failed: false };
 
 export interface UseSavedItems {
   items: SavedItem[];
   isLoading: boolean;
+  /** The list couldn't be loaded (or refreshed) from the server; `items` may be stale or empty
+   * rather than a confirmed "nothing saved yet." */
+  loadFailed: boolean;
   find: (itemType: string, itemId: string) => SavedItem | undefined;
 }
 
@@ -95,6 +105,7 @@ export function useSavedItems(): UseSavedItems {
   return {
     items: snap.items ?? EMPTY,
     isLoading: snap.items === null || snap.loading,
+    loadFailed: snap.failed,
     find,
   };
 }

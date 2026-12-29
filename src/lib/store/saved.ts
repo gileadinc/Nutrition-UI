@@ -21,7 +21,7 @@ export interface SaveTarget {
 }
 
 export function useSaved() {
-  const { items, isLoading, find } = useSavedItems();
+  const { items, isLoading, loadFailed, find } = useSavedItems();
   const requireAccount = useRequireAccount();
 
   const isSaved = useCallback(
@@ -82,5 +82,5 @@ export function useSaved() {
     [find, requireAccount],
   );
 
-  return { items, isLoading, isSaved, toggle, count: items.length };
+  return { items, isLoading, loadFailed, isSaved, toggle, count: items.length };
 }
