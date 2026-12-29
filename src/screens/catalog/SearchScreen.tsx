@@ -374,7 +374,7 @@ export function SearchScreen() {
 
   return (
     <PageContainer variant="focused" pathname="/search" className="max-md:px-4 max-md:pt-2">
-      <div ref={top} className="mx-auto w-full max-w-[760px] scroll-mt-24">
+      <div ref={top} className="mx-auto w-full max-w-[1080px] scroll-mt-24">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -659,7 +659,7 @@ function ResultGroup({
       {total === 0 ? (
         <p className="text-[0.8125rem] type-meta text-text-secondary">{emptyNote}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-3">
           {hits.map((h) => (
             <HitRow
               key={h.id}
@@ -727,7 +727,7 @@ function HitRow({
         onClick={() => onOpen(hit.to)}
         aria-current={active || undefined}
         className={cn(
-          "group flex w-full items-center gap-3 rounded-[18px] border border-border-default bg-surface-card p-3 text-left transition-colors hover:border-brand-navy",
+          "group flex h-full w-full items-center gap-3 rounded-[18px] border border-border-default bg-surface-card p-3 text-left transition-colors hover:border-brand-navy",
           active && "border-primary",
         )}
       >

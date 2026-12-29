@@ -146,7 +146,7 @@ function SheetBody({
         aria-label={label}
         tabIndex={-1}
         data-testid="filter-sheet"
-        className="filter-sheet-panel relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white focus:outline-none md:h-dvh md:max-h-none md:w-[420px] md:rounded-none md:rounded-l-[20px]"
+        className="filter-sheet-panel relative flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white focus:outline-none md:h-dvh md:max-h-none md:w-[min(90vw,480px)] md:rounded-none md:rounded-l-[20px]"
       >
         <header className="shrink-0 border-b border-border-divider px-5 pb-3">
           <span
