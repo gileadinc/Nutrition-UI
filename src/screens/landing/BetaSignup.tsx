@@ -225,9 +225,13 @@ export function BetaForm({ onClose }: { onClose?: () => void }) {
 export function BetaSignupButton({
   className,
   children,
+  tabIndex,
+  "aria-hidden": ariaHidden,
 }: {
   className?: string;
   children: ReactNode;
+  tabIndex?: number;
+  "aria-hidden"?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -237,6 +241,8 @@ export function BetaSignupButton({
         data-track="sign_up_beta"
         onClick={() => setOpen(true)}
         className={className}
+        tabIndex={tabIndex}
+        aria-hidden={ariaHidden}
       >
         {children}
       </button>
@@ -245,7 +251,6 @@ export function BetaSignupButton({
           title="Sign up as a beta tester"
           description="Be among the first to try ForkThis!"
           onClose={() => setOpen(false)}
-          lockBackdrop
         >
           <BetaForm onClose={() => setOpen(false)} />
         </Dialog>
