@@ -45,21 +45,21 @@ export interface CardSeed {
   menuItem?: AdminItem | null;
 }
 
-// Four steps, as the admin design: the dish with its ingredients and macros comes first.
-const STEPS: Record<"recipes" | "fast-hacks", { key: StepKey; label: string }[]> = {
-  recipes: [
-    { key: "details", label: "Recipe details" },
-    { key: "method", label: "Instructions" },
-    { key: "image", label: "Dish photo" },
-    { key: "preview", label: "Review" },
-  ],
-  "fast-hacks": [
-    { key: "details", label: "Fast Food Hack details" },
-    { key: "order", label: "Start your order" },
-    { key: "benefits", label: "Compared to the usual" },
-    { key: "image", label: "Dish photo" },
-  ],
-};
+// The dish with its ingredients and macros comes first. A hack's Review step only joins the
+// stepper once there is a photo to review, matching the design: nothing to check before then.
+const RECIPE_STEPS: { key: StepKey; label: string }[] = [
+  { key: "details", label: "Recipe details" },
+  { key: "method", label: "Instructions" },
+  { key: "image", label: "Dish photo" },
+  { key: "preview", label: "Review" },
+];
+const hackSteps = (hasPhoto: boolean): { key: StepKey; label: string }[] => [
+  { key: "details", label: "Fast Food Hack details" },
+  { key: "order", label: "Start your order" },
+  { key: "benefits", label: "Compared to the usual" },
+  { key: "image", label: "Dish photo" },
+  ...(hasPhoto ? [{ key: "preview" as const, label: "Review" }] : []),
+];
 
 /** The step that owns a field, so "finish this" lands in the right place. */
 const STEP_FOR_FIELD: Record<string, StepKey> = {
@@ -163,8 +163,11 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
   const { values, set, setValues, status, id, busy, missing, reqs, dirty, placeholder, pendingGenerated, restaurants } = editor;
   if (restaurants.data && restaurants.data.items !== restaurantList) setRestaurantList(restaurants.data.items);
 
-  const steps = STEPS[kind];
-  const [index, setIndex] = useState(0);
+  const hasPhoto = !!(values.imageUrl || pendingGenerated?.src || placeholder?.src);
+  const steps = recipe ? RECIPE_STEPS : hackSteps(hasPhoto);
+  const [rawIndex, setIndex] = useState(0);
+  // Removing a hack's photo can drop the Review step out from under the current index.
+  const index = Math.min(rawIndex, steps.length - 1);
   const step = steps[index].key;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [manual, setManual] = useState(false);
@@ -315,8 +318,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   const title =
     step === "image" ? "Create or choose an image" : step === "preview" ? `Preview your ${noun}` : steps[index].label;
-  // A hack has no separate review step: the checks and "Send for review" sit under its photo.
-  const reviewing = step === "preview" || (!recipe && step === "image");
+  const reviewing = step === "preview";
   const subtitle = fresh
     ? recipe
       ? "Name the recipe and tell readers what to expect."
