@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet/Sheet";
+import { AppTextField } from "@/components/TextField";
 import { getErrorMessage, profileApi } from "@/lib/api";
 import { useNavigate } from "@/lib/nav";
 import { signOut, toast } from "@/lib/store";
@@ -86,26 +87,17 @@ export function AccountActions({ onSignOut }: { onSignOut: () => void }) {
               }}
               className="mt-5"
             >
-              <label htmlFor={`${id}-confirm`} className="block text-sm type-section-title text-brand-navy">
-                Type DELETE to confirm
-              </label>
-              <input
-                id={`${id}-confirm`}
+              <AppTextField
+                label="Type DELETE to confirm"
+                labelAbove
                 value={confirmation}
-                onChange={(event) => {
-                  setConfirmation(event.target.value);
+                onChange={(value) => {
+                  setConfirmation(value);
                   setError("");
                 }}
                 autoComplete="off"
-                spellCheck={false}
-                aria-describedby={error ? `${id}-error` : undefined}
-                className="mt-2 h-12 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:border-error-red focus:outline-2 focus:outline-focus"
+                error={error || undefined}
               />
-              {error && (
-                <p id={`${id}-error`} role="alert" className="mt-3 text-sm text-error-ink">
-                  {error}
-                </p>
-              )}
               <div className="mt-6 flex flex-col gap-3">
                 <button
                   type="button"
