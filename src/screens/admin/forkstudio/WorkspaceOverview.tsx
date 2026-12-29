@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
 import { Icon, type IconName } from "@/components/Icon";
@@ -63,6 +63,18 @@ const Tile = ({ label, value, caption, icon, dot }: { label: string; value: numb
 /** The mean of the values that exist, to one decimal; 0 when none do. */
 const average = (values: number[]) => (values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : 0);
 
+/** True once `loading` has held for longer than a normal request should take, so a slow or
+ * stuck backend offers a retry instead of a spinner with no way out. */
+function useStalled(loading: boolean, afterMs = 20000): boolean {
+  const [stalledSince, setStalledSince] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!loading) return;
+    const t = setTimeout(() => setStalledSince(true), afterMs);
+    return () => clearTimeout(t);
+  }, [loading, afterMs]);
+  return loading && !!stalledSince;
+}
+
 /**
  * The Content home: every recipe and Fast Hack with its real lifecycle status, a count of what needs
  * work, search, filters, a table or card view, and the actions to open, photograph, export or delete.
@@ -91,6 +103,7 @@ export function WorkspaceOverview({
 }) {
   const settings = useAdminSettings();
   const library = useLibrary();
+  const stalled = useStalled(status === "loading");
   const [kind, setKind] = useState<KindFilter>(initialKind);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState(initialSearch);
@@ -265,7 +278,16 @@ export function WorkspaceOverview({
             </Button>
           </div>
         ) : status === "loading" ? (
-          <Loading />
+          stalled ? (
+            <div className="px-5 py-8">
+              <p className="text-sm text-text-secondary">This is taking longer than usual.</p>
+              <Button variant="secondary" onClick={refetch} className="mt-3">
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <Loading />
+          )
         ) : rows.length === 0 ? (
           <div className="space-y-3 px-6 py-14 text-center">
             <p className="text-sm font-semibold text-brand-navy">{cards.length ? "No matching cards" : "No cards yet"}</p>
