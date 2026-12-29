@@ -130,7 +130,14 @@ export function ImageStudioDrawer({
             <summary className="cursor-pointer select-none rounded-full px-3 py-1.5 hover:bg-slate-50">Options</summary>
             <div className="absolute right-0 top-full z-30 mt-1 flex w-48 flex-col rounded-xl border border-border-default bg-white p-1 shadow-lg">
               {[
-                { label: "Chat history", run: () => setShowHistory(true) },
+                { label: "Resume session", run: () => setShowHistory(true) },
+                {
+                  label: "New Session",
+                  run: () => {
+                    studio.reset();
+                    setConversationId(newConversationId());
+                  },
+                },
                 { label: "Restaurant prompts", run: () => setPrompts("fast_hack") },
               ].map((item) => (
                 <button
