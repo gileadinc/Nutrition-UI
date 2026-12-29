@@ -15,7 +15,7 @@ import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights"
 import { largestDrop } from "./analytics/highlightMetrics";
 import { useContentLeaders } from "./analytics/useContentLeaders";
 import { useAdminDashboard } from "./liveAnalytics";
-import { StatCard } from "./ui";
+import { DonutWithLegend, StatCard } from "./ui";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -27,6 +27,8 @@ const PILL =
 
 interface CatalogueStats {
   totals: Record<AdminContentKind, number>;
+  /** Published-only counts for recipes, fast hacks and restaurants, for the library composition ring. */
+  published: { recipes: number; hacks: number; restaurants: number };
   missingPhoto: number;
   /** True when a type has more items than were scanned, so counts are lower bounds. */
   partial: boolean;
@@ -47,11 +49,13 @@ async function loadCatalogue(): Promise<CatalogueStats> {
     const name = String(h.restaurantName ?? "") || restaurantNames.get(String(h.restaurantId ?? "")) || "";
     if (name) hackRestaurants[h.id] = name;
   }
+  const publishedOf = (kind: AdminContentKind) => pages[KINDS.indexOf(kind)].items.filter((i) => status(i) === "PUBLISHED").length;
   return {
     hackRestaurants,
     totals: Object.fromEntries(
       KINDS.map((k, i) => [k, pages[i].pagination?.total ?? pages[i].items.length]),
     ) as Record<AdminContentKind, number>,
+    published: { recipes: publishedOf("recipes"), hacks: publishedOf("fast-hacks"), restaurants: publishedOf("restaurants") },
     missingPhoto: items.filter((i) => !i.imageUrl).length,
     partial: pages.some((p) => (p.pagination?.total ?? 0) > p.items.length),
     drafts: items.filter((i) => status(i) === "DRAFT").length,
@@ -235,6 +239,56 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   );
 }
 
+/** Published recipes, Fast Hacks and restaurants as one composition ring, since they partition the
+ * published set — more honest and compact than three unrelated meters. */
+function LibraryComposition({ published }: { published: { recipes: number; hacks: number; restaurants: number } }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">What is in the app</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Published recipes, Fast Hacks and restaurants.</p>
+      <div className="mt-3">
+        <DonutWithLegend
+          centerLabel="published"
+          data={[
+            { label: "Recipes", value: published.recipes },
+            { label: "Fast hacks", value: published.hacks },
+            { label: "Restaurants", value: published.restaurants },
+          ]}
+        />
+      </div>
+      <Link to={ROUTES.adminCatalogue} className="mt-4 border-t border-border-divider pt-4 text-xs type-button text-brand-navy">
+        Open the catalogue →
+      </Link>
+    </div>
+  );
+}
+
+/** Draft / in review / ready to publish, as three clickable counts so the workflow state is visible
+ * without opening Review. */
+function ContentWorkflow({ stats }: { stats: CatalogueStats | null }) {
+  const rows = [
+    { label: "Draft", count: stats?.drafts, to: ROUTES.adminCatalogue },
+    { label: "In review", count: stats?.inReview, to: ROUTES.adminReview },
+    { label: "Ready to publish", count: stats?.approved, to: ROUTES.adminReview },
+  ];
+  return (
+    <div className={cn(CARD, "flex flex-1 flex-col")}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[15px] type-display text-brand-navy">Content workflow</p>
+        <span className="text-xs text-text-secondary">Live from the API</span>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {rows.map((r) => (
+          <Link key={r.label} to={r.to} className="min-w-0 rounded-lg bg-navy-soft p-2.5 hover:bg-navy-soft/70">
+            <p className="text-lg font-bold tabular-nums text-brand-navy">{r.count ?? "–"}</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-text-secondary">{r.label}</p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function OverviewScreen() {
   const [days, setDays] = useRange(30);
   const [copied, setCopied] = useState(false);
@@ -392,6 +446,16 @@ export function OverviewScreen() {
           {(d) => <TrendChart data={d} metric="activePeople" title="People using the app each day" days={days} change={sm?.activePeople} />}
         </Panel>
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
+      </section>
+
+      <section aria-labelledby="library-heading" className="flex flex-col gap-3">
+        <h2 id="library-heading" className="text-xl font-bold text-brand-navy">
+          Library performance
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <LibraryComposition published={stats?.published ?? { recipes: 0, hacks: 0, restaurants: 0 }} />
+          <ContentWorkflow stats={stats} />
+        </div>
       </section>
 
       <section aria-labelledby="overview-content-title" className="flex flex-col gap-3">
