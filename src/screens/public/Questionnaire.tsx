@@ -100,7 +100,7 @@ const COPY: Record<Step, { name: string; eyebrow: string; title: string; why: st
     name: "Health context",
     eyebrow: "Your health",
     title: "Do any of these apply to you?",
-    why: "your answer helps us show relevant guidance. It is private and you can change it later.",
+    why: "your answer helps us show relevant guidance.",
   },
 };
 
@@ -596,7 +596,7 @@ function SavePlan({
         </section>
         <PrimaryButton
           className={cn("mt-7", E.body)}
-          label="Create a free account"
+          label="Create your free account"
           onPress={onCreate}
           disabled={busy}
         />
@@ -1503,15 +1503,23 @@ function Flow() {
             })}
           </div>
           <Reassurance icon="shield">
-            Private to you, and you can change it later. Choose{" "}
-            <button
-              type="button"
-              onClick={() => setHealth(["private"])}
-              className="min-h-6 underline"
-            >
-              Prefer not to say
-            </button>{" "}
-            and the app keeps recommendations general and hides surgery-specific resources.
+            <span className="flex flex-col lg:flex-row lg:items-start lg:gap-5">
+              <span className="min-w-0 flex-1">
+                Private and editable later. Skipping keeps guidance general and hides surgery
+                resources.
+              </span>
+              <button
+                type="button"
+                aria-pressed={health.includes("private")}
+                onClick={() => setHealth(["private"])}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded text-primary type-button underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus lg:self-start"
+              >
+                {health.includes("private") && (
+                  <Icon name="tick" size={14} color="currentColor" />
+                )}
+                Prefer not to say
+              </button>
+            </span>
           </Reassurance>
         </div>
       )}
