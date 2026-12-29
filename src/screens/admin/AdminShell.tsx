@@ -39,6 +39,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Overview", icon: "adminOverview", to: ROUTES.admin },
       { label: "People", icon: "adminPeople", to: ROUTES.adminPeople },
       { label: "Content analytics", icon: "adminAnalytics", to: ROUTES.adminContent },
+      { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
       {
         label: "Debugging",
         icon: "activity",
@@ -57,7 +58,6 @@ const NAV: { heading: string; items: NavItem[] }[] = [
         also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
       },
       { label: "Review", icon: "adminReview", to: ROUTES.adminReview },
-      { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
       { label: "Support", icon: "adminSupport", to: ROUTES.adminSupport },
       { label: "Settings", icon: "adminSettings", to: ROUTES.adminSettings },
       { label: "Design system", icon: "task", to: ROUTES.adminDesignSystem },
