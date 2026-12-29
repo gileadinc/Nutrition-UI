@@ -52,14 +52,13 @@ describe("Saving your own recipes", () => {
     expect(push.mock.calls[0][0]).toBe(`/recipes/mine/${copy.id}/edit`);
   });
 
-  it("saves a new recipe after the four steps", async () => {
+  it("saves a new recipe after the three steps", async () => {
     params.value = {};
     render(<CustomRecipeEditorScreen />);
     const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     fireEvent.change(screen.getByLabelText("Recipe name"), { target: { value: "Test bowl" } });
-    next();
-    fireEvent.click(screen.getByRole("button", { name: "Paste a recipe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste ingredients" }));
     fireEvent.change(screen.getByRole("textbox", { name: "One ingredient per line" }), {
       target: { value: "200 g chicken breast" },
     });

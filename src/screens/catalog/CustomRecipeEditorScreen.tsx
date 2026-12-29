@@ -45,7 +45,7 @@ import { toast, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const MAX_PHOTO = 12 * 1024 * 1024;
-const STEP_LABELS = ["Basics", "Ingredients", "Steps", "Review"];
+const STEP_LABELS = ["Details", "Steps", "Review"];
 const LAST_STEP = STEP_LABELS.length - 1;
 const MAX_STEPS = 30;
 const CARD = "rounded-[20px] border border-border-default bg-white shadow-card";
@@ -278,9 +278,7 @@ function Editor({
   };
   const next = () => {
     setTried(true);
-    if (step === 0 && (problems.includes("title") || problems.includes("servings") || weightError))
-      return;
-    if (step === 1 && problems.includes("ingredients")) return;
+    if (step === 0 && (problems.length > 0 || weightError)) return;
     setTried(false);
     goTo(Math.min(LAST_STEP, step + 1));
   };
@@ -336,9 +334,8 @@ function Editor({
   };
   const save = () => {
     setTried(true);
-    if (problems.includes("title") || problems.includes("servings") || weightError) return goTo(0);
-    if (problems.includes("ingredients")) return goTo(1);
-    if (problems.length > 0 || !requireAccount("Saving recipes")) return;
+    if (problems.length > 0 || weightError) return goTo(0);
+    if (!requireAccount("Saving recipes")) return;
     clearDraft(draftKey);
     const saved = saveCustomRecipe({ ...draft, steps: stepsOf(draft).map((s) => s.trim()) });
     toast.success(editing ? `${saved.title} updated` : `${saved.title} saved`, {
@@ -381,14 +378,14 @@ function Editor({
         aria-label="Recipe progress"
         className="shrink-0 border-b border-border-divider bg-white px-4 py-2 md:px-8"
       >
-        <ol className="mx-auto grid max-w-5xl grid-cols-4 gap-1 md:gap-3">
+        <ol className="mx-auto grid max-w-5xl grid-cols-3 gap-1 md:gap-3">
           {STEP_LABELS.map((label, i) => (
             <li key={label}>
               <button
                 type="button"
                 disabled={i > reached}
                 aria-current={i === step ? "step" : undefined}
-                aria-label={`Step ${i + 1} of 4, ${label}`}
+                aria-label={`Step ${i + 1} of ${STEP_LABELS.length}, ${label}`}
                 onClick={() => goTo(i)}
                 className={cn(
                   "flex min-h-[52px] w-full flex-col items-stretch justify-center rounded-xl px-1.5 py-2 motion-safe:transition-colors",
@@ -455,9 +452,9 @@ function Editor({
             {step === 0 && (
               <>
                 <StepHeading
-                  eyebrow="Step 1 of 4"
+                  eyebrow="Step 1 of 3"
                   title="Recipe Details"
-                  subtitle="Name your recipe and tell us how many servings it makes. Add a photo if you like."
+                  subtitle="Name your recipe, choose servings, and add your ingredients. Add a photo if you like."
                 />
                 <section aria-label="Recipe" className={cn(CARD, "grid gap-5 p-4 sm:p-6 md:grid-cols-2")}>
                   <div className="md:col-span-2">
@@ -467,7 +464,6 @@ function Editor({
                       value={draft.title}
                       onChange={(v) => patch({ title: v })}
                       error={err("title")}
-                      placeholder="My everyday breakfast"
                     />
                   </div>
                   <AppTextField
@@ -489,23 +485,19 @@ function Editor({
                     hint="Used when logging by weight."
                   />
                 </section>
-              </>
-            )}
-
-            {step === 1 && (
-              <>
-                <StepHeading
-                  eyebrow="Step 2 of 4"
-                  title="Ingredients"
-                  subtitle="Search for ingredients or paste a list. Check the amount for each ingredient."
-                />
+                <div className="mt-4">
+                  <StepHeading
+                    title="Ingredients"
+                    subtitle="Search for ingredients or paste a list. Check the amount for each ingredient."
+                  />
+                </div>
                 <div
                   role="group"
                   aria-label="Per serving so far"
                   className="flex items-center gap-3 rounded-2xl bg-navy-soft p-4"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="onb-eyebrow">Per serving so far</p>
+                    <p className="text-xs type-button text-accent-ink">Per serving so far</p>
                     <p className="mt-1 text-[22px] leading-7 type-section-title text-brand-navy">
                       {draft.ingredients.length === 0
                         ? "Add a food to start"
@@ -519,23 +511,22 @@ function Editor({
                   )}
                 </div>
                 <section aria-labelledby="ingredients-heading" className={cn(CARD, "p-4 sm:p-6")}>
-                  <div className="flex items-baseline gap-2">
-                    <h2
+                  <div className="flex items-center gap-2">
+                    <h3
                       id="ingredients-heading"
                       className="flex-1 whitespace-nowrap text-onb-body type-section-title text-brand-navy"
                     >
                       Ingredients{" "}
-                      <span className="type-meta text-text-secondary">
-                        ({draft.ingredients.length})
-                      </span>
-                    </h2>
+                      <span>({draft.ingredients.length})</span>
+                    </h3>
                     <button
                       type="button"
                       aria-expanded={paste}
                       onClick={() => setPaste((v) => !v)}
-                      className="tap-44 relative text-[13px] type-button text-primary"
+                      className="flex min-h-11 items-center gap-2 rounded-xl border border-border-default px-3 text-sm type-button text-primary hover:bg-navy-soft"
                     >
-                      {paste ? "Close paste" : "Paste a recipe"}
+                      <Icon name="copy" size={16} color="currentColor" />
+                      {paste ? "Close paste" : "Paste ingredients"}
                     </button>
                   </div>
                   {paste && (
@@ -607,10 +598,10 @@ function Editor({
               </>
             )}
 
-            {step === 2 && (
+            {step === 1 && (
               <>
                 <StepHeading
-                  eyebrow="Step 3 of 4"
+                  eyebrow="Step 2 of 3"
                   title="Add Cooking Steps"
                   subtitle="Optional. One step per card. Add a time like “10 minutes” and the cook timer will pick it up."
                 />
@@ -693,10 +684,10 @@ function Editor({
               </>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <>
                 <StepHeading
-                  eyebrow="Step 4 of 4"
+                  eyebrow="Step 3 of 3"
                   title="Review and Save"
                   subtitle="Review the ingredients, serving size, and nutrition before saving."
                 />
@@ -827,7 +818,7 @@ function Editor({
                 </section>
                 <ReviewCard
                   title={`Ingredients (${draft.ingredients.length})`}
-                  onEdit={() => goTo(1)}
+                  onEdit={() => goTo(0)}
                 >
                   <ul>
                     {draft.ingredients.map((i) => (
@@ -843,7 +834,7 @@ function Editor({
                 </ReviewCard>
                 <ReviewCard
                   title={stepsOf(draft).length ? `Method (${stepsOf(draft).length})` : "Method"}
-                  onEdit={() => goTo(2)}
+                  onEdit={() => goTo(1)}
                   editLabel={stepsOf(draft).length ? "Edit" : "Add steps"}
                 >
                   {stepsOf(draft).length === 0 ? (
@@ -929,7 +920,7 @@ function Editor({
                         {draft.photo ? "Replace photo" : "Add a photo (optional)"}
                       </span>
                     }
-                    className="h-11 text-onb-body"
+                    className="h-14 text-onb-body"
                     onPress={() => fileRef.current?.click()}
                   />
                   {draft.photo && (
@@ -1026,7 +1017,7 @@ function Editor({
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:justify-start sm:gap-5">
                 <div className="min-w-0">
                   <p className="hidden text-sm type-section-title text-brand-navy sm:block">
-                    Step {step + 1} of 4
+                    Step {step + 1} of {STEP_LABELS.length}
                   </p>
                   <p role="status" className="text-xs type-meta text-text-secondary">
                     {draftStatus === "saved"
@@ -1076,9 +1067,16 @@ function StepHeading({
 }) {
   return (
     <div>
-      {eyebrow && <p className="onb-eyebrow mb-2">{eyebrow}</p>}
-      <h2 className="text-2xl leading-8 type-display text-brand-navy">{title}</h2>
-      <p className="mt-1 text-sm leading-[19px] text-text-primary">{subtitle}</p>
+      {eyebrow && <p className="mb-2 text-xs type-meta text-accent-ink">{eyebrow}</p>}
+      <h2
+        className={cn(
+          "type-display text-brand-navy",
+          eyebrow ? "text-[30px] leading-9" : "text-2xl leading-8",
+        )}
+      >
+        {title}
+      </h2>
+      <p className="mt-2 text-sm leading-[19px] text-text-primary">{subtitle}</p>
     </div>
   );
 }
@@ -1289,10 +1287,10 @@ function AddIngredient({ onAdd }: { onAdd: (i: RecipeIngredient, own?: boolean) 
   return (
     <div className="mt-4 border-t border-border-divider pt-4">
       <AppTextField
+        labelAbove
         label="Add an ingredient"
         value={q}
         onChange={setQ}
-        placeholder="Search, e.g. chicken breast"
       />
       {term && (
         <ul
