@@ -167,7 +167,10 @@ export function FoodCard({
         </ProductCardImage>
         <ProductCardContent className="border-t border-border-default/70 px-[14px] pb-[10px] pt-[11px]">
           <ProductCardTitle
-            className={cn("text-[15px] leading-[1.1] tracking-[-0.675px]", onSave && "pr-7")}
+            className={cn(
+              "text-[17px] font-semibold leading-[1.1] tracking-[-0.45px]",
+              onSave && "pr-7",
+            )}
           >
             {title}
           </ProductCardTitle>
@@ -181,13 +184,13 @@ export function FoodCard({
               {LIMITED_NOTE}
             </ProductCardSubtitle>
           )}
-          <div className="mt-auto flex items-center pt-2">
+          <div className="mt-1.5 flex items-center">
             {brand && (
               <span className="mr-[7px]">
                 <BrandMark restaurant={brand} initialFallback />
               </span>
             )}
-            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.5175px]">
+            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.5175px] tabular-nums">
               {meta}
             </ProductCardMetric>
             {pill && (
