@@ -145,7 +145,10 @@ export function ContentInsightsScreen() {
   const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.content.sources.${days}` });
   const recipeTotals = topRecipes.data?.totals;
   const hackTotals = topFastHacks.data?.totals;
-  const dishes = recipeTotals && hackTotals ? { views: recipeTotals.views + hackTotals.views, neverOpened: recipeTotals.neverOpened + hackTotals.neverOpened } : null;
+  const dishes =
+    recipeTotals && hackTotals
+      ? { views: recipeTotals.views + hackTotals.views, saves: recipeTotals.saves + hackTotals.saves, neverOpened: recipeTotals.neverOpened + hackTotals.neverOpened }
+      : null;
   const kinds =
     recipeTotals && hackTotals
       ? ([["Recipes", recipeTotals], ["Fast hacks", hackTotals]] as const).map(([label, t]) => ({
@@ -224,8 +227,9 @@ export function ContentInsightsScreen() {
 
       <section id="summary" aria-label="Content highlights" className="flex scroll-mt-4 flex-col gap-4">
         <ContentLeaders leaders={leaderData.leaders} restaurantReady={leaderData.restaurantReady} unavailable={!!leaderData.error} />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Dish opens" value={num(dishes?.views)} caption="Recipes and fast hacks in this view" />
+          <StatCard label="Dish saves" value={num(dishes?.saves)} caption="Save events, not unique people" />
           <StatCard label="Live items with no opens" value={num(dishes?.neverOpened)} caption={`Of ${live ?? "–"} published recipes and fast hacks`} />
           <StatCard label="No-result searches" value={percent(empty.data?.emptyRate)} change={pct(empty.data?.emptySearches)} caption="Share of all searches" />
         </div>
