@@ -239,6 +239,26 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   );
 }
 
+/** Active people split by whether they signed up inside this period or before it — new vs. returning,
+ * the two ways someone can be active, so they partition the active count like a real composition. */
+function AudienceMix({ newPeople, returning }: { newPeople: number; returning: number }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">New and returning active people</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Distinct people active in the period, split by signup inside or before it.</p>
+      <div className="mt-3">
+        <DonutWithLegend
+          centerLabel="people"
+          data={[
+            { label: "New in period", value: newPeople },
+            { label: "Returning", value: returning },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** Published recipes, Fast Hacks and restaurants as one composition ring, since they partition the
  * published set — more honest and compact than three unrelated meters. */
 function LibraryComposition({ published }: { published: { recipes: number; hacks: number; restaurants: number } }) {
@@ -269,7 +289,7 @@ function ContentWorkflow({ stats }: { stats: CatalogueStats | null }) {
   const rows = [
     { label: "Draft", count: stats?.drafts, to: ROUTES.adminCatalogue },
     { label: "In review", count: stats?.inReview, to: ROUTES.adminReview },
-    { label: "Ready to publish", count: stats?.approved, to: ROUTES.adminReview },
+    { label: "Ready to publish", count: stats?.approved, to: `${ROUTES.adminReview}?stage=publish` },
   ];
   return (
     <div className={cn(CARD, "flex flex-1 flex-col")}>
@@ -447,6 +467,12 @@ export function OverviewScreen() {
         </Panel>
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
+
+      {sm && (
+        <section className="grid gap-4 md:grid-cols-2">
+          <AudienceMix newPeople={sm.newPeople.value} returning={sm.returningPeople.value} />
+        </section>
+      )}
 
       <section aria-labelledby="library-heading" className="flex flex-col gap-3">
         <h2 id="library-heading" className="text-xl font-bold text-brand-navy">
