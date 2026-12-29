@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/lib/nav";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { BetaSignupButton } from "./BetaSignup";
 import { Brand } from "./Brand";
@@ -129,6 +130,10 @@ function useDockingLogo() {
 export function LandingHeader() {
   const [open, setOpen] = useState(false);
   const { ref: logoRef, ready, solid } = useDockingLogo();
+  // The opacity-0/pointer-events-none styling below is md:-and-up only; on phones these controls stay visible and
+  // focusable regardless of `solid`, so only drop them from the tab order when that breakpoint is actually hiding them.
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const hiddenHere = isDesktop && !solid;
   return (
     <header
       className={cn(
@@ -150,6 +155,8 @@ export function LandingHeader() {
             "inline-flex items-center gap-4 rounded-full bg-primary px-5 py-2.5 text-xs font-normal text-white transition-opacity hover:opacity-90 lg:px-8 lg:py-3.5 lg:text-sm",
             !solid && "md:pointer-events-none md:opacity-0",
           )}
+          tabIndex={hiddenHere ? -1 : undefined}
+          aria-hidden={hiddenHere || undefined}
         >
           Join the beta <span aria-hidden>↗</span>
         </BetaSignupButton>
@@ -163,6 +170,8 @@ export function LandingHeader() {
             "flex size-10 flex-col items-center justify-center gap-[5px]",
             !solid && "md:pointer-events-none md:opacity-0",
           )}
+          tabIndex={hiddenHere ? -1 : undefined}
+          aria-hidden={hiddenHere || undefined}
         >
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
           <span className="h-0.5 w-6 rounded bg-brand-navy" />
