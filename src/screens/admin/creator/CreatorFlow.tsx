@@ -532,7 +532,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
               Timing and difficulty · {[values.prepTimeMinutes && `${values.prepTimeMinutes} min`, difficulty].filter(Boolean).join(", ") || "Not set"}
             </Button>
           )}
-          {recipe && editable && (
+          {editable && (
             <Button variant="ghost" size="sm" onClick={() => setSheet("tags")}>
               Goal tags{rows(freeTags).length ? ` · ${rows(freeTags).length}` : ""}
             </Button>
