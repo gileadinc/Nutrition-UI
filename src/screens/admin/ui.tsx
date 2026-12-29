@@ -116,7 +116,7 @@ export function Segmented<T extends string>({
   label,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (v: T) => void;
   label: string;
 }) {
@@ -129,10 +129,11 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-md px-2.5 py-1",
+            "inline-flex items-center gap-1 rounded-md px-2.5 py-1",
             value === o.value ? "bg-white font-semibold text-text-primary shadow-sm" : "text-text-secondary",
           )}
         >
+          {o.icon && <Icon name={o.icon} size={13} />}
           {o.label}
         </button>
       ))}

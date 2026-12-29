@@ -390,8 +390,8 @@ export function StudioComposer({
                     label="Image type"
                     value={studio.kind}
                     options={[
-                      { value: "fast_hack", label: "Fast Hack" },
-                      { value: "recipe", label: "Recipe" },
+                      { value: "fast_hack", label: "Fast Hack", icon: "restaurant" },
+                      { value: "recipe", label: "Recipe", icon: "chefHat" },
                     ]}
                     onChange={(v) => {
                       if (!dish) set("kind", v);
