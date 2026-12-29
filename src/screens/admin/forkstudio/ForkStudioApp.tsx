@@ -14,7 +14,6 @@ import { Button } from "../primitives";
 import { ApiModelsModal } from "../studio/ApiModelsModal";
 import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
 import { LibraryView } from "../studio/LibraryView";
-import { RestaurantPrompts } from "../studio/RestaurantPrompts";
 import { PageHeader } from "../ui";
 import { updatedAt } from "../catalogue";
 import { CreateEntry } from "./CreateEntry";
@@ -45,7 +44,7 @@ function ForkStudio() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const data = useCards();
-  const [modal, setModal] = useState<"prompts" | "keys" | null>(null);
+  const [modal, setModal] = useState<"keys" | null>(null);
 
   const view = (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : null;
   const creating = params.get("create") !== null;
@@ -133,16 +132,11 @@ function ForkStudio() {
                   <Icon name={t.icon} size={15} /> {t.label}
                 </button>
               ))}
-              {/* Tools the design has no button for. */}
+              {/* Nutrition-II-only tools with no equivalent in the design: content quality checks and the
+                  restaurant/menu-item list (the design's Image Studio has its own "Restaurant prompts" entry). */}
               <details className="relative">
                 <summary className={cn(pill, "cursor-pointer select-none list-none")}>More</summary>
                 <div className="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-xl border border-border-default bg-white p-1 text-xs font-semibold text-brand-navy shadow-lg">
-                  <button type="button" onClick={() => setModal("prompts")} className={item}>
-                    <Icon name="sparkles" size={14} /> Restaurant prompts
-                  </button>
-                  <button type="button" onClick={() => setModal("keys")} className={item}>
-                    <Icon name="lock" size={14} /> API keys
-                  </button>
                   <button type="button" onClick={() => update({ view: "checks", for: null })} className={item}>
                     <Icon name="shield" size={14} /> Allergens &amp; steps
                   </button>
@@ -153,7 +147,11 @@ function ForkStudio() {
               </details>
             </>
           }
-        />
+        >
+          <Button variant="ghost" size="sm" icon="lock" onClick={() => setModal("keys")} className="mt-1 min-h-9 px-1 text-xs">
+            API keys
+          </Button>
+        </PageHeader>
         </>
       )}
 
@@ -190,7 +188,6 @@ function ForkStudio() {
       <ImageStudioDrawer open={view === "image-studio" && !waitingForSeed} onClose={closeTool} seed={seed} />
       <LibraryView open={view === "library"} onClose={closeTool} />
       <BulkRunnerView open={view === "bulk"} onClose={closeTool} />
-      {modal === "prompts" && <RestaurantPrompts onClose={() => setModal(null)} />}
       {modal === "keys" && <ApiModelsModal onClose={() => setModal(null)} />}
     </div>
   );
