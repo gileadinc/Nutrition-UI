@@ -168,7 +168,7 @@ export function StudioHistorySidebar({
             onClick={onNew}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"
           >
-            <Icon name="plusSign" size={16} /> New chat
+            <Icon name="plusSign" size={16} /> New Session
           </button>
           <label className="relative mt-4 block">
             <span className="sr-only">Search conversations</span>
@@ -183,7 +183,7 @@ export function StudioHistorySidebar({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search conversations"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              className="h-11 w-full rounded-xl border-2 border-brand-navy bg-white pl-9 pr-3 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             />
           </label>
         </div>
@@ -249,7 +249,8 @@ export function StudioHistorySidebar({
           )}
         </div>
         <p className="border-t border-slate-200 px-4 py-3 text-xs leading-relaxed text-slate-500">
-          Saved in this browser only. Image links may expire.
+          Saved in this browser only. Image links may expire. Unattached drafts can be resumed here without changing
+          another card.
         </p>
       </aside>
     </>

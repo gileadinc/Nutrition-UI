@@ -303,7 +303,7 @@ export function StudioComposer({
       <div
         className={cn(
           "space-y-2 rounded-[24px] border bg-white px-4 py-3 shadow-[var(--admin-shadow-raised)] transition-colors",
-          editing ? "border-accent-ink ring-2 ring-accent-ink/15" : "border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10",
+          editing ? "border-accent-ink ring-2 ring-accent-ink/15" : "border-border-default focus-within:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/10",
         )}
       >
         {editing && selected && (
