@@ -139,30 +139,31 @@ export function CreateEntry({
             </p>
             {matches.length > 0 && (
               <ul aria-label="Matching templates" className="grid max-h-80 min-w-0 gap-2 overflow-y-auto rounded-xl p-0.5 sm:grid-cols-2">
-                {matches.map((result) => (
-                  <li className="min-w-0" key={result.id}>
-                    <button
-                      type="button"
-                      aria-label={`Use ${result.title} as a template`}
-                      onClick={() => ("source" in result ? onTemplate(result.source) : onStarter(result.starter))}
-                      className={cn("flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-brand-navy", FOCUS)}
-                    >
-                      {result.image && (
-                        // eslint-disable-next-line @next/next/no-img-element -- small thumbnail of an arbitrary hosted URL
-                        <img src={result.image} alt="" loading="lazy" width="44" height="44" className="size-11 shrink-0 rounded-lg bg-white object-contain" />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm font-semibold text-brand-navy">{result.title}</span>
-                        <span className="mt-0.5 block break-words text-xs text-text-secondary">
-                          {kindLabel(result.kind)}
-                          {result.location ? ` · ${result.location}` : ""}
-                          {"starter" in result ? " · Quick template" : " · Published"}
+                {matches.map((result) => {
+                  const subtitle = `${kindLabel(result.kind)}${result.location ? ` · ${result.location}` : ""}${"starter" in result ? " · Quick template" : " · Published"}`;
+                  return (
+                    <li className="min-w-0" key={result.id}>
+                      <button
+                        type="button"
+                        aria-label={`Use ${result.title} as a template`}
+                        onClick={() => ("source" in result ? onTemplate(result.source) : onStarter(result.starter))}
+                        className={cn("flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-brand-navy", FOCUS)}
+                      >
+                        {result.image && (
+                          // eslint-disable-next-line @next/next/no-img-element -- small thumbnail of an arbitrary hosted URL
+                          <img src={result.image} alt="" loading="lazy" width="44" height="44" className="size-11 shrink-0 rounded-lg bg-white object-contain" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
+                          <span className="mt-0.5 line-clamp-2 break-words text-xs text-text-secondary" title={subtitle}>
+                            {subtitle}
+                          </span>
                         </span>
-                      </span>
-                      <Icon name="chevronRight" size={16} className="shrink-0 text-brand-navy" />
-                    </button>
-                  </li>
-                ))}
+                        <Icon name="chevronRight" size={16} className="shrink-0 text-brand-navy" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
@@ -206,9 +207,9 @@ export function CreateEntry({
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
               <img src={t.img} alt="" loading="lazy" width="640" height="640" className="h-24 w-full object-contain sm:h-28" />
-              <span className="min-w-0 px-1 pb-1 pt-2">
-                <span className="block break-words text-xs font-semibold leading-snug text-brand-navy sm:text-sm">{t.title}</span>
-                <span className="mt-0.5 block text-[11px] font-medium text-text-secondary">{t.chain || "Home Recipe"}</span>
+              <span className="w-full min-w-0 px-1 pb-1 pt-2">
+                <span className="block truncate text-xs font-semibold leading-snug text-brand-navy sm:text-sm" title={t.title}>{t.title}</span>
+                <span className="mt-0.5 line-clamp-2 break-words text-[11px] font-medium text-text-secondary" title={t.chain || "Home Recipe"}>{t.chain || "Home Recipe"}</span>
               </span>
             </button>
           ))}

@@ -69,8 +69,8 @@ export function FoodCardPreview({
         <RestaurantLogo name={hack ? place : "Recipe"} logoUrl={logoUrl} kind={kind} />
       </div>
       <div>
-        <h3 className="text-[18px] font-bold leading-tight tracking-tight text-brand-navy">{title || "Untitled dish"}</h3>
-        {description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-text-secondary">{description}</p>}
+        <h3 className="truncate text-[18px] font-bold leading-tight tracking-tight text-brand-navy" title={title || "Untitled dish"}>{title || "Untitled dish"}</h3>
+        {description && <p className="mt-1 line-clamp-2 break-words text-[11.5px] leading-relaxed text-text-secondary" title={description}>{description}</p>}
       </div>
       {nutritionPending ? (
         <p role="status" className="rounded-lg border border-border-default bg-[var(--admin-icon-well)] p-3 text-sm text-text-secondary">
