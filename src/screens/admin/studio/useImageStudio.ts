@@ -574,6 +574,23 @@ export function useImageStudio({
     [selected, selectedTurn, generating, settings.mode, dish, runChat, runEdit],
   );
 
+  /** The ready option right before the selected one's turn, for "Restore previous image". */
+  const previousOption = useMemo(() => {
+    if (!selectedTurn) return null;
+    const turnIndex = turns.findIndex((t) => t.id === selectedTurn.id);
+    for (let i = turnIndex - 1; i >= 0; i--) {
+      const ready = turns[i].options.find((o) => o.state === "ready" && o.src);
+      if (ready) return ready;
+    }
+    return null;
+  }, [turns, selectedTurn]);
+
+  /** Selects the photo from just before the current edit, so a change can be undone without retyping it. */
+  const restorePrevious = useCallback(() => {
+    if (!previousOption || generating) return;
+    select(previousOption.id, true);
+  }, [previousOption, generating, select]);
+
   /* ---------- the composer's submit ---------- */
 
   const submit = useCallback(() => {
@@ -744,6 +761,8 @@ export function useImageStudio({
     setBranchFrom,
     submit,
     refine,
+    previousOption,
+    restorePrevious,
     retry,
     stopWaiting,
     reset,

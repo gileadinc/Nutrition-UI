@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode, useState } from "react";
+import { useEffect, useId, useRef, type ReactNode, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
 import { useReducedMotion } from "@/lib/hooks";
@@ -248,44 +248,6 @@ export function Caption({
   );
 }
 
-function WhyNote({ why }: { why: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <span
-      className="relative inline-flex md:hidden"
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
-      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-    >
-      <button
-        type="button"
-        aria-label="Why we ask"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-11 w-9 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-navy"
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-[26px] items-center justify-center rounded-full",
-            open ? "bg-primary text-white" : "bg-navy-soft text-primary",
-          )}
-        >
-          <Icon name="info" size={14} color="currentColor" />
-        </span>
-      </button>
-      {open && (
-        <span
-          role="note"
-          className="absolute right-0 top-full z-30 block w-[min(320px,calc(100vw-40px))] rounded-xl border border-border-default bg-white p-3.5 text-left"
-        >
-          <span className="block text-sm type-section-title text-primary">Why we ask</span>
-          <span className="mt-1 block text-sm leading-5 text-text-secondary">{why}</span>
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function Heading({
   title,
   eyebrow,
@@ -311,7 +273,11 @@ export function Heading({
       {(eyebrow || (compact && why)) && (
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           {eyebrow && <p className="onb-eyebrow">{eyebrow}</p>}
-          {compact && why && <WhyNote key={why} why={why} />}
+          {compact && why && (
+            <span className="md:hidden">
+              <NotePopover key={why} label="Why we ask" message={why} />
+            </span>
+          )}
         </div>
       )}
       <h1
@@ -448,6 +414,107 @@ export function Reassurance({ children, icon = "lock" }: { children: ReactNode; 
       </span>
       <span>{children}</span>
     </p>
+  );
+}
+
+/**
+ * Tap-to-open "Why we ask" card, anchored to its trigger. Used on narrow
+ * screens in place of the `<details>` disclosure (forkthis-web `NotePopover`).
+ */
+export function NotePopover({
+  label,
+  icon = "info",
+  message,
+  action,
+  align = "end",
+}: {
+  /** The control's edge the card lines up with. */
+  align?: "start" | "end";
+  label: string;
+  icon?: IconName;
+  message: string;
+  action?: { label: string; onPress: () => void };
+}) {
+  const [open, setOpen] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const id = useId();
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    const fit = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 40);
+      const desiredLeft = align === "end" ? rect.right - width : rect.left;
+      setOffset(Math.max(20, Math.min(window.innerWidth - width - 20, desiredLeft)) - desiredLeft);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", fit);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open, align]);
+  return (
+    <span ref={rootRef} className="relative inline-flex">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={open ? `Hide ${label[0]?.toLowerCase()}${label.slice(1)}` : label}
+        onClick={() => setOpen(!open)}
+        className="flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-[26px] items-center justify-center rounded-full transition-colors",
+            open ? "bg-primary text-white" : "bg-navy-soft text-primary",
+          )}
+        >
+          <Icon name={icon} size={14} color="currentColor" />
+        </span>
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="note"
+          style={{ transform: `translateX(${offset}px)` }}
+          className={cn(
+            "absolute top-[calc(100%-4px)] z-30 block w-[min(320px,calc(100vw-40px))] rounded-xl border border-border-default bg-white p-3.5 text-left",
+            align === "end" ? "right-0" : "left-0",
+          )}
+        >
+          <span className="block text-[0.875rem] type-section-title text-primary">{label}</span>
+          <span className="mt-1 block text-[0.875rem] leading-5 text-text-secondary">{message}</span>
+          {action && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                action.onPress();
+              }}
+              className="flex min-h-11 items-center text-[0.875rem] type-section-title text-primary underline underline-offset-2"
+            >
+              {action.label}
+            </button>
+          )}
+        </span>
+      )}
+    </span>
   );
 }
 

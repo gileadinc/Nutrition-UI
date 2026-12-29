@@ -37,7 +37,7 @@ export function StudioComposer({
   seedImage?: string;
   onAddRestaurant: () => void;
 }) {
-  const { settings, set, text, setText, editing, selected, clarification, generating, presets, config, modelKey, dish, submit } = studio;
+  const { settings, set, text, setText, editing, selected, clarification, generating, presets, config, modelKey, dish, submit, previousOption, restorePrevious } = studio;
   const area = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -370,6 +370,18 @@ export function StudioComposer({
                     {chip}
                   </button>
                 ))}
+                {previousOption && (
+                  <button
+                    type="button"
+                    title="Restore previous image"
+                    aria-label="Restore previous image"
+                    disabled={generating}
+                    onClick={restorePrevious}
+                    className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-accent-soft disabled:opacity-40"
+                  >
+                    <Icon name="refresh" size={13} /> Restore previous
+                  </button>
+                )}
               </div>
             ) : (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

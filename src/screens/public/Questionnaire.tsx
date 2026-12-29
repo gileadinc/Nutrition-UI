@@ -17,6 +17,7 @@ import {
   ExampleHint,
   Heading,
   Message,
+  NotePopover,
   Progress,
   Reassurance,
   ResultLayout,
@@ -1209,11 +1210,14 @@ function Flow() {
           <p id={`${uid}-dob-label`} className="sr-only">
             Date of birth
           </p>
-          <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-1">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p className="text-sm type-meta text-text-secondary">
               Enter your date of birth (MM/DD/YYYY).
             </p>
-            <details id={`${uid}-dob-help`} className="text-sm text-text-secondary">
+            <span className="md:hidden">
+              <NotePopover label="Why we ask" message={copy.why} />
+            </span>
+            <details id={`${uid}-dob-help`} className="text-sm text-text-secondary max-md:hidden">
               <summary className="inline-flex min-h-5 cursor-pointer items-center gap-1.5 rounded-md type-button text-brand-navy marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
                 <Icon name="info" size={15} color="currentColor" /> Why we ask
               </summary>
