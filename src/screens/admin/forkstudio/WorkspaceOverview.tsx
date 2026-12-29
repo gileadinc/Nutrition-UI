@@ -48,7 +48,7 @@ const Tile = ({ label, value, caption, icon, dot }: { label: string; value: numb
   <div className="flex h-full items-center justify-between gap-2 rounded-2xl border border-border-default bg-white p-4">
     <div className="min-w-0">
       <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-        {dot && <span aria-hidden className="size-2 rounded-full bg-teal-action" />}
+        {dot && <span aria-hidden className="size-2 rounded-full bg-brand-navy" />}
         {label}
       </div>
       <div className="mt-0.5 text-2xl font-bold tabular-nums text-brand-navy">{value}</div>
@@ -211,14 +211,14 @@ export function WorkspaceOverview({
         <Tile label="Avg Calories" value={stats.avgCalories} caption={`kcal per recorded dish · ${stats.withCalories} with data`} icon="fire" />
         <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards with data`} icon="dumbbell" />
         <button type="button" onClick={onOpenLibrary} className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <Tile label="Library Assets" value={library.images.length} caption="Open Library →" icon="folder" />
+          <Tile label="Library Assets" value={library.images.length} caption="Open Library →" icon="bookmark" />
         </button>
       </div>
 
       <section aria-label="Content library" className="overflow-hidden rounded-2xl border border-border-default bg-white">
         <div className="flex flex-wrap items-center gap-3 border-b border-border-default px-5 py-3.5">
           <h2 className="inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
-            <span aria-hidden className="size-2 rounded-full bg-teal-action" />
+            <span aria-hidden className="size-2 rounded-full bg-brand-navy" />
             Food cards
           </h2>
           <details className="relative">
@@ -255,7 +255,7 @@ export function WorkspaceOverview({
               placeholder="Search dishes…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={cn(FIELD, "h-10 min-w-0 flex-1 sm:w-60 sm:flex-none")}
+              className={cn(FIELD, "h-11 min-w-0 flex-1 rounded-2xl border-text-secondary sm:w-60 sm:flex-none")}
             />
             <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-full bg-[var(--admin-icon-well)] p-0.5">
               {(["table", "cards"] as const).map((v) => (

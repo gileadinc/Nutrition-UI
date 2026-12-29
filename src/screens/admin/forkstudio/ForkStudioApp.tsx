@@ -35,7 +35,7 @@ export function ForkStudioApp() {
 const TOOLBAR: { view: View; label: string; icon: IconName }[] = [
   { view: "image-studio", label: "Image Studio", icon: "camera" },
   { view: "bulk", label: "Bulk Upload", icon: "folderAdd" },
-  { view: "library", label: "Library", icon: "folder" },
+  { view: "library", label: "Library", icon: "bookmark" },
 ];
 
 const kindParam = (v: string | null): "all" | "recipes" | "fast-hacks" => (v === "recipes" || v === "fast-hacks" ? v : "all");
@@ -120,6 +120,7 @@ function ForkStudio() {
             Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
           </Link>
         </nav>
+        <div className="border-b border-border-default pb-5">
         <PageHeader
           title="Content"
           actions={
@@ -143,15 +144,16 @@ function ForkStudio() {
                   <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={item}>
                     <Icon name="restaurant" size={14} /> Restaurants &amp; menu items
                   </Link>
+                  <button type="button" onClick={() => setModal("keys")} className={item}>
+                    <Icon name="lock" size={14} /> API keys
+                  </button>
                 </div>
               </details>
             </>
           }
         >
-          <Button variant="ghost" size="sm" icon="lock" onClick={() => setModal("keys")} className="mt-1 min-h-9 px-1 text-xs">
-            API keys
-          </Button>
         </PageHeader>
+        </div>
         </>
       )}
 
