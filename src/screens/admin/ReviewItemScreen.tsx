@@ -92,6 +92,31 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
     }
   }
 
+  async function publishNow() {
+    setBusy(true);
+    try {
+      await adminApi.publish(type.kind, item.id, { status: "PUBLISHED" });
+      toast.success(`${name} is live`);
+      navigate(ROUTES.adminReview);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  async function reopen() {
+    setBusy(true);
+    try {
+      await adminApi.publish(type.kind, item.id, { status: "IN_REVIEW" });
+      toast.success(`${name} reopened for review`);
+      cat.refetch();
+      setBusy(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
   const sections = [
     { id: "summary", label: "Summary", ok: true, note: "" },
     ...(has("calories") ? [{ id: "nutrition", label: "Nutrition", ok: !macros?.off, note: macros?.off ? "Macros off" : "" }] : []),
@@ -129,13 +154,51 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
             </button>
           </span>
         )}
-        <Button size="sm" className="max-sm:ml-auto" disabled={status === "APPROVED"} loading={busy} onClick={() => void decide("APPROVED")}>
-          Approve
-        </Button>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(true)}>
-          Reject
-        </Button>
+        {status === "APPROVED" ? (
+          <>
+            <Button size="sm" className="max-sm:ml-auto" disabled={missing.length > 0} loading={busy} onClick={() => void publishNow()}>
+              Publish
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reopen()}>
+              Reopen for review
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" className="max-sm:ml-auto" disabled={status === "PUBLISHED"} loading={busy} onClick={() => void decide("APPROVED")}>
+              Approve
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(true)}>
+              Reject
+            </Button>
+          </>
+        )}
       </div>
+
+      <section aria-label="Content workflow" className="rounded-xl border border-border-default bg-white p-3 sm:p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Content workflow</p>
+        <ol className="mt-2 grid grid-cols-3 gap-2 text-[12px] sm:text-[13px]">
+          {[
+            { label: "Create", done: status !== "DRAFT", current: status === "DRAFT" },
+            { label: "Review", done: status === "APPROVED" || status === "PUBLISHED", current: status === "IN_REVIEW" },
+            { label: "Publish", done: status === "PUBLISHED", current: status === "APPROVED" },
+          ].map((step, index) => (
+            <li
+              key={step.label}
+              aria-current={step.current ? "step" : undefined}
+              className={cn(
+                "flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 font-semibold",
+                step.current ? "bg-accent-soft text-accent-ink" : step.done ? "bg-background-warm text-brand-navy" : "text-text-secondary",
+              )}
+            >
+              <span className="grid size-5 shrink-0 place-items-center rounded-full border border-current text-[11px]">
+                {step.done ? "✓" : index + 1}
+              </span>
+              <span>{step.label}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       {rejecting && (
         <div className="relative z-20 -mt-3 md:-mt-5 md:h-0">
