@@ -15,7 +15,7 @@ import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights"
 import { largestDrop } from "./analytics/highlightMetrics";
 import { useContentLeaders } from "./analytics/useContentLeaders";
 import { useAdminDashboard } from "./liveAnalytics";
-import { DonutWithLegend, StatCard } from "./ui";
+import { CHART_COLORS, DonutWithLegend, StatCard } from "./ui";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -204,8 +204,8 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   ];
   return (
     <div className={cn(CARD, "flex flex-col")}>
-      <p className="text-[15px] type-display text-brand-navy">What is in the app</p>
-      <p className="mt-0.5 text-[11px] text-text-secondary">Everything in the catalogue, whatever its status.</p>
+      <p className="text-[15px] type-display text-brand-navy">Everything in the catalogue</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Every recipe, fast hack and restaurant, whatever its status.</p>
       {error ? (
         <div role="alert" className="mt-4 text-xs text-error-ink">
           {error}{" "}
@@ -235,6 +235,33 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
       <Link to={ROUTES.adminCatalogue} className="mt-auto pt-4 text-xs type-button text-brand-navy">
         Open the catalogue →
       </Link>
+    </div>
+  );
+}
+
+/** The signup-to-save funnel as bars, each sized against the first step so the drop-off reads as a
+ * shrinking shape rather than a table of percentages. */
+function FunnelBars({ steps }: { steps: { label: string; count: number; rateFromStart: number }[] }) {
+  if (!steps.length) return null;
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">From signing up to saving a dish</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Share of people who signed up; each stage counts people with the prior activity.</p>
+      <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0,1fr))` }}>
+        {steps.map((s, i) => (
+          <div key={s.label} className="flex flex-col items-center gap-2">
+            <p className="text-sm font-bold tabular-nums text-brand-navy">{s.count}</p>
+            <p className="text-[11px] tabular-nums text-text-secondary">{Math.round(s.rateFromStart)}%</p>
+            <div className="flex h-24 w-full items-end">
+              <div
+                className="w-full rounded-t-md"
+                style={{ height: `${Math.max(4, s.rateFromStart)}%`, background: CHART_COLORS[i % CHART_COLORS.length] }}
+              />
+            </div>
+            <p className="text-center text-[11px] leading-snug text-text-secondary">{s.label}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -468,9 +495,10 @@ export function OverviewScreen() {
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
 
-      {sm && (
+      {(sm || funnel.data) && (
         <section className="grid gap-4 md:grid-cols-2">
-          <AudienceMix newPeople={sm.newPeople.value} returning={sm.returningPeople.value} />
+          {sm && <AudienceMix newPeople={sm.newPeople.value} returning={sm.returningPeople.value} />}
+          {funnel.data && <FunnelBars steps={funnel.data.steps} />}
         </section>
       )}
 
