@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { AppTextField } from "@/components/TextField";
+import { AppSelect, AppTextField } from "@/components/TextField";
 import { SheetFrame } from "@/components/Track/LogSheet";
 import { CenteredShell, StatePanel } from "@/components";
 import { useNavigate, useParams, useSearchParams } from "@/lib/nav";
@@ -1192,18 +1192,18 @@ function IngredientRow({
         <label htmlFor={unitId} className="sr-only">
           Unit for {i.name}
         </label>
-        <select
+        <AppSelect
           id={unitId}
           value={units.includes(i.unit) ? i.unit : units[0]}
-          onChange={(e) => onChange({ ...i, unit: e.target.value as IngredientUnit })}
-          className="panel h-12 w-full px-3 text-sm text-text-primary outline-none hover:border-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15"
+          onValueChange={(v) => onChange({ ...i, unit: v as IngredientUnit })}
+          className="h-12 px-3 text-sm focus-visible:ring-[3px] focus-visible:ring-focus/15"
         >
           {units.map((u) => (
             <option key={u} value={u}>
               {UNIT_LABEL[u]}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </div>
       {source === "none" && (
         <div className="mt-2">

@@ -9,6 +9,7 @@ import { fitFor, fitsToday } from "@/lib/nutrition";
 import { useDayBudget, useFastHacks, useRecipes } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { SheetFrame } from "./LogSheet";
+import { AppSelect } from "@/components/TextField";
 
 interface Pick {
   key: string;
@@ -180,20 +181,21 @@ function IdeasDialog({ picks, onClose }: { picks: Pick[]; onClose: () => void })
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-[13px] type-meta text-text-secondary">
+        <span className="flex items-center gap-2 text-[13px] type-meta text-text-secondary">
           Sort
-          <select
+          <AppSelect
+            aria-label="Sort"
             value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            className="tap-44 relative h-10 rounded-full border border-border-default bg-white px-3 text-[13px] text-text-primary"
+            onValueChange={(v) => setSort(v as Sort)}
+            className="tap-44 h-10 rounded-full px-3 text-[13px]"
           >
             {SORT.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
               </option>
             ))}
-          </select>
-        </label>
+          </AppSelect>
+        </span>
       </div>
 
       {shown.length === 0 ? (
