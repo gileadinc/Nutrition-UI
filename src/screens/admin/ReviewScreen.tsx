@@ -168,6 +168,14 @@ export function ReviewScreen() {
 
   return (
     <div className="flex flex-col gap-5">
+      <nav aria-label="Content sections" className="inline-flex w-fit gap-1 rounded-2xl border border-border-default bg-[var(--admin-icon-well)] p-1 text-sm font-semibold">
+        <Link to={ROUTES.adminCatalogue} className="rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
+          Content library
+        </Link>
+        <span aria-current="page" className="rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">
+          Review{reviewQueue.length ? <span className="ml-2 text-xs">{reviewQueue.length}</span> : null}
+        </span>
+      </nav>
       <PageHeader
         title="Review"
         subtitle="Review submitted items, then complete publishing checks."
