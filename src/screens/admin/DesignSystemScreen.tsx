@@ -32,6 +32,7 @@ const SWATCHES: [string, string][] = [
   ["Secondary text", "--color-text-secondary"],
   ["Surface", "--color-brand-cream"],
   ["Page", "--color-brand-warm-gray"],
+  ["Brand accent", "--color-accent"],
   ["Success", "--color-positive-ink"],
   ["Warning", "--color-accent-ink"],
   ["Error", "--color-error-ink"],
