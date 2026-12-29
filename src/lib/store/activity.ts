@@ -28,6 +28,10 @@ const KEY = "forkthis.activity";
 const EMPTY: ActivityEntry[] = [];
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; value: ActivityEntry[] } = { raw: null, value: EMPTY };
+/** The in-flight server create for a just-added entry, keyed by its local id, so `remove` can
+ * wait for it instead of racing it: deleting before the id exists server-side would silently
+ * leave the workout there, reappearing on the next load. */
+const pendingCreates = new Map<string, Promise<Workout>>();
 
 const isEntry = (x: unknown): x is ActivityEntry => {
   const e = x as ActivityEntry;
@@ -143,10 +147,15 @@ export function useActivity() {
     };
     write([...list, entry]);
     if (isSignedIn()) {
-      background(async () => {
-        const created = await fitnessApi.createWorkout(toServer(entry));
-        write(read().map((e) => (e.id === entry.id ? { ...e, remoteId: created.workoutId } : e)));
+      const created = fitnessApi.createWorkout(toServer(entry)).then((result) => {
+        write(read().map((e) => (e.id === entry.id ? { ...e, remoteId: result.workoutId } : e)));
+        return result;
       });
+      pendingCreates.set(entry.id, created);
+      created.finally(() => {
+        if (pendingCreates.get(entry.id) === created) pendingCreates.delete(entry.id);
+      });
+      background(() => created);
     }
     return entry;
   }, []);
@@ -154,7 +163,16 @@ export function useActivity() {
   const remove = useCallback((id: string) => {
     const gone = read().find((e) => e.id === id);
     write(read().filter((e) => e.id !== id));
-    if (gone?.remoteId) background(() => fitnessApi.deleteWorkout(gone.remoteId!));
+    const pending = pendingCreates.get(id);
+    pendingCreates.delete(id);
+    background(async () => {
+      // Undoing right after logging is the common case: the matching create may still be in
+      // flight. Deleting before it resolves server-side would leave the workout there, so wait
+      // for its id instead of racing it.
+      const created = pending ? await pending.catch(() => undefined) : undefined;
+      const remoteId = gone?.remoteId ?? created?.workoutId;
+      if (remoteId) await fitnessApi.deleteWorkout(remoteId);
+    });
   }, []);
 
   return {
