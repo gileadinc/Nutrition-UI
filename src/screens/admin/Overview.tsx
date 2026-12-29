@@ -9,7 +9,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AnalyticsFilters, ChangeText, Loaded, num, Panel, pct, percent, useRange } from "./analyticsUi";
+import { AnalyticsFilters, ChangeText, Loaded, num, Panel, pct, percent, sourceLabel, useRange } from "./analyticsUi";
 import { TrendChart } from "./analyticsSections";
 import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
@@ -286,6 +286,18 @@ function AudienceMix({ newPeople, returning }: { newPeople: number; returning: n
   );
 }
 
+function TrafficSources({ items }: { items: { source: string; visits: number }[] }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">Where visits begin</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Recorded traffic sources for visits in the selected period.</p>
+      <div className="mt-3">
+        <DonutWithLegend centerLabel="visits" data={items.map((i) => ({ label: sourceLabel(i.source), value: i.visits }))} />
+      </div>
+    </div>
+  );
+}
+
 /** Published recipes, Fast Hacks and restaurants as one composition ring, since they partition the
  * published set — more honest and compact than three unrelated meters. */
 function LibraryComposition({ published }: { published: { recipes: number; hacks: number; restaurants: number } }) {
@@ -345,6 +357,7 @@ export function OverviewScreen() {
   const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.overview.daily.${days}` });
   const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days], { cacheKey: `admin.overview.empty.${days}` });
   const funnel = useApiResource(() => analytics.peopleFunnel({ days }), [days], { cacheKey: `admin.people.funnel.${days}` });
+  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.overview.sources.${days}` });
   const dashboard = useAdminDashboard();
   const stats = catalogue.data;
   const leaderData = useContentLeaders(days, stats?.hackRestaurants ?? null);
@@ -461,7 +474,7 @@ export function OverviewScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="[&_div]:mt-0">
-            <AnalyticsFilters periodFirst days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
+            <AnalyticsFilters periodFirst days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, sources, dashboard, ...leaderData.resources]} />
           </div>
         </div>
       </div>
@@ -495,10 +508,16 @@ export function OverviewScreen() {
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
 
-      {(sm || funnel.data) && (
+      {funnel.data && (
+        <section className="grid gap-4">
+          <FunnelBars steps={funnel.data.steps} />
+        </section>
+      )}
+
+      {(sm || (sources.data && sources.data.items.length > 0)) && (
         <section className="grid gap-4 md:grid-cols-2">
           {sm && <AudienceMix newPeople={sm.newPeople.value} returning={sm.returningPeople.value} />}
-          {funnel.data && <FunnelBars steps={funnel.data.steps} />}
+          {sources.data && sources.data.items.length > 0 && <TrafficSources items={sources.data.items} />}
         </section>
       )}
 
