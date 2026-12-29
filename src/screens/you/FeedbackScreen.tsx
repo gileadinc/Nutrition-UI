@@ -4,6 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { PrimaryButton } from "@/components/Button";
+import { AppTextField } from "@/components/TextField";
 import { ProfileLayout } from "@/components/Track/ProfileParts";
 import { SUPPORT_EMAIL } from "@/screens/public/PublicPageFrame";
 import { ApiError, feedbackApi, getErrorMessage, type FeedbackCategory } from "@/lib/api";
@@ -296,26 +297,26 @@ export function FeedbackScreen() {
                 You can contact me about this feedback.
               </label>
               {consent && (
-                <label className="mt-2 block text-xs type-meta text-text-secondary">
-                  Contact email
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:outline-2 focus:outline-offset-2 focus:outline-focus"
-                  />
-                </label>
+                <AppTextField
+                  label="Contact email"
+                  labelAbove
+                  className="mt-2"
+                  type="email"
+                  value={email}
+                  onChange={setEmail}
+                  autoComplete="email"
+                />
               )}
               {consent && (
-                <label className="mt-2 block text-xs type-meta text-text-secondary">
-                  Phone (optional)
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-xl border border-border-default bg-white px-4 text-base text-text-primary focus:outline-2 focus:outline-offset-2 focus:outline-focus"
-                  />
-                </label>
+                <AppTextField
+                  label="Phone (optional)"
+                  labelAbove
+                  className="mt-2"
+                  type="tel"
+                  value={phone}
+                  onChange={setPhone}
+                  autoComplete="tel"
+                />
               )}
             </div>
           )}
