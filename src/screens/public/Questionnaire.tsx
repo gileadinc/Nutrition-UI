@@ -3,7 +3,13 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { PrimaryButton } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
-import { GoalCards, OptionRadioGroup, type GoalChoice } from "@/components/Onboarding/OptionGroup";
+import {
+  GoalCards,
+  OptionRadioGroup,
+  QuizOptionContent,
+  quizOptionClass,
+  type GoalChoice,
+} from "@/components/Onboarding/OptionGroup";
 import {
   D,
   DateField,
@@ -1438,7 +1444,8 @@ function Flow() {
 
       {step === "activity" && (
         <OptionRadioGroup
-          className={cn(D.control, "[&_button]:min-h-[110px]")}
+          quiz
+          className={D.control}
           labelledBy={headingId}
           describedBy={whyId}
           options={ACTIVITY_KEYS.filter((k) => k !== "extremelyActive" || activity === k).map(
@@ -1461,7 +1468,7 @@ function Flow() {
             role="group"
             aria-labelledby={headingId}
             aria-describedby={whyId}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-2.5"
           >
             {HEALTH.map((o) => {
               const on = health.includes(o.value);
@@ -1480,24 +1487,9 @@ function Flow() {
                           : [...cur.filter((h) => h !== "none" && h !== "private"), o.value],
                     )
                   }
-                  className={cn(
-                    "flex min-h-[92px] items-center justify-between rounded-2xl border border-border-default px-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                    on ? "bg-onboarding-choice" : "bg-white hover:bg-navy-soft",
-                  )}
+                  className={quizOptionClass(on)}
                 >
-                  <span>
-                    <span className="block text-base type-item-title text-text-primary">
-                      {o.title}
-                    </span>
-                    {o.subtitle && (
-                      <span className="mt-1 block text-sm text-text-secondary">{o.subtitle}</span>
-                    )}
-                  </span>
-                  <Icon
-                    name={o.icon}
-                    size={25}
-                    color={on ? "var(--color-brand-navy)" : "var(--color-navy-300)"}
-                  />
+                  <QuizOptionContent title={o.title} subtitle={o.subtitle} icon={o.icon} on={on} />
                 </button>
               );
             })}

@@ -104,6 +104,58 @@ export interface RadioOption<T extends string> {
   glyph?: ReactNode;
 }
 
+/** Shared treatment for the two consecutive icon-choice quiz pages (activity, health context). */
+export const quizOptionClass = (on: boolean) =>
+  cn(
+    "relative flex min-h-[76px] w-full scroll-mb-28 items-center gap-4 rounded-2xl border px-5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus md:px-6 lg:scroll-mb-0",
+    on ? "border-selected bg-onboarding-choice" : "border-border-default bg-surface-card hover:border-brand-navy",
+  );
+
+export function QuizOptionContent({
+  title,
+  subtitle,
+  icon,
+  glyph,
+  on,
+  titleId,
+  subtitleId,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: IconName;
+  glyph?: ReactNode;
+  on: boolean;
+  titleId?: string;
+  subtitleId?: string;
+}) {
+  return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span
+          id={titleId}
+          className="block text-[1.0625rem] type-item-title leading-[1.375rem] tracking-[-0.2px] text-text-primary"
+        >
+          {title}
+        </span>
+        {subtitle && (
+          <span id={subtitleId} className="mt-1 block text-[0.8125rem] leading-[1.125rem] type-meta text-text-secondary">
+            {subtitle}
+          </span>
+        )}
+      </span>
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center text-text-secondary">
+        {on ? (
+          <span className="flex size-7 items-center justify-center rounded-full bg-selected text-white">
+            <Icon name="tick" size={17} color="currentColor" />
+          </span>
+        ) : (
+          (glyph ?? <Icon name={icon} size={28} color="currentColor" />)
+        )}
+      </span>
+    </>
+  );
+}
+
 const KEYS: Record<string, number | "first" | "last"> = {
   ArrowDown: 1,
   ArrowRight: 1,
@@ -122,9 +174,12 @@ export function OptionRadioGroup<T extends string>({
   describedBy,
   className,
   settings,
+  quiz,
 }: {
   /** Account settings rows: leading icon tile and a tick mark. */
   settings?: boolean;
+  /** Compact quiz-card treatment shared by the activity and health-context steps. */
+  quiz?: boolean;
   options: RadioOption<T>[];
   value: T | null;
   onChange: (next: T) => void;
@@ -159,10 +214,35 @@ export function OptionRadioGroup<T extends string>({
         nodes[next].focus();
         pick(options[next].value);
       }}
-      className={cn("flex flex-col gap-3", className)}
+      className={cn("flex flex-col", quiz ? "gap-2.5" : "gap-3", className)}
     >
       {options.map((o, i) => {
         const on = o.value === value;
+        if (quiz) {
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-labelledby={`${uid}-${i}-title`}
+              aria-describedby={`${uid}-${i}-subtitle`}
+              tabIndex={o.value === tabbable ? 0 : -1}
+              onClick={() => pick(o.value)}
+              className={quizOptionClass(on)}
+            >
+              <QuizOptionContent
+                title={o.title}
+                subtitle={o.subtitle}
+                icon={o.icon}
+                glyph={o.glyph}
+                on={on}
+                titleId={`${uid}-${i}-title`}
+                subtitleId={`${uid}-${i}-subtitle`}
+              />
+            </button>
+          );
+        }
         return (
           <button
             key={o.value}
