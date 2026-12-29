@@ -13,6 +13,7 @@ export interface AppTextFieldProps {
   error?: string | null;
   hint?: string;
   autoComplete?: string;
+  autoCapitalize?: "off" | "none" | "on" | "sentences" | "words" | "characters";
   className?: string;
   /** `next` is what takes focus when this field loses it. */
   onFocusChange?: (focused: boolean, next: EventTarget | null) => void;
@@ -32,6 +33,7 @@ export function AppTextField({
   error,
   hint,
   autoComplete,
+  autoCapitalize,
   className,
   onFocusChange,
   underline,
@@ -44,6 +46,7 @@ export function AppTextField({
   const [focused, setFocused] = useState(false);
   const isPassword = type === "password";
   const inputType = isPassword && revealed ? "text" : type;
+  const inputMode = type === "number" ? "decimal" : undefined;
   const raised = focused || value.length > 0;
   const describedBy = error ? errorId : hint ? hintId : undefined;
 
@@ -59,10 +62,11 @@ export function AppTextField({
         <input
           id={id}
           type={type}
-          inputMode={type === "number" ? "decimal" : undefined}
+          inputMode={inputMode}
           value={value}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
@@ -107,10 +111,12 @@ export function AppTextField({
       >
         <input
           id={id}
-          type={inputType}
+          type={inputType === "number" ? "text" : inputType}
+          inputMode={inputMode}
           value={value}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onFocus={() => {

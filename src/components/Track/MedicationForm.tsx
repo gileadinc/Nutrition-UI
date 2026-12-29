@@ -2,8 +2,9 @@
 
 /** Register a medication in three answers: what, how much, when (forkthis-web `MedicationForm`). */
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { AppTextField } from "@/components/TextField";
 import { useMedications, useRequireAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
@@ -31,9 +32,6 @@ const joinDose = (amount: string, unit: DoseUnit) =>
     ? `${amount} ${unit}${Number(amount) === 1 ? "" : "s"}`
     : `${amount}${unit}`;
 
-export const HEADING = "mb-2.5 block text-[0.9375rem] type-item-title leading-[19px] text-text-primary";
-const FIELD =
-  "block h-14 w-full rounded-2xl border border-border-default bg-white px-4 text-base type-body text-text-primary placeholder:text-text-neutral-500 focus:border-primary focus:outline-1 focus:outline-primary";
 export function ChipRail({
   label,
   options,
@@ -74,7 +72,6 @@ export function MedicationForm({
   onAdded: (name: string, dose: string, when: string, another: boolean) => void;
   className?: string;
 }) {
-  const id = useId();
   const requireAccount = useRequireAccount();
   const { meds, reminders, add } = useMedications();
   const [name, setName] = useState("");
@@ -122,17 +119,14 @@ export function MedicationForm({
         void submit();
       }}
     >
-      <label htmlFor={`${id}-name`} className={HEADING}>
-        What are you taking?
-      </label>
-      <input
-        id={`${id}-name`}
+      <AppTextField
+        label="What are you taking?"
+        labelAbove
         value={name}
-        onChange={(e) => rename(e.target.value)}
+        onChange={rename}
         placeholder="Medication or supplement"
         autoCapitalize="words"
         autoComplete="off"
-        className={FIELD}
       />
       <ChipRail
         label="Common medications"
@@ -140,17 +134,15 @@ export function MedicationForm({
         value={name}
         onPick={rename}
       />
-      <label htmlFor={`${id}-amount`} className={cn(HEADING, "mt-[22px]")}>
-        How much?
-      </label>
-      <input
-        id={`${id}-amount`}
+      <AppTextField
+        label="How much?"
+        labelAbove
+        className="mt-[22px]"
         value={amount}
-        onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+        onChange={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
         placeholder="Amount, e.g. 500"
-        inputMode="decimal"
+        type="number"
         autoComplete="off"
-        className={FIELD}
       />
       <ChipRail
         label="Unit"
