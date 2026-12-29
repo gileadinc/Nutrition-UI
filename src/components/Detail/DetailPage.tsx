@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon, type IconName } from "@/components/Icon";
 import { POSITIVE } from "@/components/styles";
+import { AssistantMark } from "@/components/Melo/AssistantMark";
+import { meloActions, useMeloContext } from "@/lib/melo";
 import { Link, useNavigate } from "@/lib/nav";
 import { fitsToday, type Fit } from "@/lib/nutrition";
 import { useIsDesktop } from "@/lib/hooks/useMedia";
@@ -221,9 +223,9 @@ export function DetailPage({
           <div
             ref={hero}
             className={cn(
-              "relative aspect-[4/3] overflow-hidden rounded-3xl border border-border-divider bg-white md:aspect-[5/4]",
+              "relative aspect-[4/3] overflow-hidden rounded-3xl border border-border-divider bg-white md:aspect-[5/4] md:max-h-[340px]",
               hasSections &&
-                "max-md:-mx-5 max-md:-mt-14 max-md:aspect-auto max-md:h-[45dvh] max-md:rounded-none max-md:border-0",
+                "max-md:-mx-5 max-md:-mt-14 max-md:aspect-auto max-md:h-[min(34dvh,260px)] max-md:rounded-none max-md:border-0",
             )}
           >
             <AppImage
@@ -231,7 +233,8 @@ export function DetailPage({
               alt=""
               priority
               sizes="(min-width: 768px) 45vw, 100vw"
-              className="size-full object-cover"
+              // Catalogue photos have no art-directed crop, so every edge is kept.
+              className="size-full object-contain max-md:px-6 max-md:pb-7 max-md:pt-12"
             />
             {hasSections && (
               <>
@@ -560,17 +563,6 @@ export function CounterScript({
               </div>
             </div>
             <div className="mt-3 flex items-center gap-3">
-              <div aria-hidden className="flex flex-1 gap-1">
-                {lines.map((l, i) => (
-                  <span
-                    key={`${i}-${l}`}
-                    className={cn(
-                      "h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none",
-                      said.includes(i) ? "bg-primary" : "bg-white",
-                    )}
-                  />
-                ))}
-              </div>
               <p
                 aria-live="polite"
                 className="shrink-0 text-[12px] type-meta tabular-nums text-text-secondary"
@@ -786,67 +778,47 @@ export function WhyItWorks({
   );
 }
 
-/** Small card for the "Similar" grid. */
-export function SimilarCard({
-  image,
-  title,
-  subtitle,
-  calories,
-  protein,
-  tag,
-  fits,
-  to,
-}: {
-  image: string;
-  title: string;
-  subtitle?: string;
-  calories: number;
-  protein: number;
-  tag?: string;
-  fits?: boolean;
-  to: string;
-}) {
+/** The dish's goal tags as quiet chips. */
+export function TagsSection({ tags }: { tags: string[] }) {
+  const list = [...new Set(tags.map((t) => t.replace(/[_-]+/g, " ").toLowerCase()))];
+  if (list.length === 0) return null;
   return (
-    <Link
-      to={to}
-      className="panel group flex h-full flex-col overflow-hidden transition-colors hover:border-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-    >
-      <span className="relative block aspect-[4/3] w-full overflow-hidden bg-white">
-        <AppImage
-          src={image}
-          alt=""
-          sizes="(min-width: 1024px) 220px, 45vw"
-          className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
-        />
-        {tag && (
-          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-white px-2.5 py-0.5 text-onb-meta type-meta text-brand-navy">
+    <section aria-label="Tags" className="flex flex-col gap-3 border-t border-border-divider pt-5">
+      <h2 className="text-onb-body type-section-title text-brand-navy">Tags</h2>
+      <ul className="flex flex-wrap gap-2">
+        {list.map((tag) => (
+          <li key={tag} className="rounded-full bg-navy-soft px-3 py-1 text-sm text-brand-navy">
             {tag}
-          </span>
-        )}
-        {fits && (
-          <span
-            className={cn(
-              "absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-onb-meta type-meta",
-              POSITIVE,
-            )}
-          >
-            Fits today
-          </span>
-        )}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 p-3">
-        <span className="line-clamp-2 min-h-10 text-onb-body type-item-title text-text-primary">
-          {title}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The card that opens ForkThis! with this dish as the question. */
+export function AskAssistantCard({ subject }: { subject: string }) {
+  const ctx = useMeloContext();
+  const prompt = `How does ${subject} fit my goals?`;
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => {
+        meloActions.open();
+        meloActions.send(prompt, ctx.get());
+      }}
+      className="panel flex w-full items-center gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      <AssistantMark size={40} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.8125rem] type-item-title text-text-primary">
+          Ask about {subject}
         </span>
-        {subtitle && (
-          <span className="truncate text-onb-meta type-meta text-text-secondary">{subtitle}</span>
-        )}
-        <span className="mt-1.5 flex flex-col gap-0.5 text-onb-meta tabular-nums">
-          <span className="type-row-figure text-brand-navy">{calories} kcal</span>
-          <span className="type-meta text-text-secondary">{protein} g protein</span>
-        </span>
+        <span className="block text-[0.8125rem] type-meta text-text-secondary">{prompt}</span>
       </span>
-    </Link>
+      <Icon name="chevronRight" size={16} color="var(--color-text-secondary)" />
+    </button>
   );
 }
 

@@ -29,7 +29,7 @@ export const FIELD =
  * colour-vision-deficiency separation (a fifth slot fails that check — see CHART_OTHER).
  * Matches forkthis-admin-developer-handoff's src/theme/tokens.ts CHART_PALETTE.
  */
-export const CHART_COLORS = ["#b94708", "#131f38", "#6c9ad6", "#f0a468"];
+export const CHART_COLORS = ["#ff7a00", "#1b3a6b", "#5d89c6", "#b94708"];
 /** Residual bucket for anything past the four identity hues: neutral, always labelled "Other". */
 export const CHART_OTHER = "#8a8f98";
 

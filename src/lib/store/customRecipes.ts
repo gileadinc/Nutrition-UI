@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
+  collectionsApi,
   customRecipesApi,
   fitnessApi,
   savedItemsApi,
@@ -18,6 +19,7 @@ import {
   type ServerCustomRecipe,
 } from "@/lib/api";
 import { patchSavedItemsCache } from "@/lib/hooks/useSavedItems";
+import { refreshCollections } from "./collections";
 import { toCustomRecipeIngredient, type IngredientResult } from "@/lib/api/endpoints/nutrition";
 import { background, isSignedIn, pullOnce } from "./serverSync";
 
@@ -161,8 +163,8 @@ export const FOODS: Food[] = [
   f("honey", "Honey", 304, 0.3, 82, 0),
 ];
 
-// Weight units convert through grams; volume units convert through milliliters (water-density
-// approximation, same as the rest of the editor's weight-based nutrition math).
+// Weight units convert through grams; volume units convert through milliliters as water, except
+// the kitchen measures of the dry and dense foods in CUP_GRAMS.
 const UNIT_G: Record<Exclude<IngredientUnit, "piece">, number> = {
   g: 1,
   kg: 1000,
@@ -178,6 +180,25 @@ const UNIT_G: Record<Exclude<IngredientUnit, "piece">, number> = {
   quart: 946.353,
   gallon: 3785.41,
 };
+
+/** Typical grams in one cup. The first match wins, so the more specific names come first. */
+const CUP_GRAMS: [RegExp, number][] = [
+  [/peanut butter|almond butter/, 258],
+  [/\bmilk\b|yogh?urt/, 244],
+  [/protein powder|\bwhey\b/, 110],
+  [/flour/, 120],
+  [/\boats?\b|oatmeal/, 90],
+  [/cooked.*rice|rice.*cooked/, 160],
+  [/\brice\b/, 185],
+  [/sugar/, 200],
+  [/honey|syrup/, 330],
+  [/\boil\b/, 218],
+  [/\bbutter\b/, 227],
+  [/almonds?\b|walnuts?|cashews?|\bnuts\b/, 140],
+  [/cheese/, 113],
+  [/spinach|lettuce|\bkale\b/, 30],
+];
+const KITCHEN: Partial<Record<IngredientUnit, true>> = { cup: true, tbsp: true, tsp: true };
 
 export const UNIT_LABEL: Record<IngredientUnit, string> = {
   g: "grams",
@@ -290,13 +311,31 @@ export const newIngredient = (food: Food | null, name: string): RecipeIngredient
 });
 
 /** "200 g chicken breast" -> ingredient. One per line. */
+const FRACTIONS: Record<string, number> = {
+  "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3,
+  "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875, "⅕": 0.2,
+};
+const round2 = (n: number) => String(Math.round(n * 100) / 100);
+
+/** A leading "⅓", "1½", "1 1/2" or "6," written as a plain number the reader below understands. */
+function plainAmounts(line: string): string {
+  return line
+    .replace(/^(\d+)?\s*([¼½¾⅓⅔⅛⅜⅝⅞⅕])/, (_, whole, part) =>
+      `${round2(Number(whole ?? 0) + FRACTIONS[part])} `,
+    )
+    .replace(/^(\d+)\s+(\d+)\s*\/\s*([1-9]\d*)/, (_, w, a, b) => round2(Number(w) + a / b))
+    .replace(/^(\d+)\s*\/\s*([1-9]\d*)/, (_, a, b) => round2(a / b))
+    .replace(/^(\d+(?:\.\d+)?)\s*,\s*/, "$1 ")
+    .replace(/\s+/g, " ");
+}
+
 export function parseIngredients(text: string): RecipeIngredient[] {
   const out: RecipeIngredient[] = [];
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim().replace(/^[-*•]\s*/, "");
+    const line = plainAmounts(raw.trim().replace(/^[-*•]\s*/, ""));
     if (!line) continue;
     const m =
-      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(kilograms?|kg|milligrams?|mg|grams?|g|pounds?|lbs?|ounces?|oz|gallons?|gal|quarts?|qt|pints?|pt|liters?|litres?|l|milliliters?|millilitres?|ml|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
+      /^(\d+(?:\.\d+)?|\d+\s*\/\s*\d+)\s*(kilograms?|kg|milligrams?|mg|grams?|g|pounds?|lbs?|ounces?|oz|gallons?|gal|quarts?|qt|pints?|pt|liters?|litres?|l|milliliters?|millilitres?|ml|cups?|tablespoons?|tbsp|teaspoons?|tsp|pieces?|slices?|scoops?)?\.?\s+(?:of\s+)?(.+)$/i.exec(
         line,
       );
     const qty = m
@@ -347,15 +386,34 @@ export function parseIngredients(text: string): RecipeIngredient[] {
           .split(" ")
           .every((w) => name.toLowerCase().includes(w.replace(/[^a-z]/g, ""))),
       ) ?? null;
-    const ing = newIngredient(food, name);
+    // A bare count ("3 cherries") is pieces; a food with no piece weight can't be counted that way.
+    const counted = qty !== null && (u ? unit === "piece" : true);
+    const match = counted && food && !food.pieceG ? null : food;
+    const ing = newIngredient(match, name);
     out.push({
       ...ing,
-      name: food ? food.name : name,
+      name: match ? match.name : name,
       quantity: qty,
-      unit: m && u ? unit : food?.pieceG ? "piece" : "g",
+      unit: u ? unit : counted || match?.pieceG ? "piece" : "g",
     });
   }
   return out;
+}
+
+/** Recipes saved before amounts were read still carry them in the name ("⅓ cup keto flour"). */
+export function fillAmounts(list: RecipeIngredient[]): RecipeIngredient[] {
+  return list.map((i) => {
+    if (i.quantity !== null) return i;
+    const [read] = parseIngredients(i.name);
+    if (!read || read.quantity === null) return i;
+    return {
+      ...i,
+      name: read.name,
+      quantity: read.quantity,
+      unit: read.unit,
+      refId: i.refId ?? read.refId,
+    };
+  });
 }
 
 /* ----------------------------------------------------------------- maths */
@@ -367,7 +425,9 @@ export function gramsOf(i: RecipeIngredient): number | null {
   if (i.quantity === null) return null;
   const food = foodById(i.refId);
   if (i.unit === "piece") return food?.pieceG ? i.quantity * food.pieceG : null;
-  return i.quantity * UNIT_G[i.unit];
+  const name = i.name.toLowerCase();
+  const cup = KITCHEN[i.unit] ? CUP_GRAMS.find(([re]) => re.test(name))?.[1] : undefined;
+  return i.quantity * UNIT_G[i.unit] * (cup ? cup / UNIT_G.cup : 1);
 }
 
 /** Nutrition for one ingredient: what the person typed, else an estimate, else none. */
@@ -664,6 +724,26 @@ async function pull() {
     next.push({ ...r, remoteId: created.recipeId, ...reviewFields(created) });
   }
   write(next);
+  void fileOlder(server.map((s) => ({ id: s.recipeId, title: s.name })));
+}
+
+const FILED_KEY = "forkthis.customFiled";
+
+/**
+ * File the recipes made before the collection existed. Each is done once on this device, so one
+ * the person later takes out stays out.
+ */
+async function fileOlder(recipes: { id: string; title: string }[]) {
+  try {
+    const filed = new Set<string>(JSON.parse(window.localStorage.getItem(FILED_KEY) ?? "[]"));
+    for (const r of recipes) {
+      if (filed.has(r.id) || !(await saveAsSavedItem(r.id, r.title))) continue;
+      filed.add(r.id);
+      window.localStorage.setItem(FILED_KEY, JSON.stringify([...filed]));
+    }
+  } catch {
+    // Storage is unavailable; leave the older recipes as they are.
+  }
 }
 
 /** On sign-out: drop recipes that belong to the account (they're on the server). */
@@ -695,13 +775,46 @@ async function syncToServer(id: string): Promise<string> {
   return created.recipeId;
 }
 
-/** Best-effort: save a newly created custom recipe to the account's saved items. Never throws. */
-async function saveAsSavedItem(recipeId: string, title: string): Promise<void> {
+/** Best-effort: save a custom recipe to the account and file it. Never throws; true when filed. */
+async function saveAsSavedItem(recipeId: string, title: string): Promise<boolean> {
   try {
-    const saved = await savedItemsApi.saveItem({ itemType: "recipe", itemId: recipeId, title });
+    const saved = await savedItemsApi
+      .saveItem({ itemType: "recipe", itemId: recipeId, title })
+      .catch(async (err) => {
+        // It may be saved already.
+        const { items } = await savedItemsApi.listSavedItems({ itemType: "recipe", limit: 100 });
+        const found = items.find((i) => i.itemId === recipeId);
+        if (!found) throw err;
+        return found;
+      });
     patchSavedItemsCache((list) => [saved, ...list.filter((i) => i.itemId !== recipeId)]);
+    await fileAsCustom(saved.savedItemId);
+    return true;
   } catch {
     // Not fatal: the recipe still exists and syncs normally. The person can still heart it by hand.
+    return false;
+  }
+}
+
+/** The saved collection every recipe of your own is filed under. */
+export const CUSTOM_COLLECTION = "Custom Food Hack";
+let customCollection: Promise<string> | null = null;
+
+/** Find or make that collection (once, even for two saves at a time) and add the item to it. */
+async function fileAsCustom(savedItemId: string): Promise<void> {
+  customCollection ??= (async () => {
+    const { items } = await collectionsApi.listCollections({ limit: 100 });
+    const found = items.find((c) => c.name.toLowerCase() === CUSTOM_COLLECTION.toLowerCase());
+    return (found ?? (await collectionsApi.createCollection({ name: CUSTOM_COLLECTION })))
+      .collectionId;
+  })();
+  try {
+    const item = await collectionsApi.addToCollection(await customCollection, savedItemId);
+    patchSavedItemsCache((list) => list.map((i) => (i.savedItemId === savedItemId ? item : i)));
+    refreshCollections();
+  } finally {
+    // Looked up again next time: the person may rename or delete it, or sign into another account.
+    customCollection = null;
   }
 }
 

@@ -25,7 +25,7 @@ const tone = (fill: string, accent: string, ink = accent): LogCardTone => ({
 
 export const LOG_CARD_COLORS = {
   calories: tone(COLORS.orange100, COLORS.accent, COLORS.accentInk),
-  carbs: tone(COLORS.orange50, COLORS.accent, COLORS.accentInk),
+  carbs: tone(COLORS.orange100, COLORS.accent, COLORS.accentInk),
   macros: tone(COLORS.navy50, COLORS.navy500),
   water: tone(COLORS.waterSoft, COLORS.waterGraphic, COLORS.water),
   limits: tone(COLORS.surfaceCard, COLORS.navy500),
@@ -33,7 +33,7 @@ export const LOG_CARD_COLORS = {
   sugar: tone(COLORS.orange50, COLORS.accent, COLORS.accentInk),
   sodium: tone(COLORS.navy50, COLORS.navy400),
   activity: tone(COLORS.metricTealSoft, COLORS.metricTeal),
-  body: tone(COLORS.navy50, COLORS.navy700),
+  body: tone(COLORS.navy100, COLORS.navy700),
   sleep: tone(COLORS.navy50, COLORS.navy400),
   medication: tone(COLORS.navy100, COLORS.navy600),
 } as const satisfies Record<string, LogCardTone>

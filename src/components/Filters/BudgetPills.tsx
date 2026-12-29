@@ -123,7 +123,15 @@ export interface FitFilter {
   onChange: (active: boolean) => void;
 }
 
-export function FitsTodayPill({ filter, className }: { filter: FitFilter; className?: string }) {
+export function FitsTodayPill({
+  filter,
+  className,
+  label = "Fits today",
+}: {
+  filter: FitFilter;
+  className?: string;
+  label?: string;
+}) {
   return (
     <button
       type="button"
@@ -138,10 +146,12 @@ export function FitsTodayPill({ filter, className }: { filter: FitFilter; classN
       )}
     >
       <Icon name="target" size={16} color="currentColor" />
-      Fits today{" "}
-      <span aria-hidden className="font-semibold tabular-nums">
-        {filter.count}
-      </span>
+      {label}
+      {label === "Fits today" && (
+        <span aria-hidden className="font-semibold tabular-nums">
+          {filter.count}
+        </span>
+      )}
     </button>
   );
 }
@@ -209,28 +219,27 @@ export function BudgetPills({ trailing, fitFilter }: { trailing?: ReactNode; fit
   const desktop = useIsDesktop();
   const { budget } = useDayBudget();
 
-  if (!budget.personalised && !desktop) {
-    return (
-      <div className="mt-1 flex min-h-11 items-center gap-2">
-        <Link
-          to="/questionnaire?step=dob"
-          className="flex min-h-11 min-w-0 flex-1 items-center text-[0.8125rem] type-section-title leading-4 text-primary focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          Set your goal to see what fits
-        </Link>
-        {trailing}
-      </div>
-    );
-  }
+  // One quiet goal action.
   if (!budget.personalised) {
     return (
-      <Link
-        to="/questionnaire?step=dob"
-        className="tap-44 relative mt-3 inline-flex h-11 items-center gap-2 rounded-full border border-dashed border-border-default px-4 text-[0.8125rem] type-button text-text-secondary transition-colors hover:border-brand-navy hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      <section
+        aria-label="Personalise your meal choices"
+        className="mt-1 flex min-w-0 flex-wrap items-center gap-2 md:mt-1.5"
       >
-        <Icon name="plusSign" size={15} color="currentColor" />
-        Set your goal to see what fits
-      </Link>
+        <Link
+          to="/questionnaire?step=dob"
+          aria-label="Set your goal to see what fits"
+          className="tap-44 relative flex min-h-11 min-w-fit flex-1 items-center gap-1.5 rounded-lg text-[0.8125rem] type-button text-primary hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <Icon name="target" size={16} color="currentColor" />
+          <span className="whitespace-nowrap">Set your goal</span>
+          <Icon name="chevronRight" size={13} color="currentColor" />
+          <span className="ml-1 hidden min-w-0 text-xs type-meta text-text-secondary md:inline">
+            See what fits today.
+          </span>
+        </Link>
+        {!desktop && trailing}
+      </section>
     );
   }
 

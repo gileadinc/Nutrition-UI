@@ -30,12 +30,11 @@ import {
   CatalogueHeader,
   CatalogueTopBlock,
   DiscoverSection,
-  HackBrowse,
   MEAL_LABEL,
   MealCategoryRail,
   RestaurantsNearYou,
+  CardGrid,
   ResultsGrid,
-  WideHackBrowse,
   usePhoneView,
   type DiscoverItem,
   type MealCategory,
@@ -277,7 +276,7 @@ export function FastHacksScreen() {
     : "Remove a filter or pick another meal to see more options.";
 
   return (
-    <PageContainer className="max-w-[1728px] max-md:pt-2">
+    <PageContainer className="max-w-[1728px] max-md:pt-2 md:pt-4 lg:pt-5">
       <CatalogueTopBlock fitFilter={fitFilter} trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
         <CatalogueHeader
           title="HackThis!"
@@ -300,7 +299,7 @@ export function FastHacksScreen() {
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">
-        <DiscoverSection label="All results" className="mt-4 max-md:mt-0 max-md:pb-0 max-md:pt-5">
+        <DiscoverSection label="All results" className="mt-1 pt-2 max-md:mt-0 max-md:pb-0">
           {results.length === 0 ? (
             <EmptyState
               icon="database"
@@ -308,18 +307,10 @@ export function FastHacksScreen() {
               body={hint}
               action={{ label: "Clear filters", onPress: clearAll }}
             />
-          ) : desktop && browsing ? (
-            <WideHackBrowse items={items} place={place} personalised={personalised} />
           ) : desktop ? (
             <ResultsGrid items={items} label="Hack results" personalised={personalised} />
           ) : (
-            <HackBrowse
-              items={items}
-              browsing={browsing}
-              personalised={personalised}
-              view={phoneView}
-              place={place}
-            />
+            <CardGrid items={items} personalised={personalised} label="Hack results" view={phoneView} />
           )}
           {sparse && (
             <div

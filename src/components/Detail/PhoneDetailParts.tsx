@@ -68,23 +68,38 @@ export function MacroBento({
   unit: "order" | "serving";
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  /** Null = not known, so it is left out rather than shown as 0. */
+  carbs: number | null;
+  fat: number | null;
   note?: ReactNode;
   goals?: MacroGoals;
 }) {
   const { budget } = useDayBudget();
-  const share = macroPercents(protein, carbs, fat);
+  const share = macroPercents(protein, carbs ?? 0, fat ?? 0);
+  const complete = carbs !== null && fat !== null;
   const calorieGoal = budget.personalised ? budget.calories.goal : 0;
   const caption = goals ? (goals.own ? "of your daily goal" : "of a typical day") : "of macro calories";
-  const macros = (["Protein", "Carbs", "Fat"] as const).map((name) => {
+  const macros = (["Protein", "Carbs", "Fat"] as const).flatMap((name) => {
     const key = name.toLowerCase() as "protein" | "carbs" | "fat";
     const grams = { protein, carbs, fat }[key];
+    if (grams === null) return [];
     const goal = goals?.[key] ?? 0;
-    return { name, grams, percent: goals ? (goal > 0 ? Math.round((grams * 100) / goal) : 0) : share[key] };
+    // A share of the macro calories means nothing with one of the three missing.
+    const percent = goals
+      ? goal > 0
+        ? Math.round((grams * 100) / goal)
+        : 0
+      : complete
+        ? share[key]
+        : null;
+    return [{ name, grams, percent }];
   });
   const label = `Nutrition per ${unit}: ${measure(calories, "kcal")}. ${macros
-    .map((m) => `${m.name} ${m.grams} grams, ${m.percent} percent ${caption}`)
+    .map((m) =>
+      m.percent === null
+        ? `${m.name} ${m.grams} grams`
+        : `${m.name} ${m.grams} grams, ${m.percent} percent ${caption}`,
+    )
     .join(". ")}.`;
 
   return (
@@ -128,10 +143,12 @@ export function MacroBento({
                 {m.name}
               </p>
               <p className="text-xl type-section-title tabular-nums text-brand-navy">{m.grams}g</p>
-              <p className="text-[11px] type-meta leading-4 text-text-secondary">
-                <strong className="block text-xs type-item-title text-brand-navy">{m.percent}%</strong>
-                {caption}
-              </p>
+              {m.percent !== null && (
+                <p className="text-[11px] type-meta leading-4 text-text-secondary">
+                  <strong className="block text-xs type-item-title text-brand-navy">{m.percent}%</strong>
+                  {caption}
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -446,15 +463,16 @@ export function NutritionList({
 }: {
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
 }) {
-  const shares = macroPercents(protein, carbs, fat);
+  const shares = macroPercents(protein, carbs ?? 0, fat ?? 0);
+  const complete = carbs !== null && fat !== null;
   const rows: [string, string, number | null][] = [
     ["Calories", `${measure(calories, "kcal")}`, null],
-    ["Protein", `${measure(protein, "g")}`, shares.protein],
-    ["Carbohydrates", `${measure(carbs, "g")}`, shares.carbs],
-    ["Fat", `${measure(fat, "g")}`, shares.fat],
+    ["Protein", `${measure(protein, "g")}`, complete ? shares.protein : null],
+    ["Carbohydrates", carbs === null ? "Not listed" : measure(carbs, "g"), complete ? shares.carbs : null],
+    ["Fat", fat === null ? "Not listed" : measure(fat, "g"), complete ? shares.fat : null],
   ];
   return (
     <section data-testid="recipe-full-nutrition" className="flex flex-col">
@@ -478,9 +496,11 @@ export function NutritionList({
           </div>
         ))}
       </dl>
-      <p className="detail-meta mt-1.5 text-[0.75rem] text-text-secondary">
-        Percentages are each one’s share of the calories.
-      </p>
+      {complete && (
+        <p className="detail-meta mt-1.5 text-[0.75rem] text-text-secondary">
+          Percentages are each one’s share of the calories.
+        </p>
+      )}
     </section>
   );
 }

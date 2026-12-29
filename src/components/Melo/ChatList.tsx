@@ -101,23 +101,27 @@ export function MeloChatList({
       ) : (
         groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
-            <h2 className="px-1 text-xs type-section-title text-text-secondary">{g.label}</h2>
-            <ul className="mt-1 flex flex-col">
+            <h2 className="px-2 text-xs type-item-title text-text-secondary">{g.label}</h2>
+            <ul className="mt-2 flex flex-col gap-1">
               {g.entries.map((c) => {
                 const active = c.id === activeId;
-                const sub = dense ? "" : preview(c);
+                const sub = preview(c);
                 return (
                   <li
                     key={c.id}
                     className={cn(
-                      "group/row relative flex items-center rounded-[14px] transition-colors",
-                      active ? "bg-icon-well" : "hover:bg-icon-well",
+                      "group/row relative flex items-center rounded-xl border transition-colors motion-reduce:transition-none",
+                      active
+                        ? "border-accent-ink/25 bg-accent-soft"
+                        : dense
+                          ? "border-transparent hover:bg-white"
+                          : "border-transparent hover:bg-navy-soft",
                     )}
                   >
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-indicator"
+                        className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-indicator"
                       />
                     )}
                     <button
@@ -126,24 +130,28 @@ export function MeloChatList({
                       onClick={() => onOpen(c.id)}
                       aria-current={active ? "true" : undefined}
                       className={cn(
-                        "flex w-full min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2.5 pl-3 pr-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-                        dense ? "min-h-11" : "min-h-[60px]",
+                        "flex w-full min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3.5 pr-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                        dense ? "min-h-[60px]" : "min-h-[72px]",
                       )}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate text-[14px] type-item-title text-text-primary">
-                            {c.title}
-                          </span>
-                          <span className="shrink-0 text-[11px] type-meta text-text-neutral-500">
-                            {relativeTime(c.updatedAt, now)}
-                          </span>
+                        <span
+                          className={cn(
+                            "block break-words text-[14px] type-item-title leading-5",
+                            dense && "line-clamp-2",
+                            active ? "text-brand-navy" : "text-text-primary",
+                          )}
+                        >
+                          {c.title}
                         </span>
                         {sub && (
-                          <span className="mt-0.5 block truncate text-[13px] type-meta leading-5 text-text-secondary">
+                          <span className="mt-1 block truncate text-[13px] type-meta leading-5 text-text-secondary">
                             {sub}
                           </span>
                         )}
+                        <span className="mt-1 block text-[12px] type-meta text-text-secondary">
+                          {relativeTime(c.updatedAt, now)}
+                        </span>
                       </span>
                     </button>
                     <button

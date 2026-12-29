@@ -137,6 +137,7 @@ export function FoodCard({
   }
   return (
     <ProductCard
+      foodSurface
       className={cn(
         layout === "rail" &&
           "h-[314px] w-[252px] shrink-0 [--image-h:214px] md:h-auto md:w-auto md:[--image-h:224px]",
@@ -153,6 +154,7 @@ export function FoodCard({
           src={image || fallbackFoodImage(title)}
           sizes="(min-width: 1280px) 22rem, (min-width: 768px) 20rem, 252px"
           className="h-[var(--image-h)]"
+          fade
         >
           {leadingBadge && (
             <ProductCardBadge className="border border-text-primary/[0.08] bg-white text-text-primary">
@@ -165,10 +167,10 @@ export function FoodCard({
             </ProductCardBadge>
           )}
         </ProductCardImage>
-        <ProductCardContent className="border-t border-border-default/70 px-[14px] pb-[10px] pt-[11px]">
+        <ProductCardContent foodSurface className="px-[14px] pb-[10px] pt-[11px]">
           <ProductCardTitle
             className={cn(
-              "text-[17px] font-semibold leading-[1.1] tracking-[-0.45px]",
+              "food-card-title type-display text-[1.0625rem] leading-[1.1] tracking-[-0.45px]",
               onSave && "pr-7",
             )}
           >
@@ -190,7 +192,7 @@ export function FoodCard({
                 <BrandMark restaurant={brand} initialFallback />
               </span>
             )}
-            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.5175px] tabular-nums">
+            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.2px] text-text-secondary tabular-nums">
               {meta}
             </ProductCardMetric>
             {pill && (

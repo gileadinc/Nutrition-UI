@@ -4,12 +4,12 @@ import { useMemo } from "react";
 import {
   AllergenPanel,
   AllergenWarning,
-  AskPills,
+  AskAssistantCard,
   CenteredShell,
   DetailJumpSection,
   DetailPage,
   DetailPageSkeleton,
-  DetailSection,
+  DishCard,
   FooterAction,
   GUIDANCE_TIP,
   Icon,
@@ -19,17 +19,15 @@ import {
   MacroBento,
   MedicalNote,
   MethodPanel,
-  NutritionList,
-  PhoneSectionTitle,
   PrimaryButton,
   RecipeRatingsSection,
   RelatedHeading,
-  RelatedRow,
   SaveHeartButton,
   SecondaryButton,
   StatePanel,
   StepCard,
   SurgeryNote,
+  TagsSection,
   relatedItems,
   usePortionSheet,
   useRecoveringFromSurgery,
@@ -85,6 +83,8 @@ export function RecipeDetailScreen() {
     );
 
   const r = toRecipeVM(one.data);
+  const carbs = r.carbsKnown ? r.carbs : null;
+  const fat = r.fatKnown ? r.fat : null;
   const idx = all.findIndex((x) => x.id === r.id);
   const neighbour = (d: number) => {
     const t = idx < 0 ? undefined : all[idx + d];
@@ -94,8 +94,6 @@ export function RecipeDetailScreen() {
   // Opening by id carries no dietary check; the filtered list does.
   const limited = isLimitedCheck(r) || (idx >= 0 && isLimitedCheck(all[idx]));
   const isSaved = saved.isSaved("recipe", r.id);
-  const end = r.description.search(/[.!?](\s|$)/);
-  const lede = end === -1 ? r.description : r.description.slice(0, end + 1);
   const minutes = /^(\d+)\s*min/.exec(r.time)?.[1];
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   const toggleSaved = () =>
@@ -146,42 +144,29 @@ export function RecipeDetailScreen() {
       // Sharing was cancelled, or there is no clipboard.
     }
   };
-  const tile =
-    "flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[14px] border border-border-default bg-white px-1.5 py-2.5 text-[12px] leading-4 type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-  const phoneIngredients = (
-    <section data-testid="recipe-ingredients" className="flex flex-col">
-      <PhoneSectionTitle
-        title="Ingredients"
-        caption={`Everything you need · ${count(r.ingredients.length, "item")}`}
-      />
-      <ul className="mt-2 divide-y divide-border-divider">
-        {r.ingredients.map((line, i) => (
-          <li
-            key={`${i}-${line}`}
-            className="detail-body min-h-11 py-[11px] text-[15px] text-brand-navy"
-          >
-            {line}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex items-stretch gap-2">
-        <button type="button" onClick={() => void copyList()} className={tile}>
-          <Icon name="copy" size={18} color="currentColor" />
-          Copy list
-        </button>
-        <button type="button" onClick={addToList} className={tile}>
-          <Icon name="shoppingCart" size={18} color="currentColor" />
-          Add to list
-        </button>
-        <button type="button" onClick={makeMine} className={tile}>
-          <Icon name="pencilEdit" size={18} color="currentColor" />
-          Make my version
-        </button>
-      </div>
-      <p className="detail-meta mt-2 text-[12px] text-text-secondary">
-        Make my version lets you edit a copy as a new recipe. This one stays as it is.
-      </p>
-    </section>
+  const ingredients = (
+    <IngredientsPanel
+      items={r.ingredients}
+      action={
+        <div className="flex flex-col gap-2">
+          <SecondaryButton
+            label="Add to shopping list"
+            className="h-11 text-onb-body"
+            onPress={addToList}
+          />
+          <SecondaryButton
+            label="Copy list"
+            className="h-11 text-onb-body"
+            onPress={() => void copyList()}
+          />
+          <SecondaryButton
+            label="Make my version"
+            className="h-11 text-onb-body"
+            onPress={makeMine}
+          />
+        </div>
+      }
+    />
   );
   const surgeryNote = surgery && (
     <SurgeryNote>
@@ -189,33 +174,28 @@ export function RecipeDetailScreen() {
       have.
     </SurgeryNote>
   );
-  const notes = (
-    <>
-      <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
-      {limited && <LimitedCheckNote />}
-      <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
-    </>
-  );
-
   return (
     <>
       <DetailPage
         image={r.image}
-        badge={r.badge || undefined}
         title={r.title}
         subtitle="Cook at home"
-        lede={lede || undefined}
+        lede={r.description || undefined}
         phoneSections={
           isDesktop
             ? undefined
             : [
+                { id: "nutrition", label: "Nutrition" },
                 { id: "ingredients", label: "Ingredients" },
                 ...(r.steps.length > 0 ? [{ id: "method", label: "How to make it" }] : []),
-                { id: "nutrition", label: "Nutrition" },
               ]
         }
         phoneSection="CookThis!"
-        phoneFacts={[r.category.replace(/^./, (c) => c.toUpperCase()), r.badge]
+        phoneFacts={[
+          "Cook at home",
+          minutes ? `${minutes} min` : "",
+          r.servings > 0 ? count(r.servings, "serving") : "",
+        ]
           .filter(Boolean)
           .join(" · ")}
         phoneActions={
@@ -237,14 +217,11 @@ export function RecipeDetailScreen() {
             />
           </>
         }
-        stats={[
-          { value: String(r.calories), unit: "kcal", label: "Per serving" },
-          { value: String(r.protein), unit: "g", label: "Protein" },
-          minutes
-            ? { value: minutes, unit: "min", label: "Total time" }
-            : { value: String(r.carbs), unit: "g", label: "Carbs" },
-        ]}
         meta={[
+          ...(minutes ? [{ icon: "clock" as const, label: `${minutes} min` }] : []),
+          ...(r.servings > 0
+            ? [{ icon: "forkSpoon" as const, label: count(r.servings, "serving") }]
+            : []),
           ...(r.steps.length > 0
             ? [{ icon: "chefHat" as const, label: count(r.steps.length, "step") }]
             : []),
@@ -259,20 +236,26 @@ export function RecipeDetailScreen() {
         next={isDesktop ? neighbour(1) : undefined}
         aside={
           isDesktop ? (
-            <MacroBento unit="serving" calories={r.calories} protein={r.protein} carbs={r.carbs} fat={r.fat} />
+            <>
+              <MacroBento unit="serving" calories={r.calories} protein={r.protein} carbs={carbs} fat={fat} />
+              <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
+              {ingredients}
+            </>
           ) : (
             <>
               <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
               {limited && <LimitedCheckNote />}
-              <MacroBento
-                unit="serving"
-                calories={r.calories}
-                protein={r.protein}
-                carbs={r.carbs}
-                fat={r.fat}
-              />
+              <DetailJumpSection id="nutrition">
+                <MacroBento
+                  unit="serving"
+                  calories={r.calories}
+                  protein={r.protein}
+                  carbs={carbs}
+                  fat={fat}
+                />
+              </DetailJumpSection>
               <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
-              <DetailJumpSection id="ingredients">{phoneIngredients}</DetailJumpSection>
+              <DetailJumpSection id="ingredients">{ingredients}</DetailJumpSection>
             </>
           )
         }
@@ -302,9 +285,9 @@ export function RecipeDetailScreen() {
                 </button>
               </FooterAction>
             )}
-            <FooterAction caption="Add it to today's log">
+            <FooterAction caption="Today's log" className="md:min-w-32">
               <SecondaryButton
-                label="Log this meal"
+                label="Log meal"
                 className="text-onb-body"
                 onPress={() =>
                   portion.open({
@@ -320,7 +303,7 @@ export function RecipeDetailScreen() {
                 }
               />
             </FooterAction>
-            <FooterAction caption="Step-by-step cooking">
+            <FooterAction caption="Cooking guide" className="md:min-w-32">
               <PrimaryButton
                 label="CookThis!"
                 onPress={() => navigate(`/recipes/${r.id}/ingredients`)}
@@ -331,64 +314,40 @@ export function RecipeDetailScreen() {
       >
         {isDesktop ? (
           <>
-            {notes}
+            <AllergenWarning recipe={r} userAllergies={profile?.allergies ?? []} />
+            {limited && <LimitedCheckNote />}
             {r.steps.length > 0 && <MethodPanel steps={r.steps} />}
-            <IngredientsPanel
-              items={r.ingredients}
-              action={
-                <div className="flex flex-col gap-2">
-                  <SecondaryButton
-                    label="Add to shopping list"
-                    className="h-11 text-onb-body"
-                    onPress={addToList}
-                  />
-                  <SecondaryButton
-                    label="Make my version"
-                    className="h-11 text-onb-body"
-                    onPress={makeMine}
-                  />
-                </div>
-              }
-            />
             {surgeryNote}
           </>
         ) : (
-          <>
-            <DetailJumpSection id="method">
-              {r.steps.length > 0 && <StepCard steps={r.steps} />}
-              {surgeryNote}
-            </DetailJumpSection>
-            <DetailJumpSection id="nutrition">
-              <NutritionList
-                calories={r.calories}
-                protein={r.protein}
-                carbs={r.carbs}
-                fat={r.fat}
-              />
-              <InfoTips tips={[GUIDANCE_TIP]} />
-              <AskPills subject={r.title} />
-            </DetailJumpSection>
-          </>
+          <DetailJumpSection id="method">
+            {r.steps.length > 0 && <StepCard steps={r.steps} />}
+            {surgeryNote}
+            <InfoTips tips={[GUIDANCE_TIP]} />
+          </DetailJumpSection>
         )}
-        {isDesktop && r.description.length > lede.length && (
-          <DetailSection title="About This Dish">
-            <p className="text-onb-body text-text-secondary">{r.description}</p>
-          </DetailSection>
-        )}
+        <TagsSection tags={r.goalTags} />
+        <AskAssistantCard subject={r.title} />
         <RecipeRatingsSection recipeId={r.id} />
         {isDesktop && <MedicalNote />}
         {related.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-border-divider pt-5">
-            <RelatedHeading>More to cook</RelatedHeading>
-            <div className="flex flex-col gap-2.5">
+            <RelatedHeading>More recipes</RelatedHeading>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               {related.map((x) => (
-                <RelatedRow
+                <DishCard
                   key={x.id}
-                  image={x.image}
-                  title={x.title}
-                  subtitle={`${x.time} · ${x.calories} kcal`}
-                  tag={x.badge}
-                  to={`/recipes/${x.id}`}
+                  item={{
+                    id: x.id,
+                    image: x.image,
+                    title: x.title,
+                    description: x.description || undefined,
+                    calories: x.calories,
+                    protein: x.protein,
+                    fit: fitFor(x, budget),
+                    to: `/recipes/${x.id}`,
+                  }}
+                  personalised={budget.personalised}
                 />
               ))}
             </div>

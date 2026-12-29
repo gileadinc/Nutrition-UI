@@ -50,7 +50,7 @@ export const HOME_TOUR_STOPS: TourStop[] = [
   { id: 'cook', kind: 'spot', anchor: 'cook', title: 'CookThis!', body: 'Filter by your goals and how much time you have to cook!', logo: { src: cookthis, width: 94, height: 65 }, bodyWidth: 240, radius: 14, pad: 2 },
   { id: 'track', kind: 'spot', anchor: 'track', title: 'LogThis!', body: 'Log meals, water, movement, medication, sleep, and more!', logo: { src: logthis, width: 92, height: 64 }, bodyWidth: 265, skippable: false, radius: 14, pad: 2 },
   { id: 'ask', kind: 'spot', anchor: 'ask', title: 'Ask ForkThis!', body: 'Ask about food or your goals.', skippable: false, radius: 40, pad: 6 },
-  { id: 'flow', kind: 'sheet', title: 'Log Your Day in Three Taps', body: 'It all starts with log your day.', tint: 'var(--color-water)', primary: 'Try it now', secondary: 'Done' },
+  { id: 'flow', kind: 'sheet', title: 'Log Your Day in Three Taps', body: 'Choose what to log, add the details, and save.', primary: 'Try it', secondary: 'Done' },
 ]
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -81,19 +81,17 @@ const framePath = (vw: number, vh: number, b: Box, r: number) => {
 }
 
 const CARD_W = 370
+const FOCUSABLE = 'button:not([disabled]), a[href], input, [tabindex]:not([tabindex="-1"])'
 
 export function HomeTour({ onClose, onTry }: { onClose: () => void; onTry?: () => void }) {
   const reduce = useReducedMotion()
-  // The page's own entrance finishes first, so nothing is measured while it is
-  // still sliding into place. The stops whose target is not on screen at this
-  // width are dropped at the same moment.
+  // The route now fades in place. Measure once the anchors have committed.
   const [stops, setStops] = useState<TourStop[] | null>(null)
   useEffect(() => {
-    const lead = window.setTimeout(
+    const lead = requestAnimationFrame(
       () => setStops(HOME_TOUR_STOPS.filter((s) => s.kind === 'sheet' || (s.anchor && findTourAnchor(s.anchor)))),
-      reduce ? 120 : 700,
     )
-    return () => window.clearTimeout(lead)
+    return () => cancelAnimationFrame(lead)
   }, [reduce])
   if (!stops) return null
   return <Tour stops={stops} reduce={reduce} onClose={onClose} onTry={onTry} />
@@ -121,6 +119,11 @@ function Tour({
   const [cardH, setCardH] = useState(280)
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [lit, setLit] = useState<Box | null>(null)
+
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
 
   const stopRef = useRef(stop)
   useEffect(() => {
@@ -181,12 +184,44 @@ function Tour({
   }, [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // Everything on the page except the tour's own portal goes inert while it is open.
+    const behind = Array.from(document.body.children).filter(
+      (el) => !el.hasAttribute('data-home-tour') && !el.hasAttribute('inert'),
+    )
+    const previousOverflow = document.body.style.overflow
+    behind.forEach((el) => el.setAttribute('inert', ''))
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeRef.current()
+        return
+      }
+      const panel = cardRef.current ?? sheetRef.current
+      if (event.key === '/') { event.preventDefault(); event.stopPropagation(); return }
+      if (event.key !== 'Tab' || !panel) return
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
+      const first = controls[0], lastControl = controls[controls.length - 1]
+      if (!first || !lastControl) return
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || active === headingRef.current || !panel.contains(active))) {
+        event.preventDefault(); lastControl.focus()
+      } else if (!event.shiftKey && (active === lastControl || !panel.contains(active))) {
+        event.preventDefault(); first.focus()
+      }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      behind.forEach((el) => el.removeAttribute('inert'))
+      window.removeEventListener('keydown', onKey, true)
+      if (returnTo?.isConnected) requestAnimationFrame(() => {
+        if (!document.querySelector('[role="dialog"][aria-modal="true"]')) returnTo.focus()
+      })
+    }
+  }, [])
 
   // Focus follows the step so a screen reader announces each one.
   const focused = useRef(-1)
@@ -224,7 +259,7 @@ function Tour({
     ghost.style.pointerEvents = 'none'
     el.parentElement?.appendChild(ghost)
     ghost.animate([{ translate: '0 0' }, { translate: '0 110%' }], {
-      duration: 460,
+      duration: 280,
       easing: 'cubic-bezier(0.32, 0, 0.67, 0)',
       fill: 'forwards',
     }).onfinish = () => ghost.remove()
@@ -265,7 +300,7 @@ function Tour({
   const welcome = stop.id === 'welcome'
 
   return createPortal(
-    <div className="tour-still fixed inset-0 z-[60]">
+    <div data-home-tour className="tour-still fixed inset-0 z-[60]">
       {/* Catches taps, so the page underneath stays still. */}
       <div className="absolute inset-0 touch-none" aria-hidden />
       <div
@@ -301,7 +336,7 @@ function Tour({
           style={{ background: stop.tint ? `color-mix(in srgb, ${stop.tint} 15%, white)` : '#fff' }}
         >
           <span aria-hidden className="mx-auto block h-1 w-10 rounded-sm bg-border-default" />
-          <div className={welcome ? 'mt-3.5' : 'mt-2'}>{welcome ? <FanArt /> : <FlowArt />}</div>
+          {welcome && <div className="mt-3.5"><FanArt /></div>}
           {welcome && (
             <AppImage src={forkthis} alt="" priority className="mx-auto mt-3.5 h-[81px] w-[99px] object-cover" />
           )}
@@ -316,6 +351,7 @@ function Tour({
           <p className={`text-[0.9375rem] leading-5 type-body text-text-secondary ${welcome ? 'mt-3.5' : 'mt-1.5'}`}>
             {stop.body}
           </p>
+          {!welcome && <FlowArt />}
           <button
             type="button"
             onClick={next}
@@ -324,7 +360,7 @@ function Tour({
             {stop.primary ?? 'Next'}
           </button>
           <div className="flex justify-center py-0.5">
-            {index > 0 && (
+            {index > 0 && !last && (
               <button
                 type="button"
                 onClick={() => setIndex(index - 1)}
@@ -348,11 +384,10 @@ function Tour({
           role="dialog"
           aria-modal="true"
           aria-labelledby="home-tour-title"
-          className={`${fresh ? 'tour-arrive ' : ''}absolute max-h-[calc(100dvh-32px)]`}
-          style={{
-            ...place(),
-            transition: reduce ? 'none' : 'top 550ms cubic-bezier(0.25,1,0.5,1), left 550ms cubic-bezier(0.25,1,0.5,1)',
-          }}
+          data-testid="home-tour-dialog"
+          data-tour-step={stop.id}
+          className={`${fresh ? 'tour-arrive ' : ''}absolute flex max-h-[calc(100dvh-32px)] min-h-0 flex-col overflow-hidden rounded-[28px] bg-white text-center shadow-[0_8px_24px_rgb(20_27_52/0.10)]`}
+          style={place()}
         >
           {/* Keyed so the bump replays on every step. */}
           <div
@@ -389,7 +424,7 @@ function Tour({
               )}
               <p
                 className="tour-text mx-auto mt-1 text-sm leading-5 type-body text-text-secondary"
-                style={{ maxWidth: stop.bodyWidth, animationDelay: '140ms' }}
+                style={{ maxWidth: stop.bodyWidth }}
               >
                 {stop.body}
               </p>

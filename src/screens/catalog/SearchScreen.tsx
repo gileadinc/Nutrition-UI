@@ -31,7 +31,7 @@ const SUGGESTIONS = [
 const SUGGESTION_ART = [
   { icon: "categoryDinner", tone: "bg-[#FFF0E3] text-[#A7440A]" },
   { icon: "location", tone: "bg-navy-soft text-brand-navy" },
-  { icon: "leaf", tone: "bg-[#E3F6F1] text-[#007A7A]" },
+  { icon: "leaf", tone: "bg-navy-soft text-brand-navy" },
 ] as const;
 
 /** What a free-text query asks for: loose words plus numeric / dietary limits. */
@@ -330,9 +330,9 @@ export function SearchScreen() {
         aria-label={count === null ? label : `${label}, ${count}`}
         onClick={() => setScope(key)}
         className={cn(
-          "tap-44 relative flex min-h-10 shrink-0 items-center rounded-full border px-4 text-[0.8125rem] type-item-title transition-colors",
+          "ft-chip tap-44 relative flex min-h-10 shrink-0 items-center rounded-full border px-4 text-[0.8125rem] type-item-title transition-colors",
           on
-            ? "border-primary bg-primary text-white"
+            ? "whitespace-nowrap border-transparent bg-primary text-white"
             : "border-border-default bg-surface-card text-text-primary hover:border-text-neutral-400",
         )}
       >
@@ -356,7 +356,7 @@ export function SearchScreen() {
       key={label}
       type="button"
       onClick={onClick}
-      className="tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-default bg-surface-card px-3.5 text-[0.8125rem] type-item-title text-text-primary hover:border-text-neutral-400"
+      className="ft-chip tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-default bg-surface-card px-3.5 text-[0.8125rem] type-item-title text-text-primary hover:border-text-neutral-400"
     >
       <Icon name={icon} size={14} color="var(--color-text-neutral-600)" />
       <span className="truncate">{label}</span>
@@ -738,11 +738,11 @@ function HitRow({
           className="size-[72px] rounded-[14px]"
         />
         <span className="min-w-0 flex-1">
-          <span className="block min-w-0 break-words text-[0.9375rem] type-item-title text-text-primary">
+          <span title={hit.title} className="food-card-title text-[0.9375rem] type-item-title text-text-primary">
             <Highlighted text={hit.title} query={query} />
           </span>
-          <span className="mt-px block min-w-0 break-words text-[0.75rem] type-meta text-text-secondary">
-            {[hit.subtitle ? humanize(hit.subtitle) : "", `${hit.calories}kcal`]
+          <span className="food-card-subtext mt-px text-[0.75rem] type-meta text-text-secondary">
+            {[hit.subtitle ? humanize(hit.subtitle) : "", `${hit.calories} kcal`]
               .filter(Boolean)
               .join(" · ")}
           </span>

@@ -12,6 +12,7 @@ import {
   UNIT_LABEL,
   deleteCustomRecipe,
   emptyRecipe,
+  fillAmounts,
   ingredientMacros,
   newIngredient,
   parseIngredients,
@@ -166,7 +167,11 @@ function Editor({
   const editing = existing !== undefined;
   const [blank] = useState<CustomRecipe>(() =>
     existing
-      ? { ...existing, steps: Array.isArray(existing.steps) ? existing.steps : [] }
+      ? {
+          ...existing,
+          ingredients: fillAmounts(existing.ingredients),
+          steps: Array.isArray(existing.steps) ? existing.steps : [],
+        }
       : emptyRecipe(),
   );
   const [stored] = useState(() => (typeof window === "undefined" ? null : readDraft(draftKey)));
@@ -1144,7 +1149,7 @@ function IngredientRow({
           <p className="text-onb-meta type-meta text-text-secondary">
             {source === "none"
               ? "No nutrition yet"
-              : `${Math.round(macros.calories)} kcal · ${Math.round(macros.protein)}g protein · ${i.calc ? "from the nutrition database" : source === "typed" ? "your values" : "estimate"}`}
+              : `${Math.round(macros.calories)} kcal · ${Math.round(macros.protein)}g protein · ${Math.round(macros.carbs)}g carbs · ${Math.round(macros.fat)}g fat · ${i.calc ? "from the nutrition database" : source === "typed" ? "your values" : "estimate"}`}
           </p>
           {i.calc?.aiEstimated && (
             <p className="text-onb-meta type-button text-accent-ink">AI estimated — verify</p>
@@ -1187,7 +1192,7 @@ function IngredientRow({
               quantity: e.target.value.trim() === "" || !Number.isFinite(n) ? null : Math.max(0, n),
             });
           }}
-          className="panel h-12 w-full px-4 text-sm text-text-primary outline-none hover:border-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15"
+          className="panel h-12 w-full px-4 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-sm text-text-primary outline-none hover:border-text-neutral-400 focus:border-focus focus:ring-[3px] focus:ring-focus/15"
         />
         <label htmlFor={unitId} className="sr-only">
           Unit for {i.name}

@@ -59,9 +59,9 @@ export function DishCard({
     return (
       <article
         data-slot="product-card"
-        className="relative flex min-w-0 flex-col overflow-hidden rounded-[14px] border border-border-default bg-white shadow-food-card transition-colors hover:border-primary/40"
+        className="relative flex min-w-0 h-full flex-col overflow-hidden rounded-[14px] border border-border-default bg-food-card-surface shadow-food-card motion-safe:transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card-hover has-[a:focus-visible]:shadow-card-hover"
       >
-        <ProductCardImage src={image} fit="cover" sizes={sizes} className="aspect-square w-full">
+        <ProductCardImage src={image} fade fit="cover" sizes={sizes} className="aspect-square w-full">
           {pill && (
             <span className="absolute left-1.5 top-1.5 flex items-center rounded-full bg-accent-soft px-[7px] py-[3px] text-[0.625rem] font-medium leading-3 tracking-[-0.2px] text-accent-ink">
               {pill}
@@ -77,31 +77,26 @@ export function DishCard({
           <h3 className="min-w-0">
             <Link
               to={item.to}
-              className="block truncate text-[0.75rem] type-section-title leading-[15px] tracking-[-0.3px] text-text-primary after:absolute after:inset-0 after:rounded-[14px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+              title={item.title}
+              className="food-card-title min-h-[1.2em] text-sm type-display leading-[1.2] tracking-[-0.3px] text-text-primary after:absolute after:inset-0 after:rounded-[14px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
             >
               {item.title}
             </Link>
           </h3>
-          {item.description && (
-            <p
-              className={cn(
-                "mt-0.5 text-[0.625rem] type-meta leading-[13px] text-text-secondary",
-                item.brandName ? "truncate" : "line-clamp-2",
-              )}
-            >
-              {item.description}
-            </p>
-          )}
           <p
-            className={cn(
-              "text-[0.65625rem] font-bold leading-4 tabular-nums text-brand-navy",
-              item.brandName ? "mt-[3px]" : "mt-[9px]",
-            )}
+            aria-hidden={!item.description || undefined}
+            className="food-card-subtext mt-1 text-[0.6875rem] type-meta leading-[1.3] text-text-secondary"
           >
-            {item.calories}kcal · {item.protein}g protein
+            {item.description || ""}
+          </p>
+          <p
+            data-slot="product-card-metric"
+            className="mt-1 text-[0.6875rem] type-meta leading-4 tabular-nums text-text-secondary"
+          >
+            {item.calories} kcal · {item.protein}g protein
           </p>
           {item.brandName && (
-            <div className="mt-1.5 flex h-[22px] items-center gap-1.5">
+            <div className="mt-1.5 flex min-h-[1.375rem] items-center gap-1.5">
               {mark && <BrandMark restaurant={mark} />}
               <span className="min-w-0 truncate text-[0.6875rem] type-meta text-text-secondary">
                 {item.brandName}
@@ -117,15 +112,17 @@ export function DishCard({
     <article
       data-slot="product-card"
       className={cn(
-        "relative flex h-full min-w-0 overflow-hidden rounded-[18px] border bg-white transition-colors hover:border-primary/40",
+        "relative flex h-full min-w-0 overflow-hidden rounded-[18px] border bg-food-card-surface shadow-food-card motion-safe:transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card-hover has-[a:focus-visible]:shadow-card-hover",
         row ? "flex-row" : "flex-col",
         highlight ? "border-accent" : "border-border-default",
       )}
     >
       <ProductCardImage
         src={image}
+        fade={!row}
+        foodSurface
         sizes={row ? "128px" : sizes}
-        className={row ? "w-32 self-stretch" : "aspect-square w-full"}
+        className={row ? "w-[36%] max-w-32 self-stretch" : "aspect-square w-full"}
       >
         {distance && (
           <ProductCardBadge className={cn(DISTANCE_BADGE, row && "left-1.5 top-1.5")}>
@@ -140,7 +137,10 @@ export function DishCard({
       </ProductCardImage>
 
       <div
-        className={cn("flex min-w-0 flex-1 flex-col", row ? "px-2.5 py-2" : "px-2.5 pb-2.5 pt-1.5")}
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          row ? "px-3 py-2.5 md:px-4 md:py-3" : "px-3 pb-3 pt-2 md:px-4 md:pb-4 md:pt-3",
+        )}
       >
         {fits && row && (
           <span
@@ -152,29 +152,43 @@ export function DishCard({
             Fits
           </span>
         )}
-        <h3 className="min-w-0 pt-1.5">
+        <h3 className="min-w-0 pt-0.5">
           <Link
             to={item.to}
-            className="line-clamp-2 text-[0.9375rem] type-item-title leading-5 text-text-primary after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+            title={item.title}
+            className="food-card-title text-[1.0625rem] type-display leading-5 text-text-primary after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
           >
             {item.title}
           </Link>
         </h3>
         {item.description && (
-          <p className="mt-0.5 line-clamp-2 min-h-8 text-[0.75rem] type-meta leading-4 text-text-secondary">
+          <p className="food-card-subtext mt-1 text-[0.75rem] type-meta leading-4 text-text-secondary">
             {item.description}
           </p>
         )}
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
-          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.6875rem] type-display tabular-nums leading-4 text-brand-navy">
-            <span className="whitespace-nowrap">{item.calories}kcal</span>
+        <div className="mt-1.5 flex flex-wrap items-start justify-between gap-2">
+          <p
+            data-slot="product-card-metric"
+            className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs type-meta leading-4 tabular-nums text-text-secondary"
+          >
+            <span className="whitespace-nowrap">{item.calories} kcal</span>
             <span aria-hidden className="text-text-neutral-500">
               ·
             </span>
             <span className="whitespace-nowrap">{item.protein}g protein</span>
           </p>
           {mark && <BrandMark restaurant={mark} size="md" />}
-          {item.brandName && <span className="sr-only">{item.brandName}</span>}
+          {item.brandName &&
+            (mark ? (
+              <span className="sr-only">{item.brandName}</span>
+            ) : (
+              <span
+                className="min-w-0 max-w-[42%] truncate text-right text-xs type-meta text-text-secondary"
+                title={item.brandName}
+              >
+                {item.brandName}
+              </span>
+            ))}
         </div>
       </div>
     </article>

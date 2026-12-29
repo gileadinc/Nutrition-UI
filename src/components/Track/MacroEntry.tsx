@@ -108,7 +108,16 @@ function useSave(report: (r: Result) => void) {
             entry.values[k] === undefined ? [] : [`${grams(entry.values[k]!)}g ${k}`],
           ),
         ],
-        progress: { value: eaten + entry.calories, goal, label: `of ${fmt(goal)} kcal today` },
+        meal: {
+          timing: entry.meal,
+          calories: entry.calories,
+          protein: entry.values.protein,
+          carbs: entry.values.carbs,
+          fat: entry.values.fat,
+          byHand: true,
+          before: eaten,
+          goal,
+        },
         undo: () => void remove(saved.entryId),
       });
     } catch {

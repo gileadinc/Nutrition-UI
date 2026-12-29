@@ -28,6 +28,7 @@ import { BodyFatPanel, FeelingsPanel, SleepPanel, StepsPanel } from "./CheckInPa
 import { DirectMacros } from "./MacroEntry";
 import { MealPanel } from "./MealPanel";
 import { MedicationPanel } from "./MedicationPanel";
+import { FoodReceipt } from "./FoodReceipt";
 import { ActivityPanel, WaterPanel, WeightPanel, type Result } from "./LogPanels";
 export { WaterBottle } from "./LogPanels";
 
@@ -119,6 +120,7 @@ export function SheetFrame({
   onClose,
   className,
   fullScreen = false,
+  centered = false,
   children,
 }: {
   labelledBy: string;
@@ -126,6 +128,8 @@ export function SheetFrame({
   className?: string;
   /** A page of its own at every width, instead of a sheet or a centred dialog. */
   fullScreen?: boolean;
+  /** A centred card at every width, for a receipt. */
+  centered?: boolean;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -162,6 +166,7 @@ export function SheetFrame({
       className={cn(
         "fixed inset-0 z-50 flex items-end justify-center",
         !fullScreen && "md:items-center md:p-8",
+        centered && "items-center p-4",
       )}
     >
       <button
@@ -182,10 +187,11 @@ export function SheetFrame({
           fullScreen
             ? "relative z-10 flex h-dvh w-full flex-col bg-brand-cream focus:outline-none"
             : "drawer-panel relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] focus:outline-none md:max-w-md md:rounded-[24px] md:border md:border-border-default md:px-7 md:pb-7",
+          centered && "ft-centered rounded-[24px] px-4 pb-4 pt-4 md:px-4 md:pb-4",
           className,
         )}
       >
-        {!fullScreen && (
+        {!fullScreen && !centered && (
           <span
             aria-hidden
             className="mx-auto mt-3 block h-1 w-9 rounded-full bg-border-default md:hidden"
@@ -255,10 +261,26 @@ function LogSheet({
         : (meta?.label ?? "");
 
   return (
-    <SheetFrame labelledBy={id} onClose={onClose} className={
-        flow === "meal" ? "md:max-w-[820px]" : flow === "home" ? "md:max-w-3xl" : "md:max-w-2xl"
-      }>
-      <header className="flex items-center gap-2 pt-3 md:pt-7">
+    <SheetFrame
+      labelledBy={id}
+      onClose={onClose}
+      centered={!!result?.meal}
+      className={
+        result?.meal
+          ? "max-w-md"
+          : flow === "meal"
+            ? "md:max-w-[1120px]"
+            : flow === "home"
+              ? "md:max-w-3xl"
+              : "md:max-w-2xl"
+      }
+    >
+      {result?.meal && (
+        <h2 id={id} className="sr-only">
+          Log complete
+        </h2>
+      )}
+      <header className={cn("flex items-center gap-2 pt-3 md:pt-7", result?.meal && "hidden")}>
         {flow !== "home" && (
           <button
             type="button"
@@ -274,7 +296,7 @@ function LogSheet({
             <p className="text-[12px] type-meta text-text-secondary">{meta?.group}</p>
           )}
           <h2
-            id={id}
+            id={result?.meal ? undefined : id}
             className="truncate text-xl type-section-title leading-6 tracking-[-0.9px] text-brand-navy"
           >
             {title}
@@ -287,6 +309,21 @@ function LogSheet({
       <div role="region" aria-label={title} className="mt-5 overflow-x-clip">
         {flow === "home" ? (
           <HomePanel onPick={(t) => switchTo(t)} />
+        ) : result?.meal ? (
+          <FoodReceipt
+            meal={result.meal}
+            result={{
+              ...result,
+              undo: result.undo
+                ? () => {
+                    result.undo?.();
+                    setResult(null);
+                    setRound((n) => n + 1);
+                  }
+                : undefined,
+            }}
+            onDone={onClose}
+          />
         ) : result ? (
           <ResultCard
             icon={meta?.icon ?? "tick"}
@@ -527,76 +564,85 @@ function ResultCard({
   onAgain: () => void;
   onDone: () => void;
 }) {
-  const pct = result.progress
-    ? Math.min(100, Math.round((result.progress.value / Math.max(1, result.progress.goal)) * 100))
-    : 0;
+  const tone =
+    category === "Water"
+      ? { mark: "bg-water-soft text-water-ink", band: "bg-water-soft" }
+      : category === "Activity"
+        ? { mark: "bg-accent-soft text-accent-ink", band: "bg-accent-soft" }
+        : { mark: "bg-navy-soft text-primary", band: "bg-navy-soft" };
+  const secondary =
+    "flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border-default px-3 text-sm type-button text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
   return (
-    <div
-      className="flex flex-col items-center gap-5 pb-2 text-center"
-      role="status"
-      aria-live="polite"
-    >
-      <span className="flex size-14 items-center justify-center rounded-full bg-positive">
-        <Icon name="tick" size={26} color="var(--color-positive-ink)" />
-      </span>
-      <div>
-        <p className="text-[12px] type-meta uppercase tracking-[0.08em] text-text-secondary">
-          {category} logged
-        </p>
-        <h3 className="mt-1 text-xl type-section-title text-brand-navy">{result.title}</h3>
-      </div>
-      {result.hero && (
-        <p className="flex items-center justify-center gap-2 text-brand-navy">
-          <Icon name={icon} size={22} color="currentColor" />
-          <span className="text-[48px] leading-none type-numeral tabular-nums tracking-[-2px]">
-            {result.hero.value}
+    <div className="flex flex-col gap-3 pb-1">
+      <section className="overflow-hidden rounded-[24px] border border-border-divider bg-white">
+        <div role="status" className="flex items-center gap-3 bg-[#f7f8fa] p-4">
+          <span aria-hidden className={cn("relative grid size-14 shrink-0 place-items-center rounded-2xl", tone.mark)}>
+            <Icon name={icon} size={29} color="currentColor" />
+            <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-brand-navy text-white ring-2 ring-white">
+              <Icon name="tick" size={12} color="currentColor" />
+            </span>
           </span>
-          <span className="text-[16px] text-text-secondary">{result.hero.unit}</span>
-        </p>
-      )}
-      {result.chips && (
-        <ul className="flex flex-wrap items-center justify-center gap-2">
-          {result.chips.map((c) => (
-            <li
-              key={c}
-              className="rounded-full border border-border-default px-3 py-1 text-[12px] type-meta text-text-secondary"
-            >
-              {c}
-            </li>
-          ))}
-        </ul>
-      )}
-      {result.progress && (
-        <div className="w-full max-w-xs">
-          <div className="h-2 overflow-hidden rounded-full bg-navy-100">
-            <div className="h-full rounded-full bg-brand-navy" style={{ width: `${pct}%` }} />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs type-button text-brand-navy">{category} logged</p>
+            <h3 className="mt-0.5 break-words text-xl type-section-title text-brand-navy">
+              {result.title}
+            </h3>
           </div>
-          <p className="mt-1.5 text-[12px] type-meta text-text-secondary">
-            {fmt(result.progress.value)} {result.progress.label}
-          </p>
         </div>
-      )}
-      {result.milestone && (
-        <p className="rounded-full bg-positive px-3 py-1 text-[12px] type-button text-positive-ink">
-          {result.milestone}
-        </p>
-      )}
-      <div className="flex w-full flex-col gap-2.5">
+        {(result.hero || result.chips) && (
+          <div className={cn("border-y border-border-divider px-4 py-4", tone.band)}>
+            {result.hero && (
+              <p className="flex flex-wrap items-baseline justify-between gap-1 text-brand-navy">
+                <span>
+                  <span className="break-words text-[2.75rem] leading-none type-numeral tabular-nums">
+                    {result.hero.value}
+                  </span>
+                  <span className="ml-1 text-sm type-meta text-text-secondary">
+                    {result.hero.unit}
+                  </span>
+                </span>
+                <span className="text-xs type-meta text-text-secondary">
+                  {category === "Activity" ? "Duration logged" : "Recorded"}
+                </span>
+              </p>
+            )}
+            {result.chips && (
+              <ul aria-label="Details" className="mt-2 flex flex-wrap gap-1.5">
+                {result.chips.map((c) => (
+                  <li
+                    key={c}
+                    className="rounded-full bg-white px-2.5 py-1 text-xs type-item-title tabular-nums text-brand-navy"
+                  >
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {(result.progress || result.milestone) && (
+          <div className="space-y-2 p-4">
+            {result.progress && result.progress.goal > 0 && (
+              <p className="text-sm type-item-title text-primary">
+                {fmt(result.progress.value)} {result.progress.label}
+              </p>
+            )}
+            {result.milestone && (
+              <p className="text-xs type-button text-brand-navy">{result.milestone}</p>
+            )}
+          </div>
+        )}
+      </section>
+      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2">
         <PrimaryButton label="Done" onPress={onDone} />
-        <button
-          type="button"
-          onClick={onAgain}
-          className="tap-44 relative h-12 rounded-full border border-border-default text-[14px] type-button-secondary text-primary"
-        >
-          {againLabel}
-        </button>
-        {result.undo && (
-          <button
-            type="button"
-            onClick={result.undo}
-            className="tap-44 relative text-[13px] type-button text-primary"
-          >
+        {result.undo ? (
+          <button type="button" onClick={result.undo} className={secondary}>
+            <Icon name="undo" size={16} color="currentColor" />
             Undo
+          </button>
+        ) : (
+          <button type="button" onClick={onAgain} className={secondary}>
+            {againLabel}
           </button>
         )}
       </div>

@@ -343,6 +343,16 @@ function PortionStep({
         hero: { value: fmt(scaled.calories), unit: "kcal" },
         chips: [meal, `${scaled.protein} g protein`],
         progress: { value: eaten + scaled.calories, goal, label: `of ${fmt(goal)} kcal today` },
+        meal: {
+          timing: meal,
+          calories: scaled.calories,
+          protein: scaled.protein,
+          carbs: scaled.carbs,
+          fat: scaled.fat,
+          image: food.image,
+          before: eaten,
+          goal,
+        },
         undo: () => void remove(entry.entryId),
       });
     } catch {

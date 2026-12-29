@@ -55,9 +55,8 @@ const NAV: { heading: string; items: NavItem[] }[] = [
         label: "Content",
         icon: "adminContent",
         to: ROUTES.adminCatalogue,
-        also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images"],
+        also: [ROUTES.adminStudio, ROUTES.adminCreate, ROUTES.adminImport, "/admin/images", ROUTES.adminReview],
       },
-      { label: "Review", icon: "adminReview", to: ROUTES.adminReview },
       { label: "Support", icon: "adminSupport", to: ROUTES.adminSupport },
       { label: "Settings", icon: "adminSettings", to: ROUTES.adminSettings },
       { label: "Design system", icon: "task", to: ROUTES.adminDesignSystem },
@@ -68,17 +67,12 @@ const NAV: { heading: string; items: NavItem[] }[] = [
 /** Where "Create content" and the N shortcut go: ForkStudio opens its create flow. */
 const CREATE_TO = `${ROUTES.adminCatalogue}?create=1`;
 
-/** The jobs an editor repeats most, after "Create content". ForkStudio views are chosen with `?view=`. */
-const QUICK_ACTIONS: { label: string; icon: IconName; to: string }[] = [
-  { label: "Generate images", icon: "sparkles", to: `${ROUTES.adminCatalogue}?view=image-studio` },
-];
-
 const within = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
 const isActive = (pathname: string, item: NavItem) =>
   item.to === ROUTES.admin ? pathname === item.to : [item.to, ...(item.also ?? [])].some((p) => within(pathname, p));
 
-const EYEBROW = "px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-accent-ink";
+const EYEBROW = "px-3 pb-1 text-[11px] font-semibold text-text-secondary";
 
 function SideNav({
   pathname,
@@ -113,7 +107,7 @@ function SideNav({
                   >
                     <Icon name={item.icon} size={18} className={active ? "text-accent" : undefined} />
                     <span className="flex-1">{item.label}</span>
-                    {item.to === ROUTES.adminReview && !!reviewCount && (
+                    {item.to === ROUTES.adminCatalogue && !!reviewCount && (
                       <span className="grid min-w-5 place-items-center rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-primary">
                         {reviewCount}
                       </span>
@@ -129,29 +123,7 @@ function SideNav({
   );
 }
 
-function QuickActions({ onNavigate }: { onNavigate: () => void }) {
-  return (
-    <section aria-label="Quick actions" className="mx-3 mb-3 mt-2 border-t border-border-divider pt-3">
-      <h2 className={EYEBROW}>Quick actions</h2>
-      <ul className="flex flex-col gap-0.5">
-        {QUICK_ACTIONS.map((a) => (
-          <li key={a.label}>
-            <Link
-              to={a.to}
-              onClick={onNavigate}
-              className="flex h-9 items-center gap-3 rounded-full px-3 text-[13px] font-medium text-text-secondary hover:bg-navy-soft hover:text-text-primary"
-            >
-              <Icon name={a.icon} size={16} className="text-[var(--admin-icon-well-ink)]" />
-              {a.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Logo, "Create content", the sections and the quick actions. Desktop rail and phone drawer alike. */
+/** Logo, "Create content", and the sections. Desktop rail and phone drawer alike. */
 function Sidebar({
   pathname,
   reviewCount,
@@ -177,7 +149,6 @@ function Sidebar({
         Create content
       </Link>
       <SideNav pathname={pathname} reviewCount={reviewCount} onNavigate={onNavigate} />
-      <QuickActions onNavigate={onNavigate} />
     </>
   );
 }

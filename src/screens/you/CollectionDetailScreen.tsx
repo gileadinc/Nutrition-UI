@@ -23,6 +23,8 @@ import {
 } from "@/lib/store";
 import type { SavedItem } from "@/lib/api";
 import { useAllFastHacks, useAllRecipes } from "@/lib/store/catalog";
+import { recipeNutrition, useCustomRecipes } from "@/lib/store/customRecipes";
+import { cleanTitle } from "@/lib/recipeText";
 
 const BAR_BUTTON =
   "flex size-12 shrink-0 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-navy-50";
@@ -31,6 +33,7 @@ export function CollectionDetailScreen() {
   // Saved entries carry no photo or nutrition, so both come from the catalogue.
   const recipesById = new Map(useAllRecipes().data?.items.map((r) => [r.id, r]));
   const hacksById = new Map(useAllFastHacks().data?.items.map((h) => [h.id, h]));
+  const myRecipes = useCustomRecipes();
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const back = useBack("/you/saved");
@@ -149,20 +152,23 @@ export function CollectionDetailScreen() {
         <ul className="mt-4">
           {items.map((i) => {
             const recipe = i.itemType === "recipe";
+            const own = recipe ? myRecipes.find((r) => r.remoteId === i.itemId) : undefined;
             const found = (recipe ? recipesById : hacksById).get(i.itemId);
+            const numbers = own ? recipeNutrition(own).perServing : found;
+            const photo = own ? own.photo : found?.imageUrl;
             const nutrition =
-              found?.calories != null && found.protein != null
-                ? `${found.calories} kcal · ${found.protein}g protein`
+              numbers?.calories != null && numbers.protein != null
+                ? `${Math.round(numbers.calories)} kcal · ${Math.round(numbers.protein)}g protein`
                 : (i.subtitle ?? (recipe ? "Recipe" : "Fast hack"));
             return (
               <li
                 key={i.savedItemId}
                 className="panel relative mb-3 flex items-center gap-3 p-3 shadow-card"
               >
-                {found?.imageUrl ? (
+                {photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- catalogue photo
                   <img
-                    src={found.imageUrl}
+                    src={photo}
                     alt=""
                     className="size-14 shrink-0 rounded-xl object-contain"
                   />
@@ -173,10 +179,16 @@ export function CollectionDetailScreen() {
                 )}
                 <div className="min-w-0 flex-1">
                   <Link
-                    to={recipe ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+                    to={
+                      own
+                        ? `/recipes/mine/${own.id}`
+                        : recipe
+                          ? `/recipes/${i.itemId}`
+                          : `/hack/${i.itemId}`
+                    }
                     className="block text-sm type-item-title leading-[1.28] text-text-primary after:absolute after:inset-0 after:rounded-2xl"
                   >
-                    {i.title}
+                    {cleanTitle(i.title)}
                   </Link>
                   <p className="text-xs type-meta text-text-secondary">{nutrition}</p>
                 </div>

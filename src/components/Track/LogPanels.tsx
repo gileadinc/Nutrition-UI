@@ -28,6 +28,19 @@ export interface Result {
   progress?: { value: number; goal: number; label: string };
   milestone?: string;
   undo?: () => void;
+  /** A logged meal gets the full receipt. */
+  meal?: {
+    timing: string;
+    calories: number;
+    protein?: number;
+    carbs?: number;
+    fat?: number;
+    image?: string | null;
+    byHand?: boolean;
+    /** Calories already logged today, before this entry. */
+    before: number;
+    goal: number;
+  };
 }
 
 const OZ_ML = 29.5735;

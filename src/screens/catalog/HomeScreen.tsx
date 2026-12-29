@@ -51,6 +51,7 @@ import {
   useWeight,
 } from "@/lib/store";
 import { useTrackDays } from "@/lib/track";
+import { useBodyLog } from "@/components/Track/bodyLog";
 import { UI } from "@/content";
 import { nearParams, useAskForLocation, usePlaceLabel, useUserLocation } from "@/lib/location";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ const EAT_OUT_CHIPS = [
   "Under 500 calories",
   "High protein",
   "Nearby",
-  "Ready in 15 min",
+  "Ready in 15min",
   "Lower carb",
   "Budget friendly",
 ];
@@ -86,7 +87,7 @@ const hackMatches = (h: HackVM, chip: string) => {
       return h.carbs <= 35;
     case "Nearby":
       return h.distanceMi != null && h.distanceMi <= 1.5;
-    case "Ready in 15 min":
+    case "Ready in 15min":
       return h.tags.includes("Quick") || h.tags.includes("Quick & Easy");
     case "Budget friendly":
       return h.tags.some((t) => /deal|budget|value/i.test(t));
@@ -200,97 +201,116 @@ function PhoneHomeHeader({
   );
 }
 
-/** Home's progress block. The saved count under it appears from lg. */
+/** Home's one progress section: the recorded totals, then a tile per reading. */
 function TodayPanel({
-  withShortcuts,
+  desktop,
   budget,
   guest,
-  metrics,
 }: {
-  withShortcuts: boolean;
+  desktop: boolean;
   budget: Budget;
   guest: boolean;
-  metrics: HomeMetric[];
 }) {
   const saved = useSaved();
-  if (!withShortcuts) {
-    return (
-      <HomeMetricRail
-        progress={<TodayProgressCard phone guest={guest} budget={budget} />}
-        metrics={metrics}
-        locked={guest}
-      />
-    );
-  }
+  const { metrics, mealCount } = useHomeMetrics();
+  const hasTotals = mealCount > 0 || budget.water.consumed > 0;
+  if (guest || (!hasTotals && metrics.length === 0)) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <TodayProgressCard budget={budget} />
-      <Link
-        to="/you/saved"
-        className="tap-24 tap-44 relative gap-2 self-start text-[0.8125rem] type-button-secondary text-text-secondary"
-      >
-        <Icon name="bookmark" size={15} color="var(--color-primary)" />
-        {saved.count === 0 ? "Nothing saved yet" : `${saved.count} saved`}
-      </Link>
-    </div>
+    <BentoCell>
+      <div id="home-today" className="scroll-mt-24">
+        <HomeMetricRail
+          desktop={desktop}
+          metrics={metrics}
+          progress={
+            hasTotals ? (
+              <TodayProgressCard
+                desktop={desktop}
+                budget={budget}
+                mealCount={mealCount}
+                savedCount={desktop ? saved.count : undefined}
+              />
+            ) : null
+          }
+        />
+      </div>
+    </BentoCell>
   );
 }
 
-/** The phone rail's metric cards, from what the account records today. */
-function useHomeMetrics(): HomeMetric[] {
+const thousands = (n: number) => Math.round(n).toLocaleString("en-US");
+const RATING = {
+  mood: ["Rough", "Low", "Okay", "Good", "Great"],
+  energy: ["Drained", "Low", "Okay", "Good", "Great"],
+};
+const STEPS_GOAL = 8000;
+const clock = (value: string) => {
+  const [h, m] = value.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
+
+/** The metric tiles, from what the account records today. Nothing recorded, no tile. */
+function useHomeMetrics(): { metrics: HomeMetric[]; mealCount: number } {
   const { days } = useTrackDays(1);
+  const { profile } = useProfile();
   const activity = useActivity();
   const { meds } = useMedications();
   const { todayReading, previous } = useWeight();
-  const day = days[days.length - 1];
-  const carbs = day ? Math.round(day.meals.reduce((s, m) => s + m.carbs, 0)) : 0;
-  const taken = meds.filter((m) => m.taken).length;
-  const weight = todayReading?.pounds ?? previous?.pounds ?? 0;
-  const metrics: HomeMetric[] = [
-    {
-      id: "carbs",
-      icon: "forkSpoon",
-      label: "Carbs",
-      value: String(carbs),
-      unit: "g",
-      sub: "eaten today",
-      fraction: null,
-      color: "var(--color-graphic)",
-    },
-    {
-      id: "active",
-      icon: "fire",
-      label: "Active",
-      value: String(activity.todayMinutes),
-      unit: "min",
-      sub: `of ${ACTIVE_MINUTES_GOAL} min goal`,
-      fraction: activity.todayMinutes / ACTIVE_MINUTES_GOAL,
-      color: "var(--color-accent-graphic)",
-    },
-  ];
-  if (meds.length > 0) {
-    metrics.push({
-      id: "meds",
-      icon: "medication",
-      label: "Medication",
-      value: `${taken}/${meds.length}`,
-      unit: "",
-      sub: taken === meds.length ? "all taken today" : "doses today",
-      fraction: taken / meds.length,
-      color: "var(--color-accent-graphic)",
-    });
+  const { today: body } = useBodyLog();
+  const meals = days[days.length - 1]?.meals ?? [];
+  const metrics: HomeMetric[] = [];
+  const add = (
+    id: string,
+    icon: HomeMetric["icon"],
+    label: string,
+    value: string,
+    unit: string,
+    sub: string,
+    color = "var(--color-brand-navy)",
+  ) => metrics.push({ id, icon, label, value, unit, sub, color });
+
+  if (body.steps) add("steps", "runner", "Steps", thousands(body.steps), "", `of ${thousands(STEPS_GOAL)} goal`);
+  if (meals.length > 0) {
+    for (const [key, label] of [["carbs", "Carbs"], ["fat", "Fat"]] as const) {
+      const goal = profile?.targets?.[key];
+      add(
+        key,
+        "forkSpoon",
+        label,
+        thousands(meals.reduce((sum, m) => sum + m[key], 0)),
+        "g",
+        goal ? `of ${Math.round(goal)}g goal` : "No goal set",
+        "var(--color-graphic)",
+      );
+    }
   }
-  metrics.push({
-    id: "weight",
-    icon: "weightScale",
-    label: "Weight",
-    value: weight > 0 ? weight.toFixed(1) : "–",
-    unit: weight > 0 ? "lb" : "",
-    sub: "latest check-in",
-    fraction: null,
-    color: "var(--color-text-secondary)",
-  });
-  return metrics;
+  if (activity.todayEntries.length > 0)
+    add("active", "fire", "Active", String(activity.todayMinutes), "min", `of ${ACTIVE_MINUTES_GOAL} min goal`, "var(--color-accent)");
+  const taken = meds.filter((m) => m.taken).length;
+  if (taken > 0)
+    add("meds", "medication", "Medication", `${taken}/${meds.length}`, "", taken === meds.length ? "All taken today" : "Doses today", "var(--color-accent)");
+  if (body.sleepHours) add("sleep", "moon", "Sleep", body.sleepHours.toFixed(1), "hr", "Last night", "var(--color-navy-400)");
+  else {
+    if (body.bedtime) add("bedtime", "moon", "Bedtime", clock(body.bedtime), "", "Recorded");
+    if (body.wakeTime) add("wake-time", "clock", "Wake time", clock(body.wakeTime), "", "Recorded");
+  }
+  const weight = todayReading ?? previous;
+  if (weight) {
+    const imperial = profile?.isImperial ?? true;
+    add(
+      "weight",
+      "weightScale",
+      "Weight",
+      (weight.pounds * (imperial ? 1 : 0.453592)).toFixed(1),
+      imperial ? "lb" : "kg",
+      "Latest check-in",
+      "var(--color-text-secondary)",
+    );
+  }
+  if (body.bodyFat) add("body-fat", "ruler", "Body fat", String(body.bodyFat), "%", "Measured today", "var(--color-text-secondary)");
+  const mood = RATING.mood.findIndex((w) => w.toLowerCase() === body.feeling) + 1;
+  if (mood > 0) add("mood", "faceSmile", "Mood", `${mood}/5`, "", RATING.mood[mood - 1]);
+  if (body.energy) add("energy", "bolt", "Energy", `${body.energy}/5`, "", RATING.energy[body.energy - 1] ?? "Recorded");
+  return { metrics, mealCount: meals.length };
 }
 
 export function HomeScreen() {
@@ -301,9 +321,6 @@ export function HomeScreen() {
   const logs = useLogSheet();
   const { budget } = useDayBudget();
   const desktop = useIsDesktop();
-  // The Today panel takes the right column only when the content (not the viewport) has room for
-  // four full-size cards beside it.
-  const [roomy, setRoomy] = useState(false);
   const home = useHome();
   const { coords } = useUserLocation();
   useAskForLocation();
@@ -314,18 +331,8 @@ export function HomeScreen() {
   const [eatChips, setEatChips] = useState<string[]>([]);
   const [cookChips, setCookChips] = useState<string[]>([]);
   const [homePicker, setHomePicker] = useState<"eat" | "cook" | null>(null);
-  const metrics = useHomeMetrics();
   const { ref: eatShelfRef, columns: eatColumns } = useCardColumns(4);
   const { ref: cookShelfRef, columns: cookColumns } = useCardColumns(4);
-  const gridRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = gridRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => setRoomy(entry.contentRect.width >= 1380));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const [dismissed, setDismissed] = useState(false);
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -419,29 +426,23 @@ export function HomeScreen() {
       )}
 
       <WelcomeBack className="max-md:mb-6 md:mt-6" />
-      <div ref={gridRef}>
+      <div>
         <BentoGrid className="mt-7 md:mt-6">
-          <BentoCell className={cn(roomy && "lg:col-span-9")}>
-            <div className="hidden md:block">
+          <BentoCell>
+            <div id="home-eat" className="scroll-mt-24">
+              <SectionHeader
+                title="Eat out"
+                subtitle="Restaurant orders and fast-food hacks."
+                action={{ label: "See all", to: "/fast-hacks" }}
+              />
+            </div>
+            <div className="mt-3.5 hidden md:block">
               <FilterChips
                 label="Filter eat-out suggestions"
                 options={EAT_OUT_CHIPS}
                 selected={eatChips}
                 onToggle={toggle(setEatChips)}
                 onClear={() => setEatChips([])}
-              />
-            </div>
-            <div id="home-eat" className="scroll-mt-24 md:mt-6">
-              {coords && (
-                <span className="mt-[3px] hidden min-h-11 max-w-full items-center gap-2 text-xs type-meta text-text-secondary md:flex">
-                  <Icon name="location" size={14} />
-                  <span className="truncate">{place ?? UI.location.eyebrow}</span>
-                </span>
-              )}
-              <SectionHeader
-                title="Eat Out Near You"
-                subtitle={`Picked for your ${goalPhrase} goal`}
-                action={{ label: "See all", to: "/fast-hacks" }}
               />
             </div>
             <div ref={eatShelfRef} className="mt-3">
@@ -481,23 +482,9 @@ export function HomeScreen() {
             </div>
           </BentoCell>
 
-          <BentoCell
-            className={cn(
-              roomy &&
-                "lg:sticky lg:top-24 lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:self-start",
-            )}
-          >
-            <div id="home-today" className="scroll-mt-24">
-              <TodayPanel
-                withShortcuts={desktop}
-                budget={budget}
-                guest={guest}
-                metrics={metrics}
-              />
-            </div>
-          </BentoCell>
+          <TodayPanel desktop={desktop} budget={budget} guest={guest} />
 
-          <BentoCell className={cn(roomy && "lg:col-span-9")}>
+          <BentoCell>
             <div id="home-cook" className="scroll-mt-24">
               <SectionHeader title="Cook at Home" action={{ label: "See all", to: "/recipes" }} />
             </div>

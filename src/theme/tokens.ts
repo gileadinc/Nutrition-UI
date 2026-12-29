@@ -10,7 +10,7 @@ export const COLORS = {
   surfaceWhite: '#FFFFFF',
   surfaceCard: '#FFFFFF',
   authCanvas: '#FFFFFF',
-  designOrange: '#F47B1A',
+  designOrange: '#FF7A00',
   brandWarmGray: '#F4F6F9',
   foodPhotoBackground: '#E8EAED',
   planCalories: '#E9EDF5',
@@ -28,12 +28,12 @@ export const COLORS = {
   focus: '#1B3A6B',
   brandNavy: '#1B3A6B',
   navySoft: '#F0F3F8',
-  // Secondary: teal, sparingly. tealAction is a fill under a navy label; graphic is data
-  tealAction: '#F47B1A',
+  // Legacy tealAction alias uses brand orange; graphic is muted data
+  tealAction: '#FF7A00',
   graphic: '#9E632D',
   brandTealSoft: '#FFF0E1',
   // Teal state roles
-  selected: '#B44A0C',
+  selected: '#C74E00',
   onSelected: '#FFFFFF',
   controlOn: '#CA540B',
   indicator: '#B44A0C',
@@ -44,17 +44,20 @@ export const COLORS = {
   positiveInk: '#A1410C',
   progress: '#CA540B',
   // Accent: orange. ForkThis!, the logotype, calorie data, alerts
-  accent: '#F47B1A',
+  accent: '#FF7A00',
+  accentButton: '#C74E00',
+  onAccentButton: '#FFFFFF',
   accentSoft: '#FFF7EF',
   accentGraphic: '#CA540B',
   accentInk: '#B44A0C',
-  onAccent: '#FFFFFF',
+  onAccent: '#173259',
   // Badges and surfaces
   errorRed: '#EF4444',
   errorSoft: '#FFEEEE',
   badgeGold: '#DBAD73',
   // Metric graphics and their AA ink are registered separately.
-  metricTeal: '#007A7A',
+  metricTeal: '#007A7A', // readable ink/line alias, not the bright brand swatch
+  metricTealGraphic: '#00CFCF',
   metricTealSoft: '#E5F4F4',
   waterGraphic: '#1E88E5',
   water: '#1767B0',
@@ -93,7 +96,7 @@ export const COLORS = {
   // Status
   statusLow: '#EF4444',
   statusOk: '#1B3A6B',
-  statusGood: '#22A45D',
+  statusGood: '#526784',
   statusOver: '#E08A1E',
   // Ramps
   navy50: '#F0F3F8',
@@ -111,7 +114,7 @@ export const COLORS = {
   teal200: '#FFE2C9',
   teal300: '#FBC6A0',
   teal400: '#F7A569',
-  teal500: '#F47B1A',
+  teal500: '#FF7A00',
   teal600: '#CA540B',
   teal700: '#B44A0C',
   teal800: '#A1410C',
@@ -121,7 +124,7 @@ export const COLORS = {
   orange200: '#FFE2C9',
   orange300: '#FBC6A0',
   orange400: '#F7A569',
-  orange500: '#F47B1A',
+  orange500: '#FF7A00',
   orange600: '#CA540B',
   orange700: '#B44A0C',
   orange800: '#A1410C',
@@ -143,7 +146,7 @@ export const SEMANTIC = {
   accentText: COLORS.accentInk, // 4.93:1 on white
   errorText: COLORS.errorRed,
   accentOnDark: COLORS.accent, // 3.97:1 on primary — graphics and large text only
-  tealOnDark: COLORS.tealAction, // 4.67:1 on primary
+  tealOnDark: COLORS.tealAction, // 4.31:1 on primary, graphic only
   badgeGoldStrong: COLORS.badgeGold,
 } as const
 

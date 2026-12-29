@@ -7,6 +7,7 @@
 
 import type { AllergenInfo, DietaryCheck, FastHack, MenuItem, Recipe } from "@/lib/api";
 import { HACK_FILTER, RECIPE_FILTER } from "@/lib/nutrition";
+import { cleanDescription, cleanTitle } from "@/lib/recipeText";
 
 const num = (v: unknown, fallback = 0) =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
@@ -32,6 +33,9 @@ export interface RecipeVM {
   protein: number;
   carbs: number;
   fat: number;
+  /** False when the API has no figure, so the 0 above is not a real value. */
+  carbsKnown: boolean;
+  fatKnown: boolean;
   servings: number;
   ingredients: string[];
   steps: string[];
@@ -72,18 +76,20 @@ export function toRecipeVM(r: Recipe): RecipeVM {
   const category = str(r.category);
   return {
     id: r.id,
-    title: r.title,
+    title: cleanTitle(r.title),
     image: str(r.imageUrl),
     minutes,
     time: minutes > 0 ? `${minutes} min` : "",
     category,
     badge:
       minutes <= 20 && ingredients.length <= 8 && (r.steps ?? []).length <= 5 ? "Easy" : "Medium",
-    description: str(r.description),
+    description: cleanDescription(str(r.description)),
     calories,
     protein,
     carbs: num(r.carbs),
     fat: num(r.fat),
+    carbsKnown: typeof r.carbs === "number",
+    fatKnown: typeof r.fat === "number",
     servings: num(r.servings, 1),
     ingredients,
     steps: r.steps ?? [],

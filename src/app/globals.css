@@ -3,8 +3,19 @@
 
 @custom-variant lg-short (@media (width >= 64rem) and (height <= 60rem));
 
+:root {
+  --ft-press: 150ms;
+  --ft-change: 210ms;
+  --ft-enter: 280ms;
+  --ft-receipt: 320ms;
+  --ft-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @theme {
-  /* Synced with forkthis-web src/styles/tokens.css (2026-12-24). */
+  /* Synced with forkthis-web src/styles/tokens.css (2026-12-28, review/web-interaction-polish). */
+  /* Shared editable surface geometry; action pills are intentionally separate. */
+  --radius-field: 16px;
+  --radius-field-compact: 12px;
   /* 2026-09-24, client: navy is the primary colour, teal a sparing secondary,
      orange the accent (Ask ForkThis!, calorie data), and about 70% of
      every screen white or off-white. The warm cream grounds are retired.
@@ -19,9 +30,10 @@
   /* Selected onboarding component reference, 2026-11-17. */
   --color-onboarding-progress-track: #d9d9d9;
   --color-onboarding-choice: #e9edf5;
-  --color-design-orange: #f47b1a;
+  --color-design-orange: #ff7a00;
   --color-brand-warm-gray: #f4f6f9;
-  --color-food-photo-bg: #e8eaed;
+  --color-food-photo-bg: #f7f7f7;
+  --color-food-card-surface: #f7f7f7;
   --color-plan-calories: #e9edf5;
   --color-plan-protein: #ffe6d1;
   --color-plan-fat: #fbe4d4;
@@ -44,13 +56,11 @@
   --color-intro-card: #edf4ff;
   --color-intro-cook: #ff5e00;
   --color-intro-hack: #114ca8;
-  --color-intro-log: #00b1ac;
+  --color-intro-log: #1b3a6b;
 
-  /* Secondary: teal, used sparingly. `teal-action` is a fill that carries a
-     navy label (4.67:1); `graphic` is the data colour for rings, bars and
-     progress (3.30:1 on white, clearing the 3:1 non-text floor). Teal text,
-     where it is ever needed, is teal-800. */
-  --color-teal-action: #f47b1a;
+  /* Legacy teal-action alias is now bright orange. Use on-accent navy600
+     for text (4.91:1); graphic is the muted data color. */
+  --color-teal-action: #ff7a00;
   /* The welcome-back card (Flutter MindCardColors: hackBottom lifted 35%, hackInk). */
   --color-welcome: #f5bc9a;
   --color-welcome-ink: #6e2e07;
@@ -60,10 +70,8 @@
   /* Teal marks selection and state (2026-09-25): navy acts, teal selects.
      Spec: ../docs/2026-09-25-teal-and-assistant-redesign-design.md. */
   /* 2026-12-22: Flutter is the source of truth; its `selected` is orange-700. */
-  --color-selected: #b44a0c;
-  /* White on the solid teal fill: client decision 2026-09-25. 2.41:1 — below
-     AA, accepted knowingly (as white on the orange ForkThis! button). The ✓ keeps
-     selection from resting on colour alone. Light teal tints keep dark text. */
+  --color-selected: var(--color-accent-button);
+  /* White labels and icons on the contrast-safe filled orange selection. */
   --color-on-selected: #ffffff;
   --color-control-on: #ca540b;
   --color-indicator: #b44a0c;
@@ -74,15 +82,17 @@
   --color-positive-ink: #a1410c;
   --color-progress: #ca540b;
 
-  /* Accent: orange. A fill (`accent`) carries a white `on-accent` label —
-     2.84:1, below AA, by client decision (2026-09-24). `accent-graphic` is
-     calorie and meal data; `accent-ink` is orange icons and text, alerts
-     included. design-qa #9 keeps the accent to the files that are allowed it. */
-  --color-accent: #f47b1a;
+  /* Accent: vivid orange is a decorative/fill role. On-accent navy600
+     clears AA; keep accent-graphic and accent-ink darker for charts,
+     visible outlines, and text on white. */
+  --color-accent: #ff7a00;
+  /* Filled orange controls keep white content at AA contrast. */
+  --color-accent-button: #c74e00;
+  --color-on-accent-button: #ffffff;
   --color-accent-soft: #fff7ef;
   --color-accent-graphic: #ca540b;
   --color-accent-ink: #b44a0c;
-  --color-on-accent: #ffffff;
+  --color-on-accent: #173259;
 
   /* The ramps. Tints mix toward white; navy's shades mix toward #0A1428, and
      orange's and teal's keep their hue and drop lightness, because mixing
@@ -102,14 +112,15 @@
   --color-orange-200: #ffe2c9;
   --color-orange-300: #fbc6a0;
   --color-orange-400: #f7a569;
-  --color-orange-500: #f47b1a;
+  --color-orange-500: #ff7a00;
   --color-orange-600: #ca540b;
   --color-orange-700: #b44a0c;
   --color-orange-800: #a1410c;
   --color-orange-900: #72320c;
 
   /* Registered metric accents: teal, and a blue graphic/AA ink for water. */
-  --color-metric-teal: #007a7a;
+  --color-metric-teal: #007a7a; /* readable ink and thin chart lines */
+  --color-metric-teal-graphic: #00cfcf;
   --color-metric-teal-soft: #e5f4f4;
   --color-water-ink: #1767b0;
   --color-water: #1e88e5;
@@ -160,7 +171,7 @@
 
   --color-status-low: #ef4444;
   --color-status-ok: #1b3a6b;
-  --color-status-good: #22a45d;
+  --color-status-good: #526784;
   --color-status-over: #e08a1e;
 
   --font-sans: var(--font-inter), 'Inter Variable', Inter, system-ui, sans-serif;
@@ -250,8 +261,7 @@
 }
 
 /**
- * Admin-only palette (updated 2026-12-18 from the forkthis-admin-developer-handoff "white canvas,
- * navy acts, slate blue selects" tokens). The consumer app keeps its own palette: these are
+ * Admin-only palette (updated from forkthis-admin-developer-handoff, review/admin-creation-dec24-B). The consumer app keeps its own palette: these are
  * scoped to .admin-console, plus html.admin-active so dialogs and toasts portalled into <body>
  * match (AdminFont toggles the class while an admin page is open). Tailwind utilities read
  * `var(--color-*)` at the point of use, so overriding the variables inside the scope restyles
@@ -265,41 +275,44 @@
   --color-brand-cream: #fff;
   --color-navy-soft: #f4f6f9;
   --color-navy-50: #f4f6f9;
-  --color-navy-100: #e9edf4;
+  --color-navy-100: #e9edf5;
 
-  --color-primary: #131f38;
-  --color-primary-hover: #253b5c;
-  --color-primary-pressed: #0d172b;
-  --color-primary-soft: #e9edf4;
-  --color-focus: #131f38;
-  --color-brand-navy: #131f38;
-  --color-graphic: #131f38;
+  --color-primary: #1b3a6b;
+  --color-primary-hover: #173259;
+  --color-primary-pressed: #132b4c;
+  --color-primary-soft: #e9edf5;
+  --color-focus: #1b3a6b;
+  --color-brand-navy: #1b3a6b;
+  --color-graphic: #1b3a6b;
 
-  --color-text-primary: #131f38;
+  --color-text-primary: #1b3a6b;
   --color-text-secondary: #4e5c72;
   --color-text-tertiary: #5e687a;
   --color-error-red: #b91c1c;
 
+  --radius-field: 8px;
+  --radius-field-compact: 8px;
+
   --color-selected: #314a71;
   --color-control-on: #314a71;
   --color-indicator: #314a71;
-  --color-accent: #f47b1a;
+  --color-accent: #ff7a00;
   --color-accent-ink: #9c410b;
   --color-accent-soft: #fff0e2;
   --color-eyebrow: #9c410b;
-  --color-icon-well: #e9edf4;
+  --color-icon-well: #e9edf5;
   --color-icon-well-ink: #314a71;
-  --color-positive: #e7f8f8;
-  --color-positive-ink: #056664;
+  --color-positive: #fff0e2;
+  --color-positive-ink: #9c410b;
 
   --admin-selected: #314a71;
   --admin-on-selected: #fff;
   --admin-control-on: #314a71;
   --admin-indicator: #314a71;
-  --admin-icon-well: #e9edf4;
+  --admin-icon-well: #e9edf5;
   --admin-icon-well-ink: #314a71;
 
-  --admin-shadow-raised: 0 4px 18px 0 #131f380d;
+  --admin-shadow-raised: 0 4px 18px 0 #1b3a6b0d;
 }
 
 /* Phone rails scroll by drag, as they do in the app: the native track under a
@@ -505,6 +518,12 @@
 }
 
 /* Side notifications slide in from the edge they live on. */
+/* Keep the one empty-dashboard logging action clear of the floating launcher.
+ * The combined navigation and assistant remain on other recorded screens. */
+@media (max-width: 767px) and (max-height: 700px) {
+  [data-slot="log-overview-empty"] { padding-block: 0.75rem; }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -516,38 +535,9 @@
   }
 }
 
-/* A limit being passed: the chip lands with one small overshoot and the arrow
-   inside it rises once. No fill-mode, so reduced motion (which drops the
-   animation) and a finished animation look identical. */
-@keyframes over-nudge {
-  0% {
-    transform: scale(0.86);
-  }
-  55% {
-    transform: scale(1.06);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes over-rise {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  45% {
-    transform: translateY(-2px);
-  }
-}
-
+/* Keep a limit change readable without bouncing the warning. */
 @media (prefers-reduced-motion: no-preference) {
-  .over-chip {
-    animation: over-nudge 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  }
-  .over-chip > svg {
-    animation: over-rise 1400ms ease-in-out 520ms 2;
-  }
+  .over-chip { animation: fade-in var(--ft-change) var(--ft-ease) backwards; }
 }
 
 /* The stretch of a bar that is past its limit: the same hatch the SVG charts
@@ -571,20 +561,21 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .insight-ring {
-    animation: insight-ring-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+    animation: insight-ring-in var(--ft-enter) var(--ft-ease) backwards;
   }
 }
 
 /* A metric row's bar grows from empty once, on arrival. */
 @keyframes insight-bar-in {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .insight-bar {
-    animation: insight-bar-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+    transform-origin: left;
+    animation: insight-bar-in var(--ft-enter) var(--ft-ease) backwards;
   }
 }
 
@@ -696,7 +687,7 @@
    The footer is also `sticky` now, so it holds either way. Guarded by
    src/styles/drawerMotion.test.ts. */
 .drawer-panel {
-  animation: drawer-in 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  animation: drawer-in var(--ft-enter) var(--ft-ease) backwards;
 }
 
 /* A page arriving through the shell: `FadeThroughPageTransitionsBuilder` in
@@ -719,7 +710,7 @@
 }
 
 .route-in {
-  animation: route-in 380ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  animation: route-in var(--ft-enter) var(--ft-ease) backwards;
 }
 
 /* A hack or a recipe opening from its list: it rises into place rather than
@@ -740,7 +731,7 @@
 }
 
 .route-in-detail {
-  animation: route-in-detail 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: route-in-detail var(--ft-enter) var(--ft-ease) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -778,7 +769,7 @@
 /* `backwards` for the reason `.drawer-panel` gives: no transform may outlive
    the entrance. */
 .filter-sheet-panel {
-  animation: drawer-in 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  animation: drawer-in var(--ft-enter) var(--ft-ease) backwards;
 }
 
 @media (min-width: 768px) {
@@ -804,7 +795,7 @@
    never had the transform. Sheets and the tour stay portalled regardless:
    the transform still exists for the 260ms of the entrance. */
 .page-settle {
-  animation: page-settle 260ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  animation: page-settle var(--ft-enter) var(--ft-ease) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -844,7 +835,7 @@
    style, so holding it added nothing but a transform that outlived the
    entrance (and made the step a containing block for `fixed`). */
 .onb-step-in {
-  animation: onb-step-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: onb-step-in var(--ft-enter) var(--ft-ease) backwards;
 }
 
 .onb-step-back {
@@ -852,12 +843,12 @@
 }
 
 .onb-pop {
-  animation: onb-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: onb-pop var(--ft-change) var(--ft-ease) backwards;
 }
 
 /* The progress fill grows to the new step (T05). Once, never looping. */
 .onb-progress-fill {
-  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--ft-change) var(--ft-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -968,14 +959,10 @@
   border-right-color: transparent;
   opacity: 0.75;
 }
-.assistant-mark[data-animated="true"] .assistant-mark-orbit { animation: assistant-orbit 12s linear infinite; }
-.assistant-mark[data-animated="true"] .assistant-mark-core { animation: assistant-breathe 5s ease-in-out infinite; }
-.assistant-mark[data-state="thinking"] .assistant-mark-orbit { animation-duration: 1.4s; }
-@keyframes assistant-orbit { to { transform: rotate(360deg); } }
-@keyframes assistant-breathe { 0%, 100% { transform: scale(0.9); opacity: 0.75; } 50% { transform: scale(1.06); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .assistant-mark .assistant-mark-orbit, .assistant-mark .assistant-mark-core { animation: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-mark[data-state="thinking"] .assistant-mark-orbit { animation: assistant-orbit 1.4s linear infinite; }
 }
+@keyframes assistant-orbit { to { transform: rotate(360deg); } }
 
 /* Modal dialogs: keep scroll gestures from chaining to the page behind. ::backdrop
    is not a scroll container, so it needs overflow hidden for the rule to apply. */
@@ -1006,24 +993,345 @@ button, [role='button'], [role='tab'], nav a, summary, select {
   html, body { overflow-x: clip; }
 }
 
-/* Home's three cards on a phone (Flutter HomeMindCards): each rises in just
-   after the one before, its picture pops, and one soft sheen crosses it. */
-@keyframes mind-card-in { from { opacity: 0; transform: translateY(22px) scale(0.92); } }
-@keyframes mind-art-in { from { opacity: 0; transform: translateY(14px) rotate(-10deg) scale(0.55); } }
-@keyframes mind-sheen { from { transform: translateX(-160%); } to { transform: translateX(320%); } }
-@keyframes reveal-rise { from { opacity: 0; transform: translateY(16px); } }
-.mind-sheen { transform: translateX(-160%); background: linear-gradient(to right, transparent, color-mix(in srgb, white 20%, transparent), transparent); }
 @media (max-width: 767px) {
   .mind-art { opacity: var(--fade, 1); }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  .mind-card { animation: mind-card-in 560ms cubic-bezier(0.34, 1.3, 0.64, 1) calc(var(--i, 0) * 180ms) backwards; }
-  .mind-art { animation: mind-art-in 750ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 180ms + 210ms) backwards; }
-  .mind-sheen { animation: mind-sheen 525ms ease-in-out calc(var(--i, 0) * 180ms + 600ms) backwards; }
-  .plan-plate { animation: mind-card-in 330ms ease-out backwards; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .reveal-rise { animation: reveal-rise 600ms ease-out var(--rise-delay, 0ms) backwards; }
+  .reveal-rise, .ft-route { animation: ft-arrive var(--ft-enter) var(--ft-ease) backwards; }
+}
+@keyframes ft-arrive { from { opacity: .6; } }
+
+/* ForkThis controls: one role-based system for fields and popup menus. */
+@layer components {
+  .ft-input { border:1px solid var(--color-border-default); border-radius:var(--radius-field); background:#fff; color:var(--color-text-primary); outline:none; font-weight:500; transition:border-color .15s,background-color .15s,box-shadow .15s; }
+  .ft-input::placeholder { color:var(--color-text-neutral-500); }
+  .ft-input:hover:not(:disabled), .ft-input[data-preview-state="hover"] { border-color:var(--color-navy-400); background:var(--color-navy-soft); }
+  .ft-input[aria-invalid="true"] { border-color:var(--color-error-ink); background:var(--color-error-soft); }
+  .ft-input[readonly], .ft-input[aria-readonly="true"] { background:var(--color-navy-soft); border-color:var(--color-border-divider); color:var(--color-text-primary); cursor:default; }
+  .ft-input[data-warning="true"] { border-color:var(--color-amber-700,var(--color-accent-ink)); background:var(--color-accent-soft); }
+  .ft-input:disabled { background:var(--color-primary-soft); color:var(--color-text-neutral-500); cursor:not-allowed; }
+  .ft-select { border-radius:var(--radius-field); padding:0 1rem; font-size:.9375rem; width:100%; }
+  .ft-select-icon { display:flex; flex-shrink:0; color:var(--color-text-secondary); }
+  .ft-select[data-popup-open] .ft-select-icon { transform:rotate(180deg); }
+  .ft-select-positioner { z-index:9999; }
+  .ft-select-popup { padding:6px; background:white; border:1px solid var(--color-border-default); border-radius:var(--radius-field); box-shadow:0 8px 24px #141b3420; }
+  .ft-select-list { position:relative; display:grid; gap:3px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--color-navy-300) transparent; border-radius:10px; }
+  .ft-select-option { display:flex; align-items:center; gap:12px; min-height:48px; cursor:pointer; padding:10px 9px; border-radius:10px; font-size:.9375rem; line-height:1.35; color:var(--color-text-primary); }
+  .ft-select-option[data-highlighted] { background:var(--color-primary-soft); }
+  .ft-select-option[data-selected] { color:var(--color-accent-ink); background:var(--color-accent-soft); font-weight:600; }
+  .ft-select-option[data-disabled] { color:var(--color-text-neutral-500); cursor:not-allowed; }
+  .ft-select-option[data-highlighted] { outline:2px solid var(--color-focus); outline-offset:-2px; }
+  .ft-select-option[data-selected][data-highlighted] { outline-color:var(--color-accent-ink); }
+  .ft-select-check { display:flex; width:18px; height:18px; flex:none; align-items:center; justify-content:center; color:var(--color-accent-ink); }
+  .ft-button { transition:background-color .15s, border-color .15s, color .15s; }
+  .ft-button:active:not(:disabled), .ft-button[data-preview-state="pressed"] { background:var(--color-primary-soft); }
+  .ft-button[data-variant="primary"]:active:not(:disabled), .ft-button[data-variant="primary"][data-preview-state="pressed"] { background:var(--color-primary-pressed); }
+  .ft-button[data-variant="primary"][data-preview-state="hover"] { background:var(--color-primary-hover); }
+  .ft-button[data-variant="secondary"]:hover:not(:disabled), .ft-button[data-variant="secondary"][data-preview-state="hover"], .ft-button[data-variant="tertiary"]:hover:not(:disabled) { background:var(--color-navy-soft); }
+  .ft-chip:hover:not(:disabled):not([aria-pressed="true"]), .ft-chip[data-preview-state="hover"] { border-color:var(--color-primary); background:var(--color-navy-soft); }
+  .ft-chip:active:not(:disabled):not([aria-pressed="true"]), .ft-chip[data-preview-state="pressed"] { background:var(--color-primary-soft); }
+  .ft-chip:disabled { background:var(--color-navy-soft); color:var(--color-text-neutral-500); opacity:1; border-color:var(--color-border-divider); }
+  .ft-chip[aria-pressed="true"]:not(:disabled) { background:var(--color-selected); color:var(--color-on-selected); border-color:transparent; }
+  .ft-chip[aria-pressed="true"]:hover:not(:disabled) { background:var(--color-orange-800); }
+  @media (prefers-reduced-motion:reduce) { .ft-button,.ft-input { transition:none; } }
+}
+
+/* Interaction state precedence: do not let an old call-site background obscure feedback. */
+.ft-input:hover:not(:disabled):not([readonly]):not([aria-readonly="true"]):not([aria-invalid="true"]):not([data-warning="true"]):not([data-popup-open]),
+.ft-input[data-preview-state="hover"] { border-color:var(--color-navy-400); background:var(--color-navy-soft); }
+.ft-input[aria-invalid="true"] { border-color:var(--color-error-ink); background:var(--color-error-soft); }
+.ft-input[data-warning="true"] { border-color:var(--color-accent-ink); background:var(--color-accent-soft); }
+.ft-input:disabled { border-color:var(--color-border-divider); background:var(--color-primary-soft); color:var(--color-text-neutral-500); }
+.ft-button[data-preview-state="hover"][data-variant="primary"] { background:var(--color-primary-hover); }
+.ft-button[data-preview-state="pressed"][data-variant="primary"] { background:var(--color-primary-pressed); }
+.ft-button[data-preview-state="hover"][data-variant="secondary"],.ft-chip[data-preview-state="hover"] { background:var(--color-navy-soft); border-color:var(--color-navy-400); }
+.ft-button[data-preview-state="pressed"][data-variant="secondary"],.ft-chip[data-preview-state="pressed"] { background:var(--color-primary-soft); }
+.ft-chip:disabled { background:var(--color-navy-soft); border-color:var(--color-border-divider); color:var(--color-text-neutral-500); opacity:1; }
+/* Embedded numeric entry and conversational fields intentionally keep their
+   distinct layout, but visibly signal hover/focus with the same navy roles. */
+.ft-embedded-entry { border-radius:var(--radius-field-compact); }
+.ft-embedded-entry:hover:not(:disabled) { background:var(--color-navy-soft); }
+.ft-teal-fill { background-color:var(--color-metric-teal-graphic); }
+.ft-composer-surface:hover { border-color:var(--color-navy-400); }
+.ft-search-surface:hover:not(:disabled):not(:has(input:disabled)):not(:has(input[aria-invalid="true"])) { border-color:var(--color-navy-400); background:var(--color-navy-soft); }
+button.ft-search-surface:focus-visible { outline:2px solid var(--color-focus); outline-offset:-1px; border-color:var(--color-focus); box-shadow:none; }
+/* Approved LogThis contextual variant: navy fill or outline, not orange.
+   It shares the same hover/focus/disabled contract, but retains metric selection. */
+.ft-chip-context { transition:background-color .15s,border-color .15s,color .15s; }
+.ft-chip-context:hover:not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]) { border-color:var(--color-primary); background:var(--color-navy-soft); }
+.ft-chip-context:disabled { background:var(--color-navy-soft); color:var(--color-text-neutral-500); opacity:1; cursor:not-allowed; }
+@media (prefers-reduced-motion:reduce) { .ft-chip-context { transition:none; } }
+
+
+/* Pills stay on one line. Longer primary actions can wrap at larger text sizes. */
+:where(.ft-button,.ft-chip,.ft-chip-context.rounded-full,button.rounded-full:not([data-ui="select"]),a.rounded-full) {
+  white-space:nowrap;
+}
+.ft-button > svg,.ft-chip > svg { flex-shrink:0; }
+@media(max-width:480px) {
+  :where(.flex,.inline-flex):has(> .ft-button + .ft-button) { flex-wrap:wrap; }
+}
+
+/* Single-stroke focus contract. The stroke meets the existing field edge
+   rather than forming a second concentric border. Dark-filled surfaces
+   use contrasting brand-edge strokes. These rules
+   override older call-site rings without suppressing keyboard visibility. */
+:is(.ft-input,.ft-embedded-entry):focus-visible,
+.ft-input[data-popup-open],
+.ft-input[data-preview-state="focus"] {
+  outline:2px solid var(--color-focus);
+  outline-offset:-1px;
+  box-shadow:none;
+  border-color:var(--color-focus);
+}
+.ft-input:focus-visible:not([aria-invalid="true"]):not([data-warning="true"]):not([readonly]):not([aria-readonly="true"]),
+.ft-input[data-popup-open]:not([aria-invalid="true"]):not([data-warning="true"]),
+.ft-input[data-preview-state="focus"] { background:#fff; }
+:is(.ft-input,.ft-embedded-entry)[aria-invalid="true"]:focus-visible { outline-color:var(--color-error-ink); border-color:var(--color-error-ink); }
+.ft-input[data-warning="true"]:focus-visible { outline-color:var(--color-accent-ink); border-color:var(--color-accent-ink); }
+:is(.ft-button,.ft-chip,.ft-chip-context,button.rounded-full,a.rounded-full):focus-visible,
+:is(.ft-button,.ft-chip)[data-preview-state="focus"] {
+  outline:2px solid var(--color-focus);
+  outline-offset:-1px;
+  box-shadow:none;
+}
+:is(.ft-button[data-variant="primary"],.ft-button.bg-primary,.ft-button.bg-brand-navy,
+  .ft-chip-context.bg-primary,.ft-chip-context.bg-brand-navy,
+  button.rounded-full.bg-primary,button.rounded-full.bg-brand-navy,a.rounded-full.bg-primary,a.rounded-full.bg-brand-navy):focus-visible,
+.ft-button[data-variant="primary"][data-preview-state="focus"] {
+  /* Orange #FF7A00 against navy #1B3A6B: 4.31:1. Touch the edge directly,
+     avoiding the visual double stroke of white inset outlines. */
+  outline-color:var(--color-accent);
+  outline-offset:-1px;
+}
+:is(.ft-chip[aria-pressed="true"],.ft-chip.bg-selected):focus-visible,
+.ft-chip[aria-pressed="true"][data-preview-state="focus"] {
+  /* Navy 900 #0D1C33 against selected orange #B44A0C: 3.19:1. */
+  background:var(--color-selected);
+  outline-color:var(--color-navy-900);
+  outline-offset:-1px;
+}
+/* Composite controls own the focus stroke at the wrapper only when the text
+   control inside has keyboard focus. Reveal/clear/send buttons receive their
+   own outline, not another surrounding ring. */
+:is(.ft-field-surface,.ft-composer-surface):has(:is(input,textarea):focus-visible) {
+  outline:2px solid var(--color-focus);
+  outline-offset:-1px;
+  border-color:var(--color-focus);
+  box-shadow:none;
+}
+:is(.ft-field-surface,.ft-composer-surface):has(:is(input,textarea)[aria-invalid="true"]:focus-visible) {
+  outline-color:var(--color-error-ink);
+  border-color:var(--color-error-ink);
+}
+:is(.ft-field-surface,.ft-composer-surface) :is(input,textarea):focus-visible {
+  outline:none;
+  box-shadow:none;
+}
+:where(.ft-chip.bg-selected,.ft-chip[aria-pressed="true"]) :focus-visible {
+  outline-color:var(--color-on-selected);
+}
+
+/* At large text on a narrow phone, retain the recognizable fork without a
+ * viewport-wide pill. The threshold is relative to the actual root font,
+ * unlike a viewport media query, so browser text-only resizing is covered.
+ * The trigger's explicit accessible name remains unchanged. */
+[data-slot="assistant-fab-trigger"] {
+  gap: clamp(0px, calc((100vw - 15rem) * 100), 0.5rem);
+  padding-inline: clamp(14px, calc((100vw - 15rem) * 100), 1rem);
+}
+[data-slot="assistant-fab-label"] {
+  max-width: clamp(0px, calc((100vw - 15rem) * 100), 12rem);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Motion is additive. All final values, labels and hit areas exist at rest. */
+/* Allow a long full-width action to grow on narrow, enlarged layouts. */
+@media (max-width: 24rem) {
+  .ft-button.w-full { min-width: 0; height: auto; min-height: 3.5rem; white-space: normal; overflow-wrap: anywhere; }
+}
+.ft-button[aria-busy="true"] { cursor: progress; }
+.ft-favorite:is(:hover, :focus-visible) { background: var(--color-navy-soft); }
+.ft-disclosure:is(:hover, :focus-visible) { background: var(--color-navy-soft); }
+.ft-disclosure:active { background: var(--color-primary-soft); }
+[data-milestone="true"] { border-color: var(--color-accent); }
+@keyframes ft-check { from { opacity: .5; transform: scale(.86); } }
+@keyframes ft-reading { from { opacity: .6; transform: scaleY(0); } }
+@keyframes ft-total { from { opacity: .6; transform: translateY(4px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ft-button,.ft-chip,.ft-chip-context,.ft-disclosure,.ft-favorite,.ft-select-option,.ft-select-icon) {
+    transition: scale var(--ft-press) var(--ft-ease), transform var(--ft-change) var(--ft-ease),
+                background-color var(--ft-press), color var(--ft-press), border-color var(--ft-press);
+  }
+  :is(.ft-button, .ft-chip, .ft-chip-context):enabled:active { scale: .975; }
+  .ft-select-popup, .ft-state { animation: ft-arrive var(--ft-change) var(--ft-ease) backwards; }
+  .ft-check, .ft-select-check > svg { animation: ft-check var(--ft-change) var(--ft-ease) backwards; }
+  .drawer-panel.ft-centered { animation-name: modal-page-in; }
+  .ft-receipt-total { animation: ft-total var(--ft-receipt) var(--ft-ease) backwards; }
+  .ft-reading {
+    transform-origin: bottom;
+    animation: ft-reading var(--ft-enter) var(--ft-ease) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Layout responds to the actual readable space, including user-enlarged text.
+   Keep the standard 320px layout; reflow before a label is squeezed. */
+.ft-home-header { container-type:inline-size; }
+.ft-detail-page { container-type:inline-size; }
+.ft-meal-timing { grid-template-columns:repeat(auto-fit,minmax(min(100%,3.4rem),1fr)); }
+.ft-meal-timing button { overflow-wrap:anywhere; }
+@container (max-width: 13rem) {
+  .ft-home-header [data-tour="cards"] { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+  .ft-home-header .mind-card { min-height:4rem; height:auto; padding:.7rem 2.7rem .7rem .6rem; }
+  .ft-home-header .mind-card .mind-art { width:2.1rem; max-width:32%; top:50%; right:.25rem; transform:translateY(-50%); }
+  .ft-home-header .mind-card span { line-height:1.35; }
+  .ft-home-header .ft-home-header-row { flex-wrap:wrap; align-items:flex-start; }
+  .ft-home-header .ft-home-header-row > :first-child { flex-basis:100%; }
+  .ft-home-header .ft-home-header-row > :first-child > button { height:auto; min-height:1.4rem; }
+  .ft-home-header .ft-home-header-row > :first-child > p { white-space:normal; line-height:1.3; }
+  .ft-home-header .ft-home-header-row > :last-child { margin-left:auto; }
+}
+@container (max-width: 45rem) {
+  .ft-detail-hero,.ft-detail-body { grid-template-columns:minmax(0,1fr); gap:1rem; }
+  .ft-detail-body > * { grid-column:auto; grid-row:auto; position:static; }
+  .ft-detail-summary { display:none; }
+  .ft-detail-actions { flex:1 1 100%; max-width:none; min-width:0; flex-wrap:wrap; }
+  .ft-detail-actions > * { min-width:min(100%,4rem); }
+  .ft-detail-actions .ft-button { white-space:normal; min-width:0; height:auto; min-height:3.5rem; }
+}
+.ft-section-heading { flex-wrap:wrap; }
+.ft-section-heading > :first-child { flex-basis:min(100%,8rem); }
+
+/* Keep the goal and its page actions readable before compressing charts. */
+.ft-track-header,[data-slot="goal-context"],.ft-phone-metric-card { container-type:inline-size; }
+[data-testid="create-recipe-card"] > span[aria-hidden]:first-child { width:min(2.75rem,44px);height:min(2.75rem,44px); }
+[data-testid="create-recipe-card"] > span[aria-hidden]:last-child { width:min(2.25rem,36px);height:min(2.25rem,36px); }
+[data-testid="create-recipe-card"] > span:nth-child(2) { overflow-wrap:anywhere; }
+[data-slot="empty-log-choices"] > button { min-width:0; overflow-wrap:anywhere; }
+@container (max-width: 13rem) {
+  .ft-track-header-row { flex-wrap:wrap; }
+  .ft-track-header-row > :first-child { flex-basis:100%; }
+  .ft-track-header-row > :last-child { margin-left:auto;max-width:100%;flex-wrap:wrap; }
+  .ft-track-header-row > :last-child > :is(a,button) { width:min(2.75rem,48px);height:min(2.75rem,48px); }
+  .ft-track-header-row > :last-child > :is(a,button) > span { max-width:100%;max-height:100%; }
+  [data-slot="goal-context"] > div:first-child { flex-wrap:wrap; }
+  [data-slot="goal-context"] > div:first-child > span[aria-hidden] { display:none; }
+  [data-slot="goal-context"] > div:first-child > div { flex-basis:100%; }
+  .ft-phone-metric-card > header > span[aria-hidden] { display:none; }
+  .ft-phone-metric-card > header h3 a { display:inline;overflow-wrap:anywhere; }
+  .ft-phone-metric-card > header > :last-child { flex-shrink:0; }
+}
+
+[data-receipt="meal"] { container-type:inline-size; }
+@container (max-width: 10rem) {
+  [data-receipt="meal"] > section > div { padding:12px; }
+  [data-confirmation-hero] h3 { font-size:1.15rem; overflow-wrap:anywhere; }
+  [data-slot="receipt-food-card"] { margin:0 10px 12px; gap:8px; }
+  [data-slot="receipt-food-card"] > span { width:64px;height:64px; }
+  [data-slot="receipt-food-card"] > div { flex-basis:100%;margin-left:0;text-align:left;overflow-wrap:anywhere; }
+  [data-slot="receipt-actions"] { grid-template-columns:minmax(0,1fr); gap:8px; }
+  [data-slot="receipt-actions"] .ft-button { min-width:0;min-height:48px;height:auto;white-space:normal;padding:8px 12px;overflow-wrap:normal; }
+}
+
+/* Browse/picker food cards keep the full DOM name but render one title line. */
+.food-card-title {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Food cards: a true two-line cap, independent of tall grid rows and flex growth. */
+.food-card-subtext {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  flex: 0 0 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 2lh;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+/* LogThis first use — five equal invitations, no hidden horizontal choices. */
+.ft-log-start { container-type:inline-size; }
+.ft-log-start-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.ft-log-start-tile { grid-column:span 2; min-height:130px; background:#f7f8fa; box-shadow:0 2px 6px #1b3a6b08; transition:background .18s,border-color .18s,box-shadow .18s; }
+.ft-log-start-tile:hover { background:#fff; box-shadow:0 10px 24px #1b3a6b12; }
+.ft-log-start-tile[aria-pressed="true"] { background:#fff3e7; box-shadow:0 7px 20px #c74e0010; }
+.ft-log-start-tile[aria-pressed="true"] > span:nth-child(2) { color:var(--color-accent-ink); font-weight:700; }
+.ft-log-start-indicator { display:block; width:24px; height:3px; border-radius:3px; background:#d5dde8; flex:none; }
+.ft-log-start-tile[aria-pressed="true"] .ft-log-start-indicator { background:var(--color-accent-button); }
+@media (prefers-reduced-motion:reduce) { .ft-log-start-tile { transition:none; } }
+.ft-log-start-tile:last-child { grid-column:2 / span 2; }
+.ft-log-start-art { width:56px; height:56px; }
+/* Compact-height phone first entry: keep the full five-choice grid and
+ * primary target clear of the fixed tab bar, while permitting natural scroll
+ * at enlarged text and unusually short viewports. */
+@media (max-width:767px) and (max-height:700px) {
+  .ft-log-start { padding-block:16px; }
+  .ft-log-start > h1 { margin-bottom:8px; }
+  .ft-log-start > h1 img { height:60px; }
+  .ft-log-start > p { margin-bottom:12px; }
+  .ft-log-start-grid { gap:10px; }
+  .ft-log-start-tile { min-height:108px; padding-block:10px; gap:6px; }
+  .ft-log-start-art { width:44px; height:44px; }
+  .ft-log-start-art svg { width:38px; height:38px; }
+  .ft-log-start [data-slot="empty-log-action"] { margin-top:18px; }
+  .ft-log-start [data-slot="empty-log-action"] button {
+    scroll-margin-bottom:calc(4rem + 16px + env(safe-area-inset-bottom));
+  }
+}
+
+@container (min-width: 17rem) {
+  .ft-log-start-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .ft-log-start-tile:nth-child(4) { grid-column:2 / span 2; }
+  .ft-log-start-tile:last-child { grid-column:4 / span 2; }
+}
+/* When enlarged text leaves too little inline room for a tiled label,
+ * keep all choices visible as an uncropped list and allow normal CTA wrapping. */
+@media (max-width:767px) {
+  .ft-log-start[data-large-text="true"] .ft-log-start-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .ft-log-start[data-large-text="true"] .ft-log-start-tile {
+    grid-column:auto; flex-direction:row; justify-content:flex-start;
+    min-height:76px; padding:10px; gap:12px; text-align:left;
+  }
+  .ft-log-start[data-large-text="true"] .ft-log-start-tile > span:nth-child(2) { overflow-wrap:normal; word-break:normal; }
+  .ft-log-start[data-large-text="true"] .ft-log-start-indicator { margin-left:auto; }
+  .ft-log-start[data-large-text="true"] [data-slot="empty-log-action"] button {
+    display:block; white-space:normal; overflow-wrap:normal; word-break:normal;
+    scroll-margin-bottom:calc(4rem + 16px + env(safe-area-inset-bottom));
+  }
+}
+@container (min-width: 44rem) {
+  .ft-log-start-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; }
+  .ft-log-start-tile, .ft-log-start-tile:nth-child(4), .ft-log-start-tile:last-child { grid-column:auto; min-height:198px; padding:24px 12px; font-size:1.0625rem; gap:15px; }
+  .ft-log-start-art { width:86px; height:86px; }
+}
+
+/* A focused search results lane must stay readable, including enlarged text. */
+.ft-search-page { container-type:inline-size; }
+@container (max-width:48rem) {
+  .ft-search-page > .grid { grid-template-columns:minmax(0,1fr); }
+  .ft-search-page > .grid > aside { display:none; }
+  .ft-search-page .ft-search-result-grid { grid-template-columns:minmax(0,1fr); }
 }
 
 /* Nutrition-UI: keyframes our assistant (Melo) components use; forkthis-web names them assistant-*. */

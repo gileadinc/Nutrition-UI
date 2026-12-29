@@ -337,14 +337,19 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-3 pb-10">
-      <p className="flex flex-wrap items-center gap-2 text-[13px] text-text-secondary">
-        <Link to={fresh ? `${ROUTES.adminCatalogue}?create=${kind}` : list} className="font-semibold text-brand-navy hover:underline">
-          {fresh ? "Create content" : "Content"}
-        </Link>
-        <span aria-hidden>/</span>
-        <span>{recipe ? "Recipe" : "Fast Hack"}</span>
+      <Link
+        to={fresh ? `${ROUTES.adminCatalogue}?create=${kind}` : list}
+        className="inline-flex w-fit items-center gap-1.5 text-[13px] font-semibold text-text-secondary hover:text-brand-navy"
+      >
+        <Icon name="chevronLeft" size={14} />
+        Back to Content
+      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight text-brand-navy">
+          {fresh ? "Create" : "Edit"} {recipe ? "recipe" : "Fast Hack"}
+        </h1>
         {!fresh && <StatusBadge status={status} />}
-      </p>
+      </div>
 
       <CreatorProgress
         steps={steps.map((x) => x.label)}

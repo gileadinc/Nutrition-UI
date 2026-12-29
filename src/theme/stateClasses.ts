@@ -3,11 +3,11 @@
  * One home for these so a chip, a segment and a filter pill cannot drift
  * apart, and design-qa #10 can tell selection from action.
  */
-export const SELECTED_CHIP = 'border-transparent bg-selected text-on-selected'
+export const SELECTED_CHIP = 'ft-chip whitespace-nowrap border-transparent bg-selected text-on-selected'
 /** The plain unselected chip treatment. Several call sites add their own
  * `hover:` or use `text-text-secondary` instead — use this only where the
  * bare three classes already match. */
-export const UNSELECTED_CHIP = 'border-border-default bg-white text-text-primary'
+export const UNSELECTED_CHIP = 'ft-chip whitespace-nowrap border-border-default bg-white text-text-primary'
 export const CONTROL_ON = 'bg-control-on'
 export const CONTROL_ON_BORDER = 'border-control-on bg-control-on'
 export const ICON_WELL = 'bg-icon-well text-icon-well-ink'

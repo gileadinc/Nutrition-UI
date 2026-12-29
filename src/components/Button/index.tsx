@@ -29,8 +29,9 @@ export function PrimaryButton({
       type={type}
       onClick={onPress}
       disabled={disabled}
+      data-variant="primary"
       className={cn(
-        "w-full rounded-full bg-primary font-sans text-white transition-colors enabled:hover:bg-primary-hover",
+        "ft-button w-full rounded-full bg-primary font-sans text-white transition-colors enabled:hover:bg-primary-hover",
         PRIMARY_DISABLED,
         size === "large" ? "h-14 text-base type-button" : "h-[52px] text-sm type-button",
         className,
@@ -61,8 +62,9 @@ export function SecondaryButton({
       type="button"
       onClick={onPress}
       disabled={disabled}
+      data-variant="secondary"
       className={cn(
-        "h-14 w-full rounded-full border border-border-default bg-white",
+        "ft-button h-14 w-full rounded-full border border-border-default bg-white",
         "text-sm type-button-secondary text-primary transition-colors",
         OUTLINE_DISABLED,
         className,
@@ -103,7 +105,7 @@ export function SocialButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex h-[52px] w-full items-center justify-center gap-3 rounded-full border disabled:cursor-not-allowed disabled:opacity-60",
+        "flex h-[52px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-full border disabled:cursor-not-allowed disabled:opacity-60",
         dark
           ? "border-text-primary bg-text-primary text-white"
           : "border-border-google bg-white text-google-label",
@@ -136,7 +138,7 @@ export function ActionButton({
   style?: CSSProperties;
 }) {
   const cls = cn(
-    "flex h-13 w-full items-center justify-center rounded-2xl text-onb-body",
+    "ft-button flex h-13 w-full items-center justify-center rounded-full text-onb-body",
     variant === "primary"
       ? "bg-primary type-button text-white"
       : "type-button-secondary border border-border-default bg-white text-primary",

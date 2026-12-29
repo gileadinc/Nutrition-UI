@@ -19,6 +19,7 @@ import {
 } from "@/lib/store";
 import { recipeNutrition, useCustomRecipes, type CustomRecipe } from "@/lib/store/customRecipes";
 import type { SavedItem } from "@/lib/api";
+import { cleanDescription, cleanTitle } from "@/lib/recipeText";
 import { SELECTED_CHIP } from "@/components/styles";
 
 const REVIEW_LABEL: Partial<Record<NonNullable<CustomRecipe["reviewStatus"]>, string>> = {
@@ -96,8 +97,11 @@ export function SavedScreen() {
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {list.map((i) => {
         const full = kind === "recipe" ? recipeById.get(i.itemId) : hackById.get(i.itemId);
-        const calories = full?.calories;
-        const protein = full?.protein;
+        // A recipe of your own isn't in the catalogue: its photo and numbers are on this side.
+        const own = kind === "recipe" ? myRecipes.find((r) => r.remoteId === i.itemId) : undefined;
+        const mine = own ? recipeNutrition(own).perServing : undefined;
+        const calories = mine?.calories ?? full?.calories;
+        const protein = mine?.protein ?? full?.protein;
         const meta =
           calories != null && protein != null
             ? `${f(calories)} kcal · ${f(protein)}g protein`
@@ -108,9 +112,9 @@ export function SavedScreen() {
             <div className="flex-1">
               <FoodCard
                 layout="grid"
-                image={full?.imageUrl}
-                title={i.title}
-                subtitle={full?.description || (i.subtitle ?? undefined)}
+                image={own ? own.photo : full?.imageUrl}
+                title={cleanTitle(i.title)}
+                subtitle={cleanDescription(full?.description ?? "") || (i.subtitle ?? undefined)}
                 brandName={kind === "fast_hack" ? (i.subtitle ?? undefined) : undefined}
                 meta={meta}
                 saved
@@ -122,7 +126,13 @@ export function SavedScreen() {
                     subtitle: i.subtitle ?? undefined,
                   })
                 }
-                to={kind === "recipe" ? `/recipes/${i.itemId}` : `/hack/${i.itemId}`}
+                to={
+                  own
+                    ? `/recipes/mine/${own.id}`
+                    : kind === "recipe"
+                      ? `/recipes/${i.itemId}`
+                      : `/hack/${i.itemId}`
+                }
               />
             </div>
             <button

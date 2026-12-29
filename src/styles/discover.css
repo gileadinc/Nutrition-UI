@@ -1,41 +1,37 @@
-/* Hack This! and Cook This! (2026-11-03). Motion only under `no-preference`:
-   tiles lift. Cards and their photos are static on hover. */
-
+/* Move the entire interactive surface. Its crop, labels and hit area
+   stay together, even inside a horizontally scrolling rail. */
 @media (prefers-reduced-motion: no-preference) {
-  .tile-lift {
-    transition:
-      transform 0.2s ease-out,
-      border-color 0.2s;
+  :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)) {
+    transition: translate var(--ft-press) var(--ft-ease), scale var(--ft-press) var(--ft-ease), border-color var(--ft-press);
   }
-  .tile-lift:hover {
-    transform: translateY(-2px);
+  @media (hover: hover) and (pointer: fine) {
+    :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)):hover {
+      translate: 0 -2px;
+    }
   }
-  .tile-lift:active {
-    transform: scale(0.97);
+  :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)):has(:focus-visible),
+  :is(.tile-lift, .mind-card):focus-visible {
+    translate: 0 -2px;
   }
-}
-
-/* The "left today" pills: the ring round each icon draws in once and sweeps
-   round again on hover; the icon leans in a little. Reduced motion: still. */
-@media (prefers-reduced-motion: no-preference) {
+  :is(.tile-lift, .mind-card):active, [data-slot="product-card"]:has(a:active) {
+    translate: 0 0;
+    scale: .985;
+  }
   .budget-ring {
-    animation: budget-ring-sweep 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-  .budget-pill:hover .budget-ring {
-    animation: budget-ring-sweep 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .budget-ring-icon {
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .budget-pill:hover .budget-ring-icon {
-    transform: scale(1.14) rotate(-8deg);
+    animation: budget-ring-sweep var(--ft-enter) var(--ft-ease) backwards;
   }
 }
 @keyframes budget-ring-sweep {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: var(--ring-offset, 0);
-  }
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: var(--ring-offset, 0); }
 }
+
+[data-slot="product-card-title"] { overflow-wrap: anywhere; }
+[data-slot="product-card-metric"] { overflow-wrap: anywhere; }
+[data-slot="product-card-metric"] > span { white-space: normal; }
+[data-slot="product-card"]:has(a:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+[data-slot="product-card"] a:focus-visible,
+[data-slot="product-card"] a:focus-visible::after { outline: none; }

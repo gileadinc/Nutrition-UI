@@ -27,7 +27,6 @@ import {
   firstNameOf,
   useAppSession,
   useDayBudget,
-  useHome,
   useProfile,
   useAllRecipes,
 } from "@/lib/store";
@@ -41,10 +40,7 @@ import {
   DiscoverSection,
   MEAL_LABEL,
   MealCategoryRail,
-  RecipeBrowse,
-  ResultList,
   ResultsGrid,
-  WideRecipeBrowse,
   usePhoneView,
   type DiscoverItem,
   type MealCategory,
@@ -98,7 +94,6 @@ export function RecipesScreen() {
   const { data, error, isLoading, refresh } = useAllRecipes();
   const { profile } = useProfile();
   const session = useAppSession();
-  const home = useHome();
   const desktop = useIsDesktop();
   const [phoneView, setPhoneView] = usePhoneView("cook_layout");
   const avatarSeed = session.isSignedIn ? (firstNameOf(profile) ?? "") : "";
@@ -310,7 +305,6 @@ export function RecipesScreen() {
   const items = results.map(toItem);
   const browsing = applied.length === 0 && cur.category === null && sort === "recommended";
   const personalised = budget.personalised;
-  const recommendedIds = (home.signedIn.data?.recommendations.recipes ?? []).map((r) => r.id);
   const myRecipes = session.isSignedIn ? mine : [];
 
   const fitFilter = budget.personalised ? { active: cur.fitsToday, count: countWith({ fitsToday: true }), onChange: (on: boolean) => f.set("fits", on ? "1" : null) } : undefined;
@@ -320,7 +314,7 @@ export function RecipesScreen() {
     : "Remove a filter or pick another meal to see the full catalogue.";
 
   return (
-    <PageContainer className="max-w-[1728px] max-md:pt-2">
+    <PageContainer className="max-w-[1728px] max-md:pt-2 md:pt-4 lg:pt-5">
       <CatalogueTopBlock fitFilter={fitFilter} trailing={<CardsListSwitch value={phoneView} onChange={setPhoneView} />}>
         <CatalogueHeader
           title="CookThis!"
@@ -352,7 +346,7 @@ export function RecipesScreen() {
       />
       <AppliedFilters filters={applied} onClearAll={resetFilters} />
       <div className="@container min-w-0 flex-1">
-        <DiscoverSection label="Recipe results" className="mt-4 max-md:mt-0 max-md:pb-0 max-md:pt-5">
+        <DiscoverSection label="Recipe results" className="mt-1 pt-2 max-md:mt-0 max-md:pb-0">
           {results.length === 0 ? (
             <EmptyState
               icon="search"
@@ -360,32 +354,14 @@ export function RecipesScreen() {
               body={hint}
               action={{ label: "Clear filters", onPress: clearAll }}
             />
-          ) : desktop && browsing ? (
-            <WideRecipeBrowse
-              items={items}
-              recommendedIds={recommendedIds}
-              personalised={personalised}
-              mine={<MyRecipesSection recipes={myRecipes} flat />}
-            />
           ) : desktop ? (
             <ResultsGrid items={items} label="Recipes" personalised={personalised} />
-          ) : browsing ? (
-            <RecipeBrowse
-              items={items}
-              recommendedIds={recommendedIds}
-              personalised={personalised}
-              view={phoneView}
-              mine={<MyRecipesSection recipes={myRecipes} flat />}
-              onHighProtein={() => {
-                f.setMany({ protein: "30", sort: "protein" });
-                window.scrollTo({ top: 0 });
-              }}
-            />
-          ) : phoneView === "list" ? (
-            <ResultList items={items} personalised={personalised} label="Recipes" />
           ) : (
-            <div className="pt-3.5">
-              <CardGrid items={items} personalised={personalised} label="Recipes" />
+            <CardGrid items={items} personalised={personalised} label="Recipes" view={phoneView} />
+          )}
+          {browsing && myRecipes.length > 0 && (
+            <div className="mt-8">
+              <MyRecipesSection recipes={myRecipes} flat />
             </div>
           )}
           {sparse && (

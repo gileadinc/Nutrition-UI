@@ -5,15 +5,16 @@ import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { AppImage } from "@/components/AppImage";
-import { meloActions } from "@/lib/melo";
+import { dayCalories, dayProtein, dayWaterOz, type TrackDay } from "@/lib/track";
 import { MemberAvatar } from "@/components/Avatar/MemberAvatar";
 import { SectionWordmark } from "@/components/Discover/Discover";
 import type { LogTab } from "./LogSheet";
 import { CustomizeButton } from "./TrackOverview";
 
 /**
- * LogThis!'s header (forkthis-web `TrackOverview`): the wordmark, "Your day at a glance · date",
- * Insights and Customize for an account, the avatar, then the goal link.
+ * LogThis!'s header (forkthis-web `TrackOverview`): the wordmark over today's date, Insights and
+ * Customize for an account, the avatar on a phone, then the goal card with today's three readings
+ * and the Quick log button.
  */
 export function LogThisHeader({
   goal,
@@ -21,24 +22,25 @@ export function LogThisHeader({
   guest,
   avatarSeed,
   recorded,
+  day,
+  onQuickLog,
 }: {
   goal: string;
   dateLabel: string;
   guest: boolean;
   avatarSeed: string;
   recorded: boolean;
+  day: TrackDay;
+  onQuickLog: () => void;
 }) {
   return (
-    <header className="flex flex-col gap-2 md:gap-4 md:border-b md:border-border-divider md:pb-5">
-      <div className="flex items-center justify-between gap-2">
+    <header className="ft-track-header flex flex-col gap-2">
+      <div className="ft-track-header-row flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="type-display text-brand-navy md:text-[1.75rem]">
             <SectionWordmark title="LogThis!" />
           </h1>
-          <p className="text-xs text-text-secondary">
-            Your day at a glance
-            <span className="hidden md:inline"> · {dateLabel}</span>
-          </p>
+          <p className="text-xs text-text-secondary">{dateLabel}</p>
         </div>
         <div className="-mr-1.5 flex shrink-0 items-center gap-1">
           {!guest && (
@@ -59,33 +61,74 @@ export function LogThisHeader({
           <Link
             to="/you"
             aria-label="Profile"
-            className="flex size-11 items-center justify-center rounded-full text-primary focus-visible:outline-2 focus-visible:outline-focus"
+            className="flex size-11 items-center justify-center rounded-full text-primary focus-visible:outline-2 focus-visible:outline-focus md:hidden"
           >
             <MemberAvatar seed={avatarSeed} sizeClass="size-8" />
           </Link>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <GoalContext goal={goal} day={day} open={onQuickLog} />
+    </header>
+  );
+}
+
+/** The goal, today's recorded calories, protein and water against it, and the way to log. */
+function GoalContext({ goal, day, open }: { goal: string; day: TrackDay; open: () => void }) {
+  const readings = [
+    { label: "Calories", unit: " kcal", value: dayCalories(day), target: day.calorieGoal, on: day.meals.length > 0 },
+    { label: "Protein", unit: "g", value: dayProtein(day), target: day.proteinGoal, on: day.meals.length > 0 },
+    { label: "Water", unit: "oz", value: dayWaterOz(day), target: day.waterGoalOz, on: day.hydration.length > 0 },
+  ].filter((r) => r.on);
+  const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  return (
+    <section
+      aria-label="Your daily goal"
+      data-slot="goal-context"
+      className="mt-3 flex min-w-0 flex-col gap-3 rounded-[18px] border border-border-default bg-white px-4 py-3.5 lg:flex-row lg:items-center lg:gap-4"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-navy-soft text-primary">
+          <Icon name="target" size={23} color="currentColor" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[0.6875rem] type-meta text-text-secondary">Your goal</p>
+          <p className="break-words text-base type-section-title text-brand-navy">{goal}</p>
+        </div>
         <Link
           to="/you/goal?returnTo=/track"
-          aria-label={`Goal: ${goal}. Edit goal`}
-          className="tap-44 relative inline-flex min-h-10 w-fit items-center gap-1.5 text-[0.8125rem] font-semibold text-brand-navy"
+          aria-label="Edit goal"
+          className="flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs type-item-title text-primary focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <Icon name="target" size={14} className="shrink-0 text-accent-ink" />
-          <span className="truncate">{goal}</span>
-          <Icon name="chevronRight" size={12} className="shrink-0 text-text-neutral-400" />
+          Edit <Icon name="chevronRight" size={12} />
         </Link>
-        {/* This stands in for the floating button, which would cover the day's cards. */}
-        <button
-          type="button"
-          onClick={() => meloActions.toggle()}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-[12px] type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <AppImage alt="" src="/brand/brand-orange-fork.svg" className="h-5 w-2 object-contain" />
-          Ask ForkThis!
-        </button>
       </div>
-    </header>
+      {readings.length > 0 && (
+        <dl
+          className="grid min-w-0 flex-[1_1_auto] gap-3 border-t border-border-divider pt-2.5 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
+          style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,5.5rem),1fr))" }}
+        >
+          {readings.map((r) => (
+            <div key={r.label} className="min-w-0">
+              <dt className="text-xs type-meta text-text-secondary">{r.label}</dt>
+              <dd className="mt-1 break-words text-xs type-meta tabular-nums text-text-secondary">
+                <strong className="text-lg type-display text-brand-navy">{n(r.value)}</strong>
+                {r.target > 0 ? ` / ${n(r.target)}` : ""}
+                {r.unit}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <button
+        type="button"
+        onClick={open}
+        data-variant="primary"
+        className="ft-button flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm type-button text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <Icon name="plusSign" size={16} color="currentColor" />
+        Quick log
+      </button>
+    </section>
   );
 }
 
@@ -104,7 +147,7 @@ const EMPTY_LOG_CARDS = [
 const START_CARDS: { flow: LogTab; title: string; icon: IconName; label: string }[] = [
   { flow: "meal", title: "Meal", icon: "forkSpoon", label: "Log your meal" },
   { flow: "water", title: "Water", icon: "droplet", label: "Log your water" },
-  { flow: "activity", title: "Activity", icon: "walking", label: "Log your activity" },
+  { flow: "activity", title: "Activity", icon: "runner", label: "Log your activity" },
   { flow: "sleep", title: "Sleep", icon: "moon", label: "Log your sleep" },
   { flow: "weight", title: "Weight", icon: "weightScale", label: "Log your weight" },
 ];
@@ -117,14 +160,21 @@ export function EmptyLogOverview({ open }: { open: (flow: LogTab) => void }) {
   const [selected, setSelected] = useState<LogTab>("meal");
   const card = START_CARDS.find((c) => c.flow === selected) ?? START_CARDS[0];
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-120px)] w-full max-w-[920px] flex-col items-center justify-center py-6 text-center md:min-h-[calc(100dvh-180px)] md:py-12">
-      <h1 className="mb-7 sm:mb-10">
-        <SectionWordmark title="LogThis!" className="mx-auto h-[92px] w-auto sm:h-[116px]" />
+    <div
+      data-slot="log-overview-empty"
+      className="ft-log-start mx-auto flex min-h-[calc(100dvh-120px)] w-full max-w-[1060px] flex-col items-center justify-center px-1 py-7 text-center md:min-h-[calc(100dvh-180px)] md:py-12"
+    >
+      <h1 className="mb-3 type-display text-brand-navy md:mb-4">
+        <SectionWordmark title="LogThis!" className="mx-auto h-[76px] w-auto object-contain md:h-[104px]" />
       </h1>
+      <p className="mb-6 text-sm text-text-secondary md:mb-9 md:text-base">
+        Choose what you’d like to log today.
+      </p>
       <div
+        data-slot="empty-log-choices"
         role="group"
         aria-label="Choose what to log"
-        className="rail-scroll flex w-full max-w-[840px] snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-4 pt-1 sm:justify-center sm:gap-4 sm:px-2"
+        className="ft-log-start-grid w-full max-w-[1000px] px-1 py-1"
       >
         {START_CARDS.map((c) => (
           <button
@@ -134,32 +184,30 @@ export function EmptyLogOverview({ open }: { open: (flow: LogTab) => void }) {
             aria-pressed={selected === c.flow}
             onClick={() => setSelected(c.flow)}
             className={cn(
-              "flex min-h-[126px] w-[112px] shrink-0 snap-center flex-col items-center justify-center gap-2 rounded-[20px] border bg-white px-2 py-4 text-sm type-item-title text-primary transition motion-safe:hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-[148px] sm:w-auto sm:min-w-[100px] sm:max-w-[152px] sm:flex-1 sm:gap-3 sm:p-4 sm:text-base",
+              "ft-log-start-tile flex min-w-0 flex-col items-center justify-center gap-2 rounded-[24px] border px-2 py-4 text-sm type-item-title text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
               selected === c.flow
-                ? "border-accent bg-accent-soft ring-1 ring-accent shadow-card"
-                : "border-border-default shadow-sm hover:shadow-card",
+                ? "border-accent-button ring-1 ring-accent-button"
+                : "border-border-default hover:border-accent-graphic",
             )}
           >
-            <span
-              aria-hidden
-              className="flex size-[62px] items-center justify-center rounded-2xl bg-brand-warm-gray text-brand-navy sm:size-[76px]"
-            >
-              <Icon name={c.icon} size={36} color="currentColor" />
+            <span aria-hidden className="ft-log-start-art grid place-items-center text-navy-900">
+              <Icon name={c.icon} size={44} color="currentColor" className="size-[44px] md:size-[66px]" />
             </span>
-            <span>{c.title}</span>
+            <span className="max-w-full break-words leading-tight">{c.title}</span>
+            <span aria-hidden className="ft-log-start-indicator" />
           </button>
         ))}
       </div>
-      <p className="mt-1 text-sm text-text-secondary sm:mt-3 sm:text-base">
-        Choose what you’d like to log today.
-      </p>
-      <button
-        type="button"
-        onClick={() => open(card.flow)}
-        className="mt-5 flex h-14 w-full max-w-[340px] items-center justify-center rounded-full bg-primary px-4 text-base type-button text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:mt-7"
-      >
-        {card.label}
-      </button>
+      <div data-slot="empty-log-action" className="mt-7 w-full max-w-[380px] md:mt-9">
+        <button
+          type="button"
+          data-variant="primary"
+          onClick={() => open(card.flow)}
+          className="ft-button flex min-h-14 w-full items-center justify-center rounded-full bg-primary px-4 text-base type-button text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          {card.label}
+        </button>
+      </div>
     </div>
   );
 }

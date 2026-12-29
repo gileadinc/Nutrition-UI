@@ -155,11 +155,12 @@ export function MeloChat({
   const desktop = useIsDesktop();
   // As in forkthis-web: only the full page on a desktop holds the composer under its greeting.
   const inlineComposer = size === "page" && desktop && turns.length === 0;
+  const fieldHint = desktop ? "Ask anything about your next meal…" : "Ask ForkThis…";
   const latestAssistant = [...turns].reverse().find((t) => t.role === "assistant")?.id;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1">
         <div
           ref={scroller}
           onScroll={(e) => {
@@ -168,7 +169,7 @@ export function MeloChat({
           }}
           className={cn(
             "h-full overflow-y-auto overscroll-contain",
-            size === "sheet" ? "px-4 py-5" : "px-4 py-6 md:px-8 md:py-8",
+            size === "sheet" ? "px-4 py-5" : "px-4 py-6 md:px-8 lg:py-10",
           )}
         >
           {turns.length === 0 ? (
@@ -273,7 +274,7 @@ export function MeloChat({
                 role="log"
                 aria-live="polite"
                 aria-label="Conversation with ForkThis!"
-                className={cn("mx-auto flex flex-col gap-7", wide)}
+                className={cn("mx-auto flex flex-col gap-7", wide, size === "page" && "md:gap-9")}
               >
                 {turns.map((t) =>
                   t.role === "user" ? (
@@ -297,7 +298,10 @@ export function MeloChat({
             </>
           )}
         </div>
-        {!pinned && (
+      </div>
+      {/* Its own row, so it never covers the transcript. */}
+      {!pinned && (
+        <div className="flex shrink-0 items-center justify-center bg-white px-3 py-1.5">
           <button
             type="button"
             aria-label="Jump to latest"
@@ -305,25 +309,25 @@ export function MeloChat({
               setPinned(true);
               scrollEnd();
             }}
-            className="absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border-default bg-white pl-3 pr-4 text-[13px] type-button-secondary text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:animate-[melo-rise_180ms_ease-out_backwards]"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-default bg-white pl-3 pr-4 text-[13px] type-button-secondary text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:animate-[melo-rise_180ms_ease-out_backwards]"
           >
             <Icon name="arrowDownSmall" size={16} color="var(--color-primary)" />
             Latest
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {!inlineComposer && (
         <div
           className={cn(
             "border-t border-border-divider bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5",
-            size === "page" && "md:px-8",
+            size === "page" && "md:px-8 md:pb-4 md:pt-4",
           )}
         >
           <div className={cn("mx-auto", wide)}>
             <MeloComposer
               onSend={send}
               disabled={typing}
-              placeholder={turns.length ? "Ask a follow-up…" : "Ask anything about your next meal…"}
+              placeholder={turns.length ? "Ask a follow-up…" : fieldHint}
               autoFocus={autoFocus}
             />
           </div>

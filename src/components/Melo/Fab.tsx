@@ -7,15 +7,14 @@ import { useLocation, useNavigate } from "@/lib/nav";
 import { meloActions, useMelo } from "@/lib/melo";
 import { useLogSheet } from "@/components/Track/LogSheet";
 import { MeloPanel } from "./Panel";
+import { AssistantMark } from "./AssistantMark";
 
 /**
- * Screens whose own fixed bottom bar occupies the band the button floats in, and focused settings
- * tasks whose Save / Mark read controls it would cover (forkthis-web `assistantFabOnRoute`).
+ * Screens whose own fixed bottom bar occupies the band the button floats in: the cooking flow and
+ * the recipe editor. Everywhere else has the button.
  */
 const OWNS_BOTTOM_BAR =
   /^\/recipes\/[^/]+\/(ingredients|cook)$|^\/recipes\/(new|recover|mine(\/[^/]+(\/edit)?)?)$|^\/you\/personal-details$/;
-const FOCUSED_TASKS = ["/you/goal", "/you/activity-level", "/you/health-context", "/you/notifications"];
-const LOG_HISTORY = /^\/track\/(?:meals|(?:water|activity|medication)\/history)$/;
 
 /** Full pages on a phone: no tab bar and no assistant button there. */
 export const PHONE_FULL_PAGE =
@@ -23,17 +22,15 @@ export const PHONE_FULL_PAGE =
 
 /** Whether this route shows the button at all. */
 export function assistantFabOnRoute(pathname: string): boolean {
-  if (FOCUSED_TASKS.includes(pathname)) return false;
   if (pathname.startsWith("/assistant") || pathname === "/ai") return false;
-  if (LOG_HISTORY.test(pathname)) return false;
   return !OWNS_BOTTOM_BAR.test(pathname);
 }
 
-/** A food's page has its own action bar along the bottom; the button steps aside there. */
+/** A food's page has its own action bar along the bottom; the button sits above it there. */
 const DETAIL_PAGE = /^\/hack\/[^/]+$|^\/recipes\/(mine\/)?(?!new$)[^/]+$/;
 
 const ACTION =
-  "flex min-h-13 w-[272px] items-center gap-3 rounded-2xl border border-border-divider bg-white px-3.5 py-2.5 text-left shadow-card transition-colors max-md:gap-3.5 max-md:rounded-3xl max-md:border-0 max-md:p-3 max-md:shadow-raised hover:bg-navy-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "flex min-h-13 w-full shrink-0 items-center gap-3 rounded-2xl border border-border-divider bg-white px-3.5 py-2.5 text-left shadow-card transition-colors max-md:gap-3.5 max-md:rounded-3xl max-md:border-0 max-md:p-3 max-md:shadow-raised hover:bg-navy-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 function QuickAction({
   label,
@@ -44,23 +41,27 @@ function QuickAction({
 }: {
   label: string;
   hint: string;
-  icon: "sparkles" | "forkSpoon" | "chefHat";
+  icon: "assistant" | "forkSpoon" | "chefHat";
   tone: "navy" | "orange";
   onClick: () => void;
 }) {
   return (
     <button type="button" aria-label={label} onClick={onClick} className={ACTION}>
+      {icon === "assistant" ? (
+        <AssistantMark size={40} className="rounded-xl" />
+      ) : (
       <span
         aria-hidden
         className={cn(
           "flex size-9 shrink-0 items-center justify-center rounded-xl max-md:size-11 max-md:rounded-2xl max-md:text-white max-md:[&_svg]:size-[22px]",
           tone === "navy"
             ? "bg-navy-soft text-brand-navy max-md:bg-primary"
-            : "bg-orange-100 text-accent-ink max-md:bg-accent",
+            : "bg-orange-100 text-accent-ink max-md:bg-accent-button max-md:text-on-accent-button",
         )}
       >
         <Icon name={icon} size={17} color="currentColor" />
       </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block text-sm type-button text-brand-navy max-md:text-[0.9375rem]">
           {label}
@@ -125,7 +126,7 @@ export function MeloLayer() {
   }, [menuOpen]);
 
   if (!assistantFabOnRoute(pathname)) return null;
-  const hidden = DETAIL_PAGE.test(pathname) && !open;
+  const raised = DETAIL_PAGE.test(pathname);
 
   const closeMenu = () => {
     setMenuAt(null);
@@ -154,12 +155,12 @@ export function MeloLayer() {
               id={menuId}
               role="group"
               aria-label="Quick actions"
-              className="fixed bottom-[calc(149px+env(safe-area-inset-bottom))] right-4 z-30 flex flex-col items-end gap-2.5 md:bottom-24 md:right-6"
+              className="fixed bottom-[calc(4rem+81px+env(safe-area-inset-bottom))] right-[calc(1rem-4px)] z-30 flex max-h-[calc(100dvh-4rem-89px-env(safe-area-inset-bottom))] w-[min(280px,calc(100vw-2rem+8px))] flex-col items-end gap-2.5 overflow-y-auto overscroll-contain p-[4px] md:bottom-[calc(6rem-4px)] md:right-[calc(1.5rem-4px)] md:max-h-[calc(100dvh-6rem-4px)]"
             >
               <QuickAction
                 label="Ask ForkThis!"
                 hint="Get a quick answer"
-                icon="sparkles"
+                icon="assistant"
                 tone="navy"
                 onClick={() => {
                   closeMenu();
@@ -193,8 +194,8 @@ export function MeloLayer() {
         <button
           ref={trigger}
           data-tour="ask"
+          data-slot="assistant-fab-trigger"
           type="button"
-          hidden={hidden}
           onClick={() => (open ? meloActions.close() : setMenuAt(menuOpen ? null : pathname))}
           aria-expanded={open || menuOpen}
           aria-controls={menuOpen ? menuId : undefined}
@@ -206,13 +207,14 @@ export function MeloLayer() {
                 : "Ask ForkThis!, open quick actions"
           }
           className={cn(
-            hidden ? "hidden" : "flex",
-            // LogThis! carries its own Ask ForkThis! button in its header.
-            pathname === "/track" && !open && "hidden",
-            PHONE_FULL_PAGE.test(pathname) && !open && "max-md:hidden",
-            "fixed bottom-[calc(81px+env(safe-area-inset-bottom))] right-4 z-30 h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm type-button text-white transition-[colors,transform] hover:-translate-y-0.5 hover:scale-105 hover:bg-primary-hover active:scale-95 motion-reduce:transform-none md:bottom-6 md:right-6",
+            "flex",
+            // The phone shopping list has its own assistant button in its header.
+            pathname === "/shopping-list" && !open && "max-lg:hidden",
+            PHONE_FULL_PAGE.test(pathname) && pathname !== "/search" && !open && "max-md:hidden",
+            "fixed bottom-[calc(4rem+17px+env(safe-area-inset-bottom))] right-4 z-30 h-14 min-w-14 items-center justify-center rounded-full bg-primary text-sm type-button text-white transition-[colors,transform] hover:-translate-y-px hover:scale-[1.015] hover:bg-primary-hover active:scale-[0.98] motion-reduce:transform-none md:bottom-6 md:right-6",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:animate-[melo-rise_300ms_ease-out_backwards]",
             open && "md:hidden",
+            raised && "bottom-[calc(10rem+env(safe-area-inset-bottom))] md:bottom-36",
           )}
           style={{ boxShadow: "var(--shadow-fab)" }}
         >
@@ -222,7 +224,7 @@ export function MeloLayer() {
             // eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG mark
             <img alt="" src="/brand/brand-orange-fork.svg" className="h-[25px] w-2 object-contain" />
           )}
-          {!menuOpen && <span>Ask ForkThis!</span>}
+          {!menuOpen && <span data-slot="assistant-fab-label">Ask ForkThis!</span>}
         </button>
       </div>
       {open && <MeloPanel pathname={pathname} />}

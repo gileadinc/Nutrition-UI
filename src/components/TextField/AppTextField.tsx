@@ -55,7 +55,7 @@ export function AppTextField({
       <div className={cn("flex flex-col", className)}>
         <label
           htmlFor={id}
-          className={cn("text-xs type-meta", error ? "text-error-red" : "text-text-secondary")}
+          className={cn("text-xs type-meta", error ? "text-error-ink" : "text-text-secondary")}
         >
           {label}
         </label>
@@ -71,12 +71,12 @@ export function AppTextField({
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "h-10 w-full border-b bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-b-2",
-            error ? "border-error-red" : "border-border-default focus:border-focus",
+            "h-10 w-full border-b bg-transparent text-[15px] font-medium text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-b-2",
+            error ? "border-error-ink" : "border-border-default focus:border-focus",
           )}
         />
         {error ? (
-          <p id={errorId} role="alert" className="mt-1 text-xs type-meta text-error-red">
+          <p id={errorId} role="alert" className="mt-1 text-xs type-meta text-error-ink">
             {error}
           </p>
         ) : (
@@ -94,19 +94,18 @@ export function AppTextField({
       {labelAbove && (
         <label
           htmlFor={id}
-          className={cn("text-sm type-item-title leading-5", error ? "text-error-red" : "text-text-primary")}
+          className={cn("text-sm type-item-title leading-5", error ? "text-error-ink" : "text-text-primary")}
         >
           {label}
         </label>
       )}
       <div
         className={cn(
-          "relative rounded-2xl border bg-white",
-          labelAbove ? "h-[52px]" : "h-14",
+          "ft-field-surface relative h-14 rounded-field border bg-white",
           "motion-safe:transition motion-safe:duration-150",
           error
-            ? "border-error-red focus-within:ring-[3px] focus-within:ring-error-red/15"
-            : "border-border-default hover:border-text-neutral-400 focus-within:border-focus focus-within:ring-[3px] focus-within:ring-focus/15 focus-within:hover:border-focus",
+            ? "border-error-ink bg-error-soft"
+            : "border-border-default hover:border-navy-400",
         )}
       >
         <input
@@ -129,11 +128,11 @@ export function AppTextField({
           }}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "peer absolute inset-0 size-full rounded-2xl bg-transparent px-4 text-sm leading-5 text-text-primary",
+            "peer absolute inset-0 size-full rounded-field bg-transparent px-4 text-[0.9375rem] font-medium leading-5 text-text-primary",
             "outline-none placeholder:type-meta",
             labelAbove
               ? "placeholder:text-text-neutral-400"
-              : "pb-1.5 pt-[22px] placeholder:text-transparent focus:placeholder:text-text-neutral-400",
+              : "pb-2.5 pt-7 placeholder:text-transparent focus:placeholder:text-text-neutral-500",
             isPassword && "pr-12",
           )}
         />
@@ -144,10 +143,10 @@ export function AppTextField({
           className={cn(
             "pointer-events-none absolute left-4 top-[18px] origin-top-left truncate text-sm type-item-title leading-5",
             "motion-safe:transition-[translate,scale,color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.34,1.4,0.64,1)]",
-            "peer-autofill:-translate-y-[10px] peer-autofill:scale-[0.8]",
-            raised && "-translate-y-[10px] scale-[0.8]",
+            "peer-autofill:-translate-y-3 peer-autofill:scale-[0.8]",
+            raised && "-translate-y-3 scale-[0.8]",
             isPassword ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]",
-            error ? "text-error-red" : focused ? "text-primary" : "text-text-secondary",
+            error ? "text-error-ink" : focused ? "text-primary" : "text-text-secondary",
           )}
         >
           {label}
@@ -172,7 +171,7 @@ export function AppTextField({
         <p
           id={errorId}
           role="alert"
-          className="flex items-center gap-1.5 px-1 text-xs type-meta text-error-red"
+          className="flex items-center gap-1.5 px-1 text-xs type-meta text-error-ink"
         >
           <Icon name="alert" size={14} color="currentColor" />
           {error}

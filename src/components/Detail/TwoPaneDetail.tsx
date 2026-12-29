@@ -177,25 +177,41 @@ const NUM =
 /** Numbered "what to say / order at the counter" list. */
 export function IngredientsPanel({ items, action }: { items: string[]; action?: ReactNode }) {
   const id = useId();
+  const [have, setHave] = useState<number[]>([]);
   return (
     <section
       aria-labelledby={id}
       data-testid="recipe-ingredients"
       className="panel px-4 py-4 md:px-5"
     >
-      <p className="onb-eyebrow">What You Need</p>
-      <h2 id={id} className="mt-1 text-onb-body type-section-title text-brand-navy">
-        {items.length} {items.length === 1 ? "ingredient" : "ingredients"}
+      <h2 id={id} className="text-onb-body type-section-title text-brand-navy">
+        Ingredients
       </h2>
-      <ul className="mt-3 flex flex-col gap-2">
+      <p className="text-onb-meta type-meta text-text-secondary">
+        {have.length} of {items.length} checked
+      </p>
+      <ul className="mt-2 divide-y divide-border-divider">
         {items.map((it, i) => (
-          <li key={`${i}-${it}`} className="flex items-start gap-3">
-            <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-navy" />
-            <span className="min-w-0 text-onb-body text-text-primary">{it}</span>
+          <li key={`${i}-${it}`}>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2 text-sm text-brand-navy">
+              <input
+                type="checkbox"
+                className="size-5 shrink-0 accent-primary"
+                checked={have.includes(i)}
+                onChange={() =>
+                  setHave((prev) =>
+                    prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i],
+                  )
+                }
+              />
+              <span className={cn("min-w-0", have.includes(i) && "text-text-secondary line-through")}>
+                {it}
+              </span>
+            </label>
           </li>
         ))}
       </ul>
-      {action && <div className="mt-4 border-t border-border-divider pt-3">{action}</div>}
+      {action && <div className="mt-3 border-t border-border-divider pt-3">{action}</div>}
     </section>
   );
 }
