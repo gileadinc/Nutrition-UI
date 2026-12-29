@@ -6,7 +6,6 @@ import { lockBodyScroll } from "@/lib/hooks/scrollLock";
 import { useNavigate } from "@/lib/nav";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
-import { cn } from "@/lib/utils";
 import { Button, Notice } from "../primitives";
 import { RestaurantPrompts } from "./RestaurantPrompts";
 import { StudioComposer } from "./StudioComposer";
@@ -14,7 +13,6 @@ import { StudioInspector } from "./StudioInspector";
 import { StudioHistorySidebar, newConversationId, useStudioHistory } from "./StudioHistory";
 import { StudioStream } from "./StudioStream";
 import { matchPreset } from "./studioSession";
-import { BACKDROP, BACKDROP_NAME } from "./promptSystem/buildPrompt";
 import { useImageStudio, type StudioSeed } from "./useImageStudio";
 import type { StudioOption } from "./studioSession";
 
@@ -279,22 +277,20 @@ function StudioScreen({
 
 function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; seed?: StudioSeed }) {
   const { presets, settings, set } = studio;
-  const chips = presets.slice(0, 4);
   return (
-    <div className="mt-2 space-y-7 sm:mt-6">
-      <div className="space-y-2.5 text-center">
-        <p className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-white px-3 py-1 text-[11px] font-semibold text-brand-navy shadow-sm">
-          <Icon name="sparkles" size={13} className="text-accent-ink" />
-          {BACKDROP_NAME === "white" ? "Pure" : "Grey"} {BACKDROP} studio photography
-        </p>
-        <h3 className="text-2xl font-bold tracking-tight text-brand-navy sm:text-[26px]">{seed?.title ? `Shooting ${seed.title}` : "What are we shooting today?"}</h3>
-        <p className="mx-auto max-w-md text-sm leading-relaxed text-text-secondary">
-          Click any dish below to load its studio setup, or describe your own in the bar below.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-[clamp(2rem,8vh,5rem)] text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+        <Icon name="sparkles" size={26} />
+      </span>
+      <h2 className="text-[26px] font-semibold tracking-tight text-brand-navy sm:text-3xl">
+        {seed?.title ? `Shooting ${seed.title}` : "What would you like to create?"}
+      </h2>
+      <p className="text-sm leading-relaxed text-text-secondary">
+        Describe a dish, its ingredients or packaging. I’ll ask if a detail is missing.
+      </p>
 
       {seed?.imageUrl && (
-        <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border-default bg-white p-3">
+        <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-border-default bg-white p-3 text-left">
           <AppImage src={seed.imageUrl} alt="The dish’s current photo" className="size-16 shrink-0 rounded-xl border border-border-default bg-white object-contain" />
           <div className="min-w-0 text-xs text-text-secondary">
             <p className="font-semibold text-text-primary">Current photo</p>
@@ -306,60 +302,24 @@ function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; 
         </div>
       )}
 
-      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" aria-label="Quick starts">
+      <div className="flex flex-wrap justify-center gap-2">
         {QUICK_STARTS.map((q) => (
-          <li key={q.label}>
-            <button
-              type="button"
-              onClick={() => {
-                if (!studio.dishLocked) set("kind", q.kind);
-                set("mode", "brief");
-                const match = q.chain ? matchPreset(presets, q.chain) : undefined;
-                if (match) set("restaurantKey", match.key);
-                studio.setText(q.text);
-              }}
-              className={cn(
-                "group relative flex h-full w-full flex-col rounded-2xl border border-border-default bg-white p-3 text-left transition-all",
-                "hover:-translate-y-0.5 hover:border-brand-navy hover:shadow-[var(--admin-shadow-raised)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
-              )}
-            >
-              <span className="relative mb-3 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-[#f4f6f7]">
-                <span aria-hidden className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400">
-                  <Icon name="camera" size={25} />
-                  <span className="text-xs">Preview unavailable</span>
-                </span>
-                <AppImage src={q.img} alt="" sizes="280px" className="relative size-full object-contain transition-transform duration-300 group-hover:scale-105" />
-                <span className="absolute left-2 top-2 rounded-md border border-border-default bg-[#F8FAFC]/95 px-2 py-0.5 font-mono text-[10px] font-medium text-brand-navy">
-                  {q.tag}
-                </span>
-              </span>
-              <span className="text-sm font-bold text-text-primary">{q.label}</span>
-              <span className="text-[11px] text-text-secondary">{q.sub}</span>
-            </button>
-          </li>
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => {
+              if (!studio.dishLocked) set("kind", q.kind);
+              set("mode", "brief");
+              const match = q.chain ? matchPreset(presets, q.chain) : undefined;
+              if (match) set("restaurantKey", match.key);
+              studio.setText(q.text);
+            }}
+            className="rounded-full border border-border-default bg-surface-card px-3 py-2 text-xs font-medium text-brand-navy hover:bg-primary-soft"
+          >
+            {q.label}
+          </button>
         ))}
-      </ul>
-
-      {chips.length > 0 && !studio.dishLocked && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="mr-1 text-[11px] font-medium text-text-secondary">Or start with:</span>
-          {chips.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              aria-pressed={studio.restaurantKey === p.key}
-              onClick={() => {
-                set("kind", "fast_hack");
-                set("restaurantKey", p.key);
-              }}
-              className="rounded-full border border-border-default bg-white px-3 py-1 text-xs font-medium text-text-primary hover:bg-navy-soft aria-pressed:border-[var(--admin-selected)] aria-pressed:bg-[var(--admin-selected)] aria-pressed:text-white"
-            >
-              {(p.displayName ?? p.key).replace(/\s+Style$/i, "")}
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
