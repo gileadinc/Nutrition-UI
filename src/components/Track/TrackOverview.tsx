@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link, useNavigate } from "@/lib/nav";
-import { useIsDesktop, useNow } from "@/lib/hooks";
+import { useIsDesktop, useNow, useReducedMotion } from "@/lib/hooks";
 import { timeToMinutes, useActivity, useMedications, useWeight } from "@/lib/store";
 import { dayCalories, dayProtein, dayWaterOz, useTrackDays, type TrackDay } from "@/lib/track";
 import { cn } from "@/lib/utils";
@@ -1067,6 +1068,112 @@ export function CustomizeButton({ recorded }: { recorded: boolean }) {
   );
 }
 
+const EMPTY_LOG_CARDS: { flow: LogTab; title: string; icon: IconName; label: string }[] = [
+  { flow: "meal", title: "Meal", icon: "forkSpoon", label: "Log a meal" },
+  { flow: "water", title: "Water", icon: "droplet", label: "Log water" },
+  { flow: "activity", title: "Activity", icon: "walking", label: "Log activity" },
+  { flow: "sleep", title: "Sleep", icon: "moon", label: "Log sleep" },
+];
+
+const EMPTY_EASE = [0.22, 1, 0.36, 1] as const;
+
+function EmptyLogIcon({ icon, flow, index, reduced }: {
+  icon: IconName;
+  flow: LogTab;
+  index: number;
+  reduced: boolean;
+}) {
+  return (
+    <motion.span
+      aria-hidden
+      initial={reduced ? false : { y: 5, scale: 0.9 }}
+      animate={{ y: 0, scale: 1 }}
+      transition={reduced ? { duration: 0 } : { duration: 0.3, delay: 0.12 + index * 0.055, ease: EMPTY_EASE }}
+      className={cn(
+        "flex size-12 shrink-0 items-center justify-center rounded-full bg-navy-soft",
+        flow === "water" ? "text-accent-ink" : "text-brand-navy",
+      )}
+    >
+      <Icon name={icon} size={25} color="currentColor" />
+    </motion.span>
+  );
+}
+
+/** The empty day: an icon grid for the four quick log flows (forkthis-web `PhoneEmptyOverview`). */
+function EmptyOverview({ recorded, open }: { recorded: boolean; open: (flow: LogTab | "home") => void }) {
+  const reduced = useReducedMotion() === true;
+  const intro = reduced ? false : { opacity: 0.72, y: 4 };
+  return (
+    <div className="panel mt-3 flex flex-col items-center px-5 py-10 text-center sm:py-14">
+      <motion.h3
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, ease: EMPTY_EASE }}
+        className="text-[1.375rem] type-display leading-7 tracking-[-0.99px] text-brand-navy"
+      >
+        {recorded ? "Bring your day into view." : "Your day starts here."}
+      </motion.h3>
+      <motion.p
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.045, ease: EMPTY_EASE }}
+        className="mt-2 max-w-[290px] text-[0.8125rem] leading-5 text-text-secondary"
+      >
+        {recorded
+          ? "Choose which recorded metrics you’d like to see in Customize, or add an entry to your selected metrics."
+          : "Choose what to log below. Your entries will appear here."}
+      </motion.p>
+      <div className="mx-auto mt-6 w-full max-w-[32rem]">
+        <div role="group" aria-label="Choose what to log" className="grid grid-cols-2 gap-3 min-[26rem]:grid-cols-4">
+          {EMPTY_LOG_CARDS.map(({ flow, title, icon, label }, i) => (
+            <motion.button
+              type="button"
+              key={flow}
+              aria-label={label}
+              onClick={() => open(flow)}
+              initial={reduced ? false : { y: 8, opacity: 0.65, scale: 0.94 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              transition={
+                reduced ? { duration: 0 } : { duration: 0.42, delay: 0.08 + i * 0.055, ease: EMPTY_EASE }
+              }
+              whileTap={reduced ? undefined : { scale: 0.98 }}
+              className="flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border-default bg-white p-3 shadow-card transition-colors hover:border-brand-navy hover:bg-navy-50 active:bg-navy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <EmptyLogIcon icon={icon} flow={flow} index={i} reduced={reduced} />
+              <span className="break-words text-sm type-body text-primary">{title}</span>
+            </motion.button>
+          ))}
+        </div>
+      </div>
+      <motion.div
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.34, ease: EMPTY_EASE }}
+        className="mt-5 w-full max-w-[32rem]"
+      >
+        <button
+          type="button"
+          onClick={() => open("meal")}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-navy px-6 type-button text-white hover:bg-primary-hover"
+        >
+          <Icon name="plusSign" size={20} color="currentColor" />
+          {recorded ? "Add an entry" : "Log your first meal"}
+        </button>
+      </motion.div>
+      <motion.button
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.4, ease: EMPTY_EASE }}
+        type="button"
+        onClick={() => open("home")}
+        className="mt-0.5 min-h-12 rounded-full px-4 text-[0.8125rem] type-button text-primary hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        More ways to log
+      </motion.button>
+    </div>
+  );
+}
+
 /** The "Overview" block: the widget grid. Its Customize button is in the page header. */
 export function TrackOverview() {
   const day = useToday();
@@ -1127,40 +1234,7 @@ export function TrackOverview() {
         Overview
       </h2>
       {fresh ? (
-        <div className="panel mt-3 overflow-hidden">
-          <div
-            aria-hidden
-            className="flex items-center justify-center gap-4 bg-brand-teal-soft py-7"
-          >
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-white/70 text-accent-ink">
-              <Icon name="forkSpoon" size={24} color="currentColor" />
-            </span>
-            <span className="h-px w-10 bg-border-default sm:w-14" />
-            <span className="flex size-16 items-center justify-center rounded-full bg-orange-200 text-accent-ink">
-              <Icon name="droplet" size={28} color="currentColor" />
-            </span>
-            <span className="h-px w-10 bg-border-default sm:w-14" />
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-navy-50 text-brand-navy">
-              <Icon name="walking" size={24} color="currentColor" />
-            </span>
-          </div>
-          <div className="p-5 sm:p-8">
-            <p className="text-[13px] type-meta text-accent-ink">Ready when you are</p>
-            <p className="mt-2 text-[28px] type-display leading-9 text-brand-navy">
-              Your day starts here.
-            </p>
-            <p className="mt-2 max-w-md text-[15px] leading-6 text-text-secondary">
-              A meal, a drink, a walk or a check-in. Your metrics will appear here as you go.
-            </p>
-            <button
-              type="button"
-              onClick={() => openLog("home")}
-              className="mt-5 flex h-14 items-center rounded-full bg-brand-navy px-6 type-button text-white hover:bg-primary-hover"
-            >
-              Log something
-            </button>
-          </div>
-        </div>
+        <EmptyOverview recorded={false} open={openLog} />
       ) : (
         <CardOrder titles={CARD_TITLES} shown={(title) => OVERVIEW_KEYS.some((k) => has(k) && titlesOf(k).includes(title))}>
         <div
