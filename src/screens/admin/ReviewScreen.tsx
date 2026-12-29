@@ -5,7 +5,7 @@ import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { adminApi, getErrorMessage, type AdminContentKind } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
-import { Link, useNavigate } from "@/lib/nav";
+import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { authorOf, daysSince, entries, statusOf, updatedAt, useCatalogue, type Catalogue, type CatalogueEntry } from "./catalogue";
@@ -24,14 +24,14 @@ export interface QueueEntry extends CatalogueEntry {
   fromUser: boolean;
 }
 
-/** Items waiting for review, oldest first, with what needs a closer look. */
-export function useReviewQueue(cat: Catalogue | null): QueueEntry[] {
+/** Items waiting for review, or approved and waiting to publish, oldest first, with what needs a closer look. */
+export function useReviewQueue(cat: Catalogue | null, status: "IN_REVIEW" | "APPROVED" = "IN_REVIEW"): QueueEntry[] {
   const settings = useAdminSettings();
   const library = useLibrary();
   return useMemo(() => {
     if (!cat) return [];
     return entries(cat)
-      .filter((e) => statusOf(e.item) === "IN_REVIEW")
+      .filter((e) => statusOf(e.item) === status)
       .map((e) => {
         const flags: string[] = [];
         if (macroCheck(e.item)?.off) flags.push("Macros off");
@@ -43,7 +43,7 @@ export function useReviewQueue(cat: Catalogue | null): QueueEntry[] {
         return { ...e, waitingDays: daysSince(updatedAt(e.item)), flags, fromUser: !!e.item.submittedBy };
       })
       .sort((a, b) => (b.waitingDays ?? 0) - (a.waitingDays ?? 0));
-  }, [cat, settings, library]);
+  }, [cat, settings, library, status]);
 }
 
 const KIND_LABEL: Record<AdminContentKind, string> = {
@@ -82,9 +82,13 @@ function matches(e: QueueEntry, group: keyof Cuts, value: string) {
 
 export function ReviewScreen() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const stage = params.get("stage") === "publish" ? "publish" : "review";
   const cat = useCatalogue();
   const library = useLibrary();
-  const queue = useReviewQueue(cat.data);
+  const reviewQueue = useReviewQueue(cat.data, "IN_REVIEW");
+  const publishQueue = useReviewQueue(cat.data, "APPROVED");
+  const queue = stage === "publish" ? publishQueue : reviewQueue;
   const [picks, setPicks] = useState<Picks>(NO_PICKS);
   /** What the open dialog shows, applied only on Apply. */
   const [draft, setDraft] = useState<Picks>(NO_PICKS);
@@ -113,13 +117,13 @@ export function ReviewScreen() {
     { key: "author", label: "Author", options: unique(queue.map((e) => authorOf(e.item))).map((v) => [v, v]) },
     { key: "category", label: "Category", options: unique(queue.map((e) => String(e.item.category ?? ""))).map((v) => [v, v]) },
   ];
-  const pg = usePagination(shown, `${picks.kind}|${picks.author}|${picks.category}|${cuts.age}|${cuts.source}|${cuts.image}|${cuts.attention}|${oldestFirst}`);
+  const pg = usePagination(shown, `${stage}|${picks.kind}|${picks.author}|${picks.category}|${cuts.age}|${cuts.source}|${cuts.image}|${cuts.attention}|${oldestFirst}`);
   /** The rows on screen: keyboard movement and "select all" work within the page. */
   const visible = pg.pageItems;
   const cur = Math.min(cursor, Math.max(0, visible.length - 1));
-  const overdue = queue.filter((e) => (e.waitingDays ?? 0) > 7).length;
-  const aging = queue.filter((e) => (e.waitingDays ?? 0) > 3 && (e.waitingDays ?? 0) <= 7).length;
-  const attention = queue.filter((e) => e.flags.length).length;
+  const overdue = reviewQueue.filter((e) => (e.waitingDays ?? 0) > 7).length;
+  const aging = reviewQueue.filter((e) => (e.waitingDays ?? 0) > 3 && (e.waitingDays ?? 0) <= 7).length;
+  const attention = reviewQueue.filter((e) => e.flags.length).length;
   const key = (e: QueueEntry) => `${e.kind}:${e.item.id}`;
   const open = (e: QueueEntry) => navigate(ROUTES.adminReviewItem(e.kind, e.item.id));
 
@@ -150,10 +154,11 @@ export function ReviewScreen() {
   async function approveSelected() {
     setBusy(true);
     const picked = queue.filter((e) => selected.has(key(e)));
-    const res = await Promise.allSettled(picked.map((e) => adminApi.publish(e.kind, e.item.id, { status: "APPROVED" })));
+    const targetStatus = stage === "publish" ? "PUBLISHED" : "APPROVED";
+    const res = await Promise.allSettled(picked.map((e) => adminApi.publish(e.kind, e.item.id, { status: targetStatus })));
     const failed = res.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    if (failed.length) toast.error(`${failed.length} couldn’t be approved: ${getErrorMessage(failed[0].reason)}`);
-    else toast.success(`${picked.length} approved`);
+    if (failed.length) toast.error(`${failed.length} couldn’t be ${stage === "publish" ? "published" : "approved"}: ${getErrorMessage(failed[0].reason)}`);
+    else toast.success(`${picked.length} ${stage === "publish" ? "published" : "approved"}`);
     setSelected(new Set());
     setBusy(false);
     cat.refetch();
@@ -165,28 +170,61 @@ export function ReviewScreen() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Review"
-        subtitle="Review each item, then approve it or send it back with a note."
+        subtitle="Review submitted items, then complete publishing checks."
         actions={
           shown.length > 0 && (
             <Button icon="chevronRight" onClick={() => open(shown[0])}>
-              Start reviewing
+              {stage === "publish" ? "Open publishing checks" : "Start reviewing"}
             </Button>
           )
         }
       >
         {cat.data && (
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{queue.length}</b> waiting</span>
-            <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{overdue}</b> overdue</span>
-            <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{aging}</b> aging</span>
-            <span className={cn("rounded-full border px-2.5 py-1", attention ? "border-accent/40 bg-accent-soft text-accent-ink" : "border-border-default bg-white")}>
-              <b>{attention}</b> need attention
-            </span>
-            <p className="w-full text-[13px] text-text-secondary">
-              Showing {shown.length}
-              {shown.length !== queue.length ? ` of ${queue.length}` : ""}, {oldestFirst ? "oldest" : "newest"} first.
-            </p>
-          </div>
+          <>
+            <div role="group" aria-label="Review status" className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-border-default bg-background-warm p-1 sm:inline-grid">
+              {([{ id: "review" as const, label: "Ready for review", count: reviewQueue.length }, { id: "publish" as const, label: "Ready to publish", count: publishQueue.length }]).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={stage === tab.id}
+                  onClick={() => {
+                    if (stage !== tab.id) {
+                      setSelected(new Set());
+                      const next = new URLSearchParams(params);
+                      if (tab.id === "publish") next.set("stage", "publish");
+                      else next.delete("stage");
+                      setParams(next, { replace: true });
+                    }
+                  }}
+                  className={cn(
+                    "flex min-h-11 min-w-0 items-center justify-between gap-1 rounded-lg px-2.5 text-left text-xs font-semibold sm:min-w-48 sm:px-3 sm:text-sm",
+                    stage === tab.id ? "bg-white text-brand-navy shadow-sm" : "text-text-secondary hover:text-brand-navy",
+                  )}
+                >
+                  <span className="min-w-0 whitespace-normal leading-tight">{tab.label}</span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", stage === tab.id ? "bg-accent-soft text-accent-ink" : "bg-white text-text-secondary")}>
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {stage === "review" && (
+                <>
+                  <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{reviewQueue.length}</b> waiting</span>
+                  <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{overdue}</b> overdue</span>
+                  <span className="rounded-full border border-border-default bg-white px-2.5 py-1"><b>{aging}</b> aging</span>
+                  <span className={cn("rounded-full border px-2.5 py-1", attention ? "border-accent/40 bg-accent-soft text-accent-ink" : "border-border-default bg-white")}>
+                    <b>{attention}</b> need attention
+                  </span>
+                </>
+              )}
+              <p className="w-full text-[13px] text-text-secondary">
+                Showing {shown.length}
+                {shown.length !== queue.length ? ` of ${queue.length}` : ""}, {oldestFirst ? "oldest" : "newest"} first.
+              </p>
+            </div>
+          </>
         )}
       </PageHeader>
 
@@ -281,8 +319,10 @@ export function ReviewScreen() {
           <span className="mx-auto grid size-10 place-items-center rounded-full bg-brand-teal-soft text-positive-ink">
             <Icon name="tick" size={18} />
           </span>
-          <p className="mt-3 text-sm font-semibold text-text-primary">All caught up</p>
-          <p className="text-xs text-text-secondary">Nothing is waiting for review.</p>
+          <p className="mt-3 text-sm font-semibold text-text-primary">{stage === "publish" ? "Nothing waiting to publish" : "All caught up"}</p>
+          <p className="text-xs text-text-secondary">
+            {stage === "publish" ? "Nothing approved is waiting to be published." : "Nothing is waiting for review."}
+          </p>
           <Link to={ROUTES.adminCatalogue} className="mt-3 inline-block text-xs type-button text-brand-navy">
             Back to content →
           </Link>
@@ -308,7 +348,7 @@ export function ReviewScreen() {
             {visible.length} visible
             {selected.size > 0 && (
               <Button size="sm" loading={busy} onClick={() => void approveSelected()} className="ml-auto">
-                Approve {selected.size}
+                {stage === "publish" ? "Publish" : "Approve"} {selected.size}
               </Button>
             )}
           </div>
@@ -347,7 +387,7 @@ export function ReviewScreen() {
                     <span className="block text-xs text-text-secondary">
                       {KIND_LABEL[e.kind]} · by {authorOf(e.item)} · {e.fromUser ? "Submitted from the app" : "Hand-authored"}
                     </span>
-                    {e.flags.length === 0 && (
+                    {e.flags.length === 0 && stage === "review" && (
                       <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-positive-ink">
                         <Icon name="tick" size={12} /> Ready to publish
                       </span>
