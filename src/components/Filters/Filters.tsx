@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
-import { Link } from "@/lib/nav";
+import { Link, useSearchParams } from "@/lib/nav";
 import { PrimaryButton } from "@/components/Button";
 import { CheckMark, SavedCountLink } from "@/components/Layout";
 import { BrandMark } from "@/components/Cards";
@@ -89,10 +89,18 @@ function SheetBody({
   children,
 }: FilterSheetProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
+  // Edits are a draft: only "Show N results" keeps them. Closing any other
+  // way (X, Escape, backdrop tap) puts the URL back as it was on open.
+  const [params, setParams] = useSearchParams();
+  const [opened] = useState(() => params.toString());
+  const dismiss = () => {
+    if (params.toString() !== opened) setParams(new URLSearchParams(opened), { replace: true });
+    onClose();
+  };
+  const closeRef = useRef(dismiss);
   useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+    closeRef.current = dismiss;
+  });
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -136,7 +144,7 @@ function SheetBody({
         type="button"
         aria-label="Close filters"
         tabIndex={-1}
-        onClick={onClose}
+        onClick={dismiss}
         className="absolute inset-0 size-full cursor-default bg-black/50 motion-safe:animate-[fade-in_200ms_ease-out]"
       />
       <div
@@ -168,7 +176,7 @@ function SheetBody({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               aria-label="Close"
               className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-soft"
             >
