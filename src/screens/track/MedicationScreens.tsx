@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
 import { PageContainer } from "@/components/Layout";
 import { ConfirmDialog } from "@/components/Collections";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { AppTextField } from "@/components/TextField";
 import { CenteredShell, StatePanel } from "@/components/Feedback";
 import {
   HistoryHeader,
@@ -51,9 +52,6 @@ const useHydrated = () =>
     () => true,
     () => false,
   );
-
-const EDIT_FIELD =
-  "block h-12 w-full rounded-xl border border-border-default bg-white px-3.5 text-base type-body text-text-primary focus:border-primary focus:outline-none";
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -337,7 +335,6 @@ function AddMedicationForm() {
 }
 
 function EditMedicationForm({ medication }: { medication: MedicationReminderSetting }) {
-  const fieldId = useId();
   const navigate = useNavigate();
   const requireAccount = useRequireAccount();
   const { update } = useMedications();
@@ -373,31 +370,20 @@ function EditMedicationForm({ medication }: { medication: MedicationReminderSett
           void save();
         }}
       >
-        <label
-          htmlFor={`${fieldId}-name`}
-          className="mb-2 block text-sm type-button leading-[18px] text-text-primary"
-        >
-          Medication name
-        </label>
-        <input
-          id={`${fieldId}-name`}
+        <AppTextField
+          label="Medication name"
+          labelAbove
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
           placeholder="e.g. Vitamin D3"
-          className={EDIT_FIELD}
         />
-        <label
-          htmlFor={`${fieldId}-dose`}
-          className="mb-2 mt-4 block text-sm type-button leading-[18px] text-text-primary"
-        >
-          Dose
-        </label>
-        <input
-          id={`${fieldId}-dose`}
+        <AppTextField
+          label="Dose"
+          labelAbove
+          className="mt-4"
           value={dose}
-          onChange={(e) => setDose(e.target.value)}
+          onChange={setDose}
           placeholder="e.g. 2000 IU"
-          className={EDIT_FIELD}
         />
         <div className="mt-4">
           <MedicationScheduleFields value={schedule} onChange={setSchedule} />
