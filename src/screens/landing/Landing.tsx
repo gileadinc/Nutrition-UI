@@ -357,7 +357,7 @@ function RecipesAndHacks() {
           <ol className="divide-y divide-border-divider text-[12.5px] type-meta text-text-primary md:text-base">
             {HACKS.map((hack, i) => (
               <li key={hack} className="flex items-center gap-2.5 py-2.5 md:gap-3 md:py-3">
-                <span className="text-[22px] font-light text-accent md:text-2xl">
+                <span className="text-[22px] font-light text-accent-ink md:text-2xl">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 {hack}
@@ -415,7 +415,7 @@ function RecipesAndHacks() {
             <ol className="max-w-md divide-y divide-border-divider text-sm type-meta text-text-primary">
               {HACKS.map((hack, i) => (
                 <li key={hack} className="flex items-center gap-3 py-2.5">
-                  <span className="text-xl font-light text-accent">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-xl font-light text-accent-ink">{String(i + 1).padStart(2, "0")}</span>
                   {hack}
                 </li>
               ))}
@@ -433,7 +433,7 @@ function RecipesAndHacks() {
 function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?: boolean }) {
   return (
     <p className="mb-5 flex items-center gap-3 text-xs uppercase tracking-[0.18em] text-text-secondary md:mb-8">
-      <span className="text-accent">{n}</span>
+      <span className="text-accent-ink">{n}</span>
       {lineFirst && <span aria-hidden className="h-px w-12 bg-border-default" />}
       <span>{label}</span>
       {!lineFirst && (

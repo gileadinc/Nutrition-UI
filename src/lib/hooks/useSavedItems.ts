@@ -55,7 +55,14 @@ function load(force = false): Promise<void> {
 
 // Reload whenever auth changes (sign in / out).
 if (typeof window !== "undefined") {
+  let owner = getSession().userId;
+  let signedIn = Boolean(getSession().accessToken);
   subscribeAuth(() => {
+    const next = getSession();
+    // A token refresh keeps the same person: leave the loaded list alone.
+    if (next.userId === owner && Boolean(next.accessToken) === signedIn) return;
+    owner = next.userId;
+    signedIn = Boolean(next.accessToken);
     snapshot = { items: null, loading: false, failed: false };
     void load(true);
   });
@@ -64,6 +71,11 @@ if (typeof window !== "undefined") {
 /** Optimistically patch the cache after a save/remove. */
 export function patchSavedItemsCache(mutate: (items: SavedItem[]) => SavedItem[]) {
   setSnapshot({ items: mutate(snapshot.items ?? []), loading: snapshot.loading, failed: false });
+}
+
+/** The list as it is right now (a render's `items` can be behind, e.g. after awaiting a load). */
+export function readSavedItems(): SavedItem[] {
+  return snapshot.items ?? EMPTY;
 }
 
 export function refreshSavedItems() {

@@ -672,9 +672,15 @@ export function ProfileScreen() {
     (calc && profile?.goal ? calorieTarget({ ...calc, goal: profile.goal }) : null) ||
     null;
   const goalLabel = profile?.goal ? GOAL_LABEL[profile.goal] : GOAL_LABEL.maintain;
+  const bodyText =
+    inches === null || pounds === null
+      ? null
+      : (profile?.isImperial ?? true)
+        ? `${feetIn(inches)} · ${Math.round(pounds)}lb`
+        : `${Math.round(profile!.heightCm!)} cm · ${Math.round(profile!.weightKg!)} kg`;
   const basis =
-    target !== null && inches !== null && pounds !== null
-      ? `Based on ${feetIn(inches)} · ${Math.round(pounds)}lb · ${ACTIVITY_LABEL[activity]} · ${goalLabel}`
+    target !== null && bodyText !== null
+      ? `Based on ${bodyText} · ${ACTIVITY_LABEL[activity]} · ${goalLabel}`
       : null;
   const name = profile?.name ?? "";
   const email = profile?.email ?? "";
@@ -817,11 +823,7 @@ export function ProfileScreen() {
                 <SettingsItem
                   icon="person"
                   label="Personal Details"
-                  sub={own(
-                    inches !== null && pounds !== null
-                      ? `${feetIn(inches)} · ${Math.round(pounds)}lb`
-                      : "Add height and weight",
-                  )}
+                  sub={own(bodyText ?? "Add height and weight")}
                   to="/you/personal-details"
                 />
                 <SettingsItem icon="target" label="Goal" sub={own(goalLabel)} to="/you/goal" />
@@ -863,6 +865,12 @@ export function ProfileScreen() {
                   label="Give Feedback"
                   sub="Share an idea or report a problem"
                   to="/you/feedback"
+                />
+                <SettingsItem
+                  icon="sparkles"
+                  label="Take the Tour"
+                  sub="A 30-second look around"
+                  to="/home?tour=1"
                 />
                 <SettingsItem
                   icon="info"

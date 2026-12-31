@@ -138,7 +138,7 @@ export function FitsTodayPill({
       aria-pressed={filter.active}
       disabled={!filter.active && filter.count === 0}
       onClick={() => filter.onChange(!filter.active)}
-      aria-label={`Fits today, ${filter.count} results`}
+      aria-label={`${label}, ${filter.count} results`}
       className={cn(
         "tap-44 relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs type-button disabled:text-text-neutral-400",
         filter.active ? "border-selected bg-selected text-on-selected" : "border-border-default bg-white text-primary",

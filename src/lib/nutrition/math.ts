@@ -106,7 +106,8 @@ export function ageFromDob(dob: string): number | null {
   const month = Number(m[1]);
   const day = Number(m[2]);
   const year = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  // Rejects dates that don't exist, like 02/31: Date rolls them over into the next month.
+  if (month < 1 || month > 12 || day < 1 || new Date(year, month - 1, day).getDate() !== day) return null;
   const now = new Date();
   let age = now.getFullYear() - year;
   if (now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day)) age -= 1;

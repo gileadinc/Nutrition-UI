@@ -269,7 +269,19 @@ export function SavedScreen() {
             Try again
           </button>
         </div>
-      ) : empty || !session.isSignedIn ? (
+      ) : !session.isSignedIn ? (
+        <div className="panel p-4 text-center">
+          <p className="text-[13px] type-meta text-text-secondary">
+            Sign in to see the hacks and recipes you&apos;ve saved.
+          </p>
+          <Link
+            to={`/signin?next=${encodeURIComponent("/you/saved")}`}
+            className={cn(SAVED_LINK, "mx-auto mt-2 flex w-fit")}
+          >
+            Sign in
+          </Link>
+        </div>
+      ) : empty ? (
         <>
           <div className="rounded-2xl border border-border-default bg-[#f9f9f9] p-4 text-center shadow-card">
             <Icon name="heart" size={28} color="var(--color-primary)" className="mx-auto" />

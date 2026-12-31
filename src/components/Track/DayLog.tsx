@@ -1,5 +1,6 @@
 "use client";
 
+import { EditMealButton } from "./EditMealButton";
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link } from "@/lib/nav";
@@ -186,7 +187,8 @@ export function DayLog({ onRemoveMeal }: { onRemoveMeal: (m: TrackMeal) => void 
                       </div>
                       {e.meal && openId === e.id && (
                         <div className="flex items-center justify-between gap-3 pb-2 pl-[4.25rem] text-xs text-text-secondary">
-                          <span>{fmt(e.meal.protein)} g protein</span>
+                          <span className="mr-auto">{fmt(e.meal.protein)} g protein</span>
+                          <EditMealButton meal={e.meal} className="h-9" />
                           <button type="button" onClick={() => onRemoveMeal(e.meal!)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 hover:bg-brand-warm-gray">
                             <Icon name="trash" size={14} color="currentColor" /> Remove
                           </button>

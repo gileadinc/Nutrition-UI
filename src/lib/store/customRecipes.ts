@@ -452,6 +452,34 @@ export function ingredientMacros(i: RecipeIngredient): {
   };
 }
 
+/**
+ * `next` with its stored nutrition scaled from `base`, the last version of the row that had an
+ * amount. Typed and calculated values are "for the amount above", so they can't outlive it.
+ * When the two amounts can't be compared (e.g. to "piece"), the stored values are dropped.
+ */
+export function rescaleIngredient(base: RecipeIngredient, next: RecipeIngredient): RecipeIngredient {
+  if (!base.macros || !base.quantity || !next.quantity) return next;
+  const from = gramsOf(base);
+  const to = gramsOf(next);
+  const k =
+    base.unit === next.unit ? next.quantity / base.quantity : from && to ? to / from : null;
+  if (k === null) return { ...next, macros: null, calc: undefined };
+  const by = (v: number | undefined) => (v === undefined ? undefined : v * k);
+  const m = base.macros;
+  return {
+    ...next,
+    macros: { calories: m.calories * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k },
+    calc: base.calc && {
+      ...base.calc,
+      grams: by(base.calc.grams),
+      fiber: by(base.calc.fiber),
+      sugar: by(base.calc.sugar),
+      saturatedFat: by(base.calc.saturatedFat),
+      sodiumMg: by(base.calc.sodiumMg),
+    },
+  };
+}
+
 export interface RecipeNutrition {
   total: Macros;
   perServing: Macros;

@@ -139,7 +139,8 @@ export function MedicationForm({
         labelAbove
         className="mt-[22px]"
         value={amount}
-        onChange={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
+        onChange={(v) => setAmount(v.replace(/[^0-9.-]/g, ""))}
+        error={amount !== "" && !(Number(amount) > 0) ? "Enter a dose above zero." : undefined}
         placeholder="Amount, e.g. 500"
         type="number"
         autoComplete="off"

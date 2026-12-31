@@ -5,9 +5,9 @@
  * through the account gate.
  */
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { savedItemsApi, getErrorMessage, type SavedItem } from "@/lib/api";
-import { patchSavedItemsCache, refreshSavedItems, useSavedItems } from "@/lib/hooks";
+import { patchSavedItemsCache, readSavedItems, refreshSavedItems, useSavedItems } from "@/lib/hooks";
 import { refreshCollections } from "./collections";
 import { useRequireAccount } from "./gate";
 import { toast } from "./toast";
@@ -19,6 +19,9 @@ export interface SaveTarget {
   title: string;
   subtitle?: string;
 }
+
+/** Items with a save or removal on its way, so a double tap can't create a second row. */
+const busy = new Set<string>();
 
 export function useSaved() {
   const { items, isLoading, loadFailed, find } = useSavedItems();
@@ -34,13 +37,26 @@ export function useSaved() {
     async (t: SaveTarget): Promise<boolean | undefined> => {
       if (!requireAccount(t.itemType === "recipe" ? "Saving recipes" : "Saving hacks"))
         return undefined;
-      const existing = find(t.itemType, t.itemId);
+      const key = `${t.itemType}:${t.itemId}`;
+      if (busy.has(key)) return undefined;
+      busy.add(key);
+      // Before the list has loaded we can't tell whether it's already saved.
+      if (isLoading) await refreshSavedItems();
+      // Earlier duplicate rows for the same item all have to go, or it stays saved.
+      const copies = readSavedItems().filter(
+        (i) => i.itemType === t.itemType && i.itemId === t.itemId,
+      );
+      const existing = copies[0];
       try {
         if (existing) {
           patchSavedItemsCache((list) =>
-            list.filter((i) => i.savedItemId !== existing.savedItemId),
+            list.filter((i) => i.itemType !== t.itemType || i.itemId !== t.itemId),
           );
-          await savedItemsApi.removeSavedItem(existing.savedItemId);
+          await Promise.all(
+            copies.map((c) =>
+              savedItemsApi.removeSavedItem(c.savedItemId),
+            ),
+          );
           if (existing.collectionIds?.length) refreshCollections();
           toast.success(`${t.title} removed`, {
             body: "Taken out of your saved items.",
@@ -77,10 +93,17 @@ export function useSaved() {
         await refreshSavedItems();
         toast.error("Couldn't update saved items", { body: getErrorMessage(err) });
         return undefined;
+      } finally {
+        busy.delete(key);
       }
     },
-    [find, requireAccount],
+    [requireAccount, isLoading],
   );
 
-  return { items, isLoading, loadFailed, isSaved, toggle, count: items.length };
+  const unique = useMemo(
+    () => [...new Map(items.map((i) => [`${i.itemType}:${i.itemId}`, i])).values()],
+    [items],
+  );
+
+  return { items: unique, isLoading, loadFailed, isSaved, toggle, count: unique.length };
 }

@@ -203,6 +203,8 @@ export function SearchScreen() {
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const q = value.trim();
+  // Punctuation alone parses to no words and no limits, which would otherwise list everything.
+  const noWords = q !== "" && !/[\p{L}\p{N}]/u.test(q);
   const parsed = useMemo(() => parseQuery(q), [q]);
   const termsKey = parsed.terms.join(" ");
   const debouncedTerms = useDebouncedValue(termsKey, 250);
@@ -273,13 +275,13 @@ export function SearchScreen() {
   const showRecipes = scope !== "hacks";
   // Both catalogues always answer, so a tab's count never reads 0 because another is selected.
   const hacks = useMemo(() => {
-    if (!fresh) return [];
+    if (!fresh || noWords) return [];
     return (byText ? state.hacks : catalogue.hacks).filter((h) => matchesLimits(h, parsed));
-  }, [fresh, byText, state, catalogue, parsed]);
+  }, [fresh, noWords, byText, state, catalogue, parsed]);
   const recipes = useMemo(() => {
-    if (!fresh) return [];
+    if (!fresh || noWords) return [];
     return (byText ? state.recipes : catalogue.recipes).filter((h) => matchesLimits(h, parsed));
-  }, [fresh, byText, state, catalogue, parsed]);
+  }, [fresh, noWords, byText, state, catalogue, parsed]);
   const flat = useMemo(
     () => [...(showHacks ? hacks : []), ...(showRecipes ? recipes : [])],
     [hacks, recipes, showHacks, showRecipes],

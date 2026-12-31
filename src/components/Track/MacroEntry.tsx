@@ -356,6 +356,11 @@ export function DirectMacros({ initialMeal, report }: EntryProps) {
           <TextInput label="Total calories" unit="kcal" value={typed.calories ?? ""} onChange={set("calories")} error={invalidText(typed.calories)} hint="Use the total from the food label if not all three macros are known." />
         )}
       </section>
+      {!invalid && calories !== undefined && calories > 5000 && (
+        <p role="alert" className="text-sm text-accent-ink">
+          One entry can be up to 5,000 kcal. Lower the amounts to log it.
+        </p>
+      )}
       {tried && !ok && (
         <p role="alert" className="text-sm text-accent-ink">
           {!title.trim() ? "Enter a food name." : !any ? "Enter at least one known nutrient." : "Check your nutrition values and total calories."}

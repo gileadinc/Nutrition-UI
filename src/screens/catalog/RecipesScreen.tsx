@@ -21,7 +21,6 @@ import {
 import { SELECTED_CHIP } from "@/components/styles";
 import { useFilterParams, useIsDesktop } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
-import { useCustomRecipes } from "@/lib/store/customRecipes";
 import { RECIPE_FILTER, dietaryMatch, fitFor } from "@/lib/nutrition";
 import {
   firstNameOf,
@@ -45,7 +44,7 @@ import {
   type DiscoverItem,
   type MealCategory,
 } from "@/components/Discover/Discover";
-import { MyRecipesSection } from "@/components/Discover/MyRecipes";
+import { RecipeBrowse, WideRecipeBrowse } from "@/components/Discover/RecipeBrowse";
 import { toRecipeVM, type RecipeVM } from "./adapt";
 
 const SORTS = [
@@ -100,9 +99,9 @@ export function RecipesScreen() {
   const { budget } = useDayBudget();
   const prefs = profile?.dietaryPreferences ?? [];
   const allergies = profile?.allergies ?? [];
+  const hiddenCount = data?.personalization?.hiddenCount ?? 0;
 
   const all = useMemo(() => (data?.items ?? []).map(toRecipeVM), [data]);
-  const mine = useCustomRecipes();
 
   if (isLoading && !data)
     return (
@@ -283,7 +282,7 @@ export function RecipesScreen() {
       {allergies.length > 0 && (
         <p className="my-4 rounded-xl bg-missed-dose-surface p-3 text-onb-meta type-meta text-text-primary">
           Recipes that conflict with your {allergies.length === 1 ? "allergy" : "allergies"} or diet
-          are hidden. We can&apos;t confirm any recipe is free of {allergies.length === 1 ? "it" : "them"}, so
+          are hidden{hiddenCount > 0 ? ` (${hiddenCount} right now)` : ""}. We can&apos;t confirm any recipe is free of {allergies.length === 1 ? "it" : "them"}, so
           check the ingredients yourself.
         </p>
       )}
@@ -306,7 +305,6 @@ export function RecipesScreen() {
   const items = results.map(toItem);
   const browsing = applied.length === 0 && cur.category === null && sort === "recommended";
   const personalised = budget.personalised;
-  const myRecipes = session.isSignedIn ? mine : [];
 
   const fitFilter = budget.personalised ? { active: cur.fitsToday, count: countWith({ fitsToday: true }), onChange: (on: boolean) => f.set("fits", on ? "1" : null) } : undefined;
 
@@ -355,15 +353,20 @@ export function RecipesScreen() {
               body={hint}
               action={{ label: "Clear filters", onPress: clearAll }}
             />
+          ) : browsing && desktop ? (
+            <WideRecipeBrowse items={items} personalised={personalised} signedIn={session.isSignedIn} />
+          ) : browsing ? (
+            <RecipeBrowse
+              items={items}
+              personalised={personalised}
+              signedIn={session.isSignedIn}
+              view={phoneView}
+              onHighProtein={() => f.setNumber("protein", 30, DEF.minProtein)}
+            />
           ) : desktop ? (
             <ResultsGrid items={items} label="Recipes" personalised={personalised} />
           ) : (
             <CardGrid items={items} personalised={personalised} label="Recipes" view={phoneView} />
-          )}
-          {browsing && myRecipes.length > 0 && (
-            <div className="mt-8">
-              <MyRecipesSection recipes={myRecipes} flat />
-            </div>
           )}
           {sparse && (
             <div

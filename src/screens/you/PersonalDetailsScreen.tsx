@@ -28,6 +28,8 @@ interface Form {
   feet: string;
   inches: string;
   pounds: string;
+  cm: string;
+  kg: string;
 }
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -42,15 +44,27 @@ function initial(p: UserProfile): Form {
     feet: total === null ? "" : String(Math.floor(total / 12)),
     inches: total === null ? "" : String(total % 12),
     pounds: p.weightKg ? String(Math.round(kgToLb(p.weightKg))) : "",
+    cm: p.heightCm ? String(Math.round(p.heightCm)) : "",
+    kg: p.weightKg ? String(Math.round(p.weightKg * 10) / 10) : "",
   };
 }
 
 const totalInches = (f: Form) =>
   !f.feet.trim() && !f.inches.trim() ? null : Number(f.feet || 0) * 12 + Number(f.inches || 0);
+/** Height and weight in the units the form is showing (null when left blank). */
+const heightCmOf = (f: Form, metric: boolean) => {
+  if (metric) return f.cm.trim() ? Number(f.cm) : null;
+  const inches = totalInches(f);
+  return inches === null ? null : inchesToCm(inches);
+};
+const weightKgOf = (f: Form, metric: boolean) => {
+  const v = (metric ? f.kg : f.pounds).trim();
+  return v ? (metric ? Number(v) : lbToKg(Number(v))) : null;
+};
 const same = (a: Form, b: Form) =>
   (Object.keys(a) as (keyof Form)[]).every((k) => a[k].trim() === b[k].trim());
 
-function validate(f: Form) {
+function validate(f: Form, metric: boolean) {
   const e: Partial<Record<"firstName" | "dob" | "height" | "weight", string>> = {};
   const name = validateFirstName(f);
   if (name) e.firstName = name;
@@ -58,6 +72,13 @@ function validate(f: Form) {
     const age = ageFromDob(f.dob);
     if (age === null) e.dob = "Use MM/DD/YYYY, e.g. 03/15/1993.";
     else if (age < 13 || age > 120) e.dob = "Check the year — that age is outside 13–120.";
+  }
+  if (metric) {
+    const cm = heightCmOf(f, true);
+    if (cm !== null && !(cm >= 91 && cm <= 249)) e.height = "Height should be between 91 and 249 cm.";
+    const kg = weightKgOf(f, true);
+    if (kg !== null && !(kg >= 25 && kg <= 318)) e.weight = "Weight should be between 25 and 318 kg.";
+    return e;
   }
   const h = totalInches(f);
   if (h !== null && (!Number.isFinite(h) || h < 36 || h > 98))
@@ -71,9 +92,9 @@ function validate(f: Form) {
 }
 
 function figures(p: UserProfile, f: Form) {
-  const h = totalInches(f);
-  const heightCm = h === null ? null : inchesToCm(h);
-  const weightKg = f.pounds.trim() ? lbToKg(Number(f.pounds)) : null;
+  const metric = !p.isImperial;
+  const heightCm = heightCmOf(f, metric);
+  const weightKg = weightKgOf(f, metric);
   const age = ageFromDob(f.dob) ?? p.age;
   if (!heightCm || !weightKg || !age) return { target: null, tdee: null, bmi: null };
   const input = {
@@ -146,10 +167,12 @@ function Editor({
   const after = useMemo(() => figures(profile, form), [profile, form]);
 
   const save = async () => {
-    const e = validate(form);
+    const metric = !profile.isImperial;
+    const e = validate(form, metric);
     setErrors(e);
     if (Object.keys(e).length > 0) return;
-    const h = totalInches(form);
+    const heightCm = heightCmOf(form, metric);
+    const weightKg = weightKgOf(form, metric);
     const iso = dobToIso(form.dob);
     setBusy(true);
     try {
@@ -158,10 +181,8 @@ function Editor({
         familyName: form.lastName.trim() || undefined,
         dateOfBirth: iso ?? undefined,
         age: ageFromDob(form.dob) ?? undefined,
-        heightCm: h === null ? undefined : Math.round(inchesToCm(h)),
-        weightKg: form.pounds.trim()
-          ? Math.round(lbToKg(Number(form.pounds)) * 10) / 10
-          : undefined,
+        heightCm: heightCm === null ? undefined : Math.round(heightCm),
+        weightKg: weightKg === null ? undefined : Math.round(weightKg * 10) / 10,
       });
       setSaved(form);
       toast.success("Details saved", {
@@ -255,12 +276,20 @@ function Editor({
             <div className="flex flex-col gap-3 rounded-2xl border border-border-default bg-white p-3 md:p-4">
               <div className="grid grid-cols-1 items-start gap-3 min-[360px]:grid-cols-2">
                 <AppTextField labelAbove label="Date of birth" placeholder="MM/DD/YYYY" autoComplete="bday" value={form.dob} error={errors.dob} onChange={(dob) => set({ dob })} />
-                <AppTextField labelAbove label="Weight (lb)" type="number" value={form.pounds} error={errors.weight} onChange={(pounds) => set({ pounds })} />
+                {profile.isImperial ? (
+                  <AppTextField labelAbove label="Weight (lb)" type="number" value={form.pounds} error={errors.weight} onChange={(pounds) => set({ pounds })} />
+                ) : (
+                  <AppTextField labelAbove label="Weight (kg)" type="number" value={form.kg} error={errors.weight} onChange={(kg) => set({ kg })} />
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <AppTextField labelAbove label="Height (ft)" type="number" value={form.feet} onChange={(feet) => set({ feet })} />
-                <AppTextField labelAbove label="Height (in)" type="number" value={form.inches} onChange={(inches) => set({ inches })} />
-              </div>
+              {profile.isImperial ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <AppTextField labelAbove label="Height (ft)" type="number" value={form.feet} onChange={(feet) => set({ feet })} />
+                  <AppTextField labelAbove label="Height (in)" type="number" value={form.inches} onChange={(inches) => set({ inches })} />
+                </div>
+              ) : (
+                <AppTextField labelAbove label="Height (cm)" type="number" value={form.cm} onChange={(cm) => set({ cm })} />
+              )}
               {errors.height && (
                 <p role="alert" className="-mt-1 text-xs type-meta text-error-red">
                   {errors.height}

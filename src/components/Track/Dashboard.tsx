@@ -1,5 +1,6 @@
 "use client";
 
+import { EditMealButton } from "./EditMealButton";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
@@ -792,6 +793,7 @@ function LogGroup({
                   <span className="min-w-0 flex-1 text-[13px] type-meta tabular-nums text-text-secondary">
                     {timeOf(m.loggedAt)} · {m.protein} g protein
                   </span>
+                  <EditMealButton meal={m} className="h-11 text-[13px] type-button-secondary text-text-secondary" />
                   <button
                     type="button"
                     aria-label={`Remove ${m.title}, ${timeOf(m.loggedAt)}`}

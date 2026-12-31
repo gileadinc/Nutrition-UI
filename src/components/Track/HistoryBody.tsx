@@ -121,7 +121,7 @@ function WeekCard({ kind, entries, goal }: { kind: HistoryKind; entries: History
         </div>
       </div>
       {goal ? (
-        <p className="mt-2 text-right text-[11px] type-button" style={{ color: COLOR[kind] }}>
+        <p className="mt-2 text-right text-[11px] type-button text-text-secondary">
           Goal {fmt(goal)}
           {unit}
         </p>

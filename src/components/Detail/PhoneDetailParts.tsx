@@ -415,7 +415,6 @@ export function StepCard({ steps }: { steps: string[] }) {
             type="button"
             aria-expanded={all}
             aria-controls={regionId}
-            aria-label={all ? "Show less" : `Show ${more} more ${more === 1 ? "step" : "steps"}`}
             onClick={() => setAll((v) => !v)}
             className="flex min-h-12 w-full items-center justify-center gap-1 text-[0.8125rem] type-button tracking-normal text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >

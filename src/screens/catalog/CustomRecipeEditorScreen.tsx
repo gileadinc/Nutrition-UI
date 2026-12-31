@@ -18,6 +18,7 @@ import {
   parseIngredients,
   recipeNutrition,
   recipeProblems,
+  rescaleIngredient,
   saveCustomRecipe,
   stepsOf,
   rememberApiFood,
@@ -1135,9 +1136,18 @@ function IngredientRow({
   const unitId = useId();
   const { macros, source } = ingredientMacros(i);
   const units = unitsFor(i.refId);
+  // The last version with an amount: clearing the box to retype it must not lose what to scale from.
+  const base = useRef(i);
+  const changeAmount = (next: RecipeIngredient) => {
+    const scaled = rescaleIngredient(base.current, next);
+    if (scaled.quantity) base.current = scaled;
+    onChange(scaled);
+  };
   const setMacro = (k: keyof Macros, v: string) => {
     const n = Number(v);
-    onChange({ ...i, macros: { ...macros, [k]: Number.isFinite(n) && n >= 0 ? n : 0 } });
+    const next = { ...i, macros: { ...macros, [k]: Number.isFinite(n) && n >= 0 ? n : 0 } };
+    base.current = next;
+    onChange(next);
   };
   return (
     <li className="py-3" data-testid="ingredient-row">
@@ -1185,7 +1195,7 @@ function IngredientRow({
           placeholder="Amount"
           onChange={(e) => {
             const n = Number(e.target.value);
-            onChange({
+            changeAmount({
               ...i,
               quantity: e.target.value.trim() === "" || !Number.isFinite(n) ? null : Math.max(0, n),
             });
@@ -1198,7 +1208,7 @@ function IngredientRow({
         <AppSelect
           id={unitId}
           value={units.includes(i.unit) ? i.unit : units[0]}
-          onValueChange={(v) => onChange({ ...i, unit: v as IngredientUnit })}
+          onValueChange={(v) => changeAmount({ ...i, unit: v as IngredientUnit })}
           className="h-12 px-3 text-sm focus-visible:ring-[3px] focus-visible:ring-focus/15"
         >
           {units.map((u) => (

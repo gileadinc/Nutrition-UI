@@ -100,7 +100,7 @@ interface Flow {
 const FLOWS: Flow[] = [
   { key: "meal", label: "Meal", group: "Food", icon: "forkSpoon" },
   { key: "macros", label: "Macros", group: "Food", icon: "chartBar" },
-  { key: "water", label: "Water", group: "Food", icon: "droplet" },
+  { key: "water", label: "Water", group: "Drinks", icon: "droplet" },
   { key: "activity", label: "Activity", group: "Move", icon: "walking" },
   { key: "steps", label: "Steps", group: "Move", icon: "runningShoes" },
   { key: "weight", label: "Weight", group: "Body", icon: "weightScale" },
