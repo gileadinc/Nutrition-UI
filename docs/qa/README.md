@@ -45,7 +45,7 @@ These are defined in `TEST_PLAN.md`. The smoke suite below covers the main happy
 
 ## End-to-end smoke tests (NLA-68)
 
-`tests/e2e/smoke.spec.ts` drives a real browser: landing and welcome, sign-up and sign-in forms, sign-in with the QA account, onboarding without an account, Home, a recipe, a Fast Hack, tracking and the profile. Any API response of 400 or higher fails the test.
+`tests/e2e/smoke.spec.ts` drives a real browser: landing and welcome, sign-up and sign-in forms, sign-in with the QA account, one journey (onboarding without an account, Home, a recipe, tracking, the profile), and then a recipe, a Fast Hack, tracking with meal logging, and the profile as a guest. Any API response of 400 or higher fails the test.
 
 ```
 npx playwright install chromium   # once; or set E2E_BROWSER_CHANNEL=chrome to use installed Chrome
@@ -55,6 +55,10 @@ E2E_BASE_URL=https://www.forkthisapp.com npm run test:e2e   # after a deployment
 
 Set `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` (or the `QA_USER_*` pair) to include sign-in; without them it is skipped. The tests create guest and onboarding sessions on the target backend.
 
+The suite first checks that the target really is ForkThis!, so another project's server on port 3000 stops the run with a clear message.
+
+**After a deployment:** `.github/workflows/smoke.yml` runs the suite against `https://www.forkthisapp.com` after a successful production deployment, or by hand from the Actions tab. Results and screenshots are kept for 90 days as the run's artifact. Add the `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` repository secrets to include sign-in. Each run creates guest sessions on the production API.
+
 **Release rule:** a smoke failure blocks the release until it has been reviewed. A test that only passes on retry is reported as flaky: note why before signing off. Creating an account is not automated (it needs the emailed code), so run FUN-001 by hand.
 
 ### Results by build
@@ -62,4 +66,4 @@ Set `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` (or the `QA_USER_*` pair) to includ
 | Date | Build | Target | Result | Notes |
 |---|---|---|---|---|
 | 2026-12-28 | `dev` after `67dc598` | local, dev API | 5 passed, 1 flaky, 1 skipped | Flaky: intermittent `500` from guest entries and analytics events. Sign-in skipped (no QA account). |
-
+| 2026-12-31 | `dev` after `e16c06f` | local on port 3100, dev API, browser CORS checks off | 5 passed, 1 failed, 1 skipped (over two runs) | Failed: the image API returned `503` for 2 recipe images. Sign-in skipped (no QA account). Not a release sign-off: CORS was not checked. |

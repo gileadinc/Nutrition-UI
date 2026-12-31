@@ -26,6 +26,23 @@ async function continueAsGuest(page: Page) {
   await expect(page).toHaveURL(/\/home/);
 }
 
+async function openFirstRecipe(page: Page) {
+  await page.goto("/recipes");
+  await page.locator('a[href^="/recipes/"]:not([href$="/new"]):not([href*="/mine"])').first().click();
+  // A local dev server builds this page on the first visit, which can take over 30s.
+  await expect(page).toHaveURL(/\/recipes\/[^/]+$/, { timeout: 90_000 });
+  await expect(page.getByRole("note", { name: "Allergens" }).filter({ visible: true }).first()).toBeVisible();
+}
+
+async function openTrackingAndProfile(page: Page) {
+  await page.goto("/track");
+  await expect(page.getByRole("heading", { name: /logthis/i }).first()).toBeVisible();
+  await page.goto("/track/log-meal");
+  await expect(page.getByRole("heading", { name: "Log Meal" }).first()).toBeVisible();
+  await page.goto("/you");
+  await expect(page.getByText("App & Support").filter({ visible: true }).first()).toBeVisible();
+}
+
 test("launches the landing and welcome pages", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -51,7 +68,7 @@ test("signs in with the QA account", async ({ page }) => {
   await expect(page).toHaveURL(/\/home/);
 });
 
-test("completes onboarding without an account and reaches Home", async ({ page }) => {
+test("journey: onboarding without an account, Home, a recipe, tracking and the profile", async ({ page }) => {
   await page.goto("/questionnaire");
   const next = page.getByRole("button", { name: "Continue", exact: true });
 
@@ -74,14 +91,13 @@ test("completes onboarding without an account and reaches Home", async ({ page }
   await page.getByRole("button", { name: "Start using ForkThis" }).click();
   await page.getByRole("button", { name: "Continue without an account" }).click();
   await expect(page).toHaveURL(/\/home/);
+  await openFirstRecipe(page);
+  await openTrackingAndProfile(page);
 });
 
 test("opens a recipe", async ({ page }) => {
   await continueAsGuest(page);
-  await page.goto("/recipes");
-  await page.locator('a[href^="/recipes/"]:not([href$="/new"]):not([href*="/mine"])').first().click();
-  await expect(page).toHaveURL(/\/recipes\/[^/]+$/);
-  await expect(page.getByRole("note", { name: "Allergens" }).filter({ visible: true }).first()).toBeVisible();
+  await openFirstRecipe(page);
 });
 
 test("opens a Fast Hack", async ({ page }) => {
@@ -94,8 +110,5 @@ test("opens a Fast Hack", async ({ page }) => {
 
 test("opens tracking and the profile", async ({ page }) => {
   await continueAsGuest(page);
-  await page.goto("/track");
-  await expect(page.getByRole("heading", { name: /logthis/i }).first()).toBeVisible();
-  await page.goto("/you");
-  await expect(page.getByText("App & Support").filter({ visible: true }).first()).toBeVisible();
+  await openTrackingAndProfile(page);
 });
