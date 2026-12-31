@@ -148,7 +148,8 @@ export function RecipesScreen() {
     .sort((a, b) => {
       switch (sort) {
         case "quickest":
-          return a.minutes - b.minutes;
+          // No prep time (0) goes last, not first.
+          return Number(!a.minutes) - Number(!b.minutes) || a.minutes - b.minutes;
         case "calories":
           return a.calories - b.calories;
         case "protein":

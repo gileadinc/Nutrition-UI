@@ -448,8 +448,10 @@ function CookDoneSheet({ recipe, onClose }: { recipe: RecipeVM; onClose: () => v
                 subtitle: recipe.time,
                 calories: recipe.calories,
                 protein: recipe.protein,
-                carbs: recipe.carbs,
-                fat: recipe.fat,
+                carbs: recipe.carbsKnown ? recipe.carbs : null,
+                fat: recipe.fatKnown ? recipe.fat : null,
+                carbsEstimated: recipe.carbsEstimated,
+                fatEstimated: recipe.fatEstimated,
                 sourceType: 'recipe',
               })
             } />

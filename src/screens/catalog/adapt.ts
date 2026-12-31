@@ -36,6 +36,8 @@ export interface RecipeVM {
   /** False when the API has no figure, so the 0 above is not a real value. */
   carbsKnown: boolean;
   fatKnown: boolean;
+  carbsEstimated: boolean;
+  fatEstimated: boolean;
   servings: number;
   ingredients: string[];
   steps: string[];
@@ -90,6 +92,8 @@ export function toRecipeVM(r: Recipe): RecipeVM {
     fat: num(r.fat),
     carbsKnown: typeof r.carbs === "number",
     fatKnown: typeof r.fat === "number",
+    carbsEstimated: !!r.estimatedNutrients?.includes("carbs"),
+    fatEstimated: !!r.estimatedNutrients?.includes("fat"),
     servings: num(r.servings, 1),
     ingredients,
     steps: r.steps ?? [],

@@ -21,6 +21,7 @@ import {
   portionGlyph,
   portionLabel,
   portionText,
+  gramsText,
   scaleMacros,
   type MealLabel,
 } from "@/lib/nutrition";
@@ -41,8 +42,10 @@ export interface PortionItem {
   subtitle: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
+  carbsEstimated?: boolean;
+  fatEstimated?: boolean;
   /** Tracking `sourceType`. */
   sourceType: "recipe" | "fast_hack" | "menu_item" | "custom";
 }
@@ -397,7 +400,8 @@ function PortionDialog({
                 <span className="text-sm type-item-title text-text-secondary">kcal total</span>
               </p>
               <p className="mt-1.5 text-[13px] type-meta text-text-secondary">
-                Protein {scaled.protein}g · Carbs {scaled.carbs}g · Fat {scaled.fat}g
+                Protein {scaled.protein}g · Carbs {gramsText(scaled.carbs, item.carbsEstimated)} · Fat{" "}
+                {gramsText(scaled.fat, item.fatEstimated)}
               </p>
             </>
           )}
@@ -955,8 +959,8 @@ export function usePortionSheet({
         sourceItemId: it.sourceType === "custom" ? undefined : it.id,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: `${it.title} · ${portionText(servings)}`,
       });
       setOutcome({

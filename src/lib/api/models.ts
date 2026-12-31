@@ -67,8 +67,10 @@ export interface Recipe {
   description: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
+  /** Which of the figures above are estimates, e.g. ["carbs", "fat"]. */
+  estimatedNutrients?: string[];
   prepTimeMinutes: number;
   servings: number;
   goalTags: string[];

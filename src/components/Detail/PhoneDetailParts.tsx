@@ -62,6 +62,8 @@ export function MacroBento({
   protein,
   carbs,
   fat,
+  carbsEstimated,
+  fatEstimated,
   note,
   goals,
 }: {
@@ -71,6 +73,8 @@ export function MacroBento({
   /** Null = not known, so it is left out rather than shown as 0. */
   carbs: number | null;
   fat: number | null;
+  carbsEstimated?: boolean;
+  fatEstimated?: boolean;
   note?: ReactNode;
   goals?: MacroGoals;
 }) {
@@ -92,13 +96,15 @@ export function MacroBento({
       : complete
         ? share[key]
         : null;
-    return [{ name, grams, percent }];
+    const estimated = !!{ protein: false, carbs: carbsEstimated, fat: fatEstimated }[key];
+    return [{ name, grams, percent, estimated }];
   });
+  const unknown = [carbs === null && "Carbs", fat === null && "Fat"].filter(Boolean);
   const label = `Nutrition per ${unit}: ${measure(calories, "kcal")}. ${macros
     .map((m) =>
       m.percent === null
-        ? `${m.name} ${m.grams} grams`
-        : `${m.name} ${m.grams} grams, ${m.percent} percent ${caption}`,
+        ? `${m.name} ${m.estimated ? "about " : ""}${m.grams} grams${m.estimated ? " (estimated)" : ""}`
+        : `${m.name} ${m.estimated ? "about " : ""}${m.grams} grams${m.estimated ? " (estimated)" : ""}, ${m.percent} percent ${caption}`,
     )
     .join(". ")}.`;
 
@@ -142,7 +148,10 @@ export function MacroBento({
                 />
                 {m.name}
               </p>
-              <p className="text-xl type-section-title tabular-nums text-brand-navy">{m.grams}g</p>
+              <p className="text-xl type-section-title tabular-nums text-brand-navy">
+                {m.estimated ? `~${m.grams}g` : `${m.grams}g`}
+                {m.estimated && <span className="ml-1 text-[11px] type-meta text-text-secondary">(est.)</span>}
+              </p>
               {m.percent !== null && (
                 <p className="text-[11px] type-meta leading-4 text-text-secondary">
                   <strong className="block text-xs type-item-title text-brand-navy">{m.percent}%</strong>
@@ -152,6 +161,11 @@ export function MacroBento({
             </div>
           ))}
         </div>
+        {unknown.length > 0 && (
+          <p className="mt-3 text-xs type-meta leading-4 text-text-secondary">
+            {unknown.join(" and ")} unavailable.
+          </p>
+        )}
         {note && <div className="mt-3 text-xs type-meta leading-4 text-text-secondary">{note}</div>}
       </div>
     </div>
@@ -460,19 +474,23 @@ export function NutritionList({
   protein,
   carbs,
   fat,
+  carbsEstimated,
+  fatEstimated,
 }: {
   calories: number;
   protein: number;
   carbs: number | null;
   fat: number | null;
+  carbsEstimated?: boolean;
+  fatEstimated?: boolean;
 }) {
   const shares = macroPercents(protein, carbs ?? 0, fat ?? 0);
   const complete = carbs !== null && fat !== null;
   const rows: [string, string, number | null][] = [
     ["Calories", `${measure(calories, "kcal")}`, null],
     ["Protein", `${measure(protein, "g")}`, complete ? shares.protein : null],
-    ["Carbohydrates", carbs === null ? "Not listed" : measure(carbs, "g"), complete ? shares.carbs : null],
-    ["Fat", fat === null ? "Not listed" : measure(fat, "g"), complete ? shares.fat : null],
+    ["Carbohydrates", carbs === null ? "Unavailable" : `${carbsEstimated ? "~" : ""}${measure(carbs, "g")}${carbsEstimated ? " (est.)" : ""}`, complete ? shares.carbs : null],
+    ["Fat", fat === null ? "Unavailable" : `${fatEstimated ? "~" : ""}${measure(fat, "g")}${fatEstimated ? " (est.)" : ""}`, complete ? shares.fat : null],
   ];
   return (
     <section data-testid="recipe-full-nutrition" className="flex flex-col">
@@ -487,7 +505,7 @@ export function NutritionList({
             )}
           >
             <dt className="detail-body flex-1 text-[0.9375rem] text-brand-navy">{name}</dt>
-            <dd className="w-[72px] text-[0.9375rem] type-row-figure tracking-[-0.2px] tabular-nums text-brand-navy">
+            <dd className="min-w-[72px] whitespace-nowrap pr-1 text-[0.9375rem] type-row-figure tracking-[-0.2px] tabular-nums text-brand-navy">
               {amount}
             </dd>
             <dd className="detail-meta w-12 text-right text-text-secondary">

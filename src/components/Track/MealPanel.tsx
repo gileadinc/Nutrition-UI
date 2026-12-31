@@ -13,6 +13,7 @@ import {
   portionGlyph,
   portionLabel,
   portionText,
+  gramsText,
   scaleMacros,
   type MealLabel,
 } from "@/lib/nutrition";
@@ -43,8 +44,10 @@ interface Food {
   image: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
+  carbsEstimated?: boolean;
+  fatEstimated?: boolean;
   category: string;
   sourceType: "fast_hack" | "recipe" | "custom";
   sourceItemId: string | null;
@@ -81,8 +84,10 @@ function useFoods(): { foods: Food[]; loading: boolean } {
           image: vm.image,
           calories: Math.round(r.calories),
           protein: Math.round(r.protein),
-          carbs: Math.round(r.carbs),
-          fat: Math.round(r.fat),
+          carbs: vm.carbsKnown ? Math.round(vm.carbs) : null,
+          fat: vm.fatKnown ? Math.round(vm.fat) : null,
+          carbsEstimated: vm.carbsEstimated,
+          fatEstimated: vm.fatEstimated,
           category: vm.category.toLowerCase(),
           sourceType: "recipe" as const,
           sourceItemId: r.id,
@@ -334,8 +339,8 @@ function PortionStep({
         ...(food.sourceItemId ? { sourceItemId: food.sourceItemId } : {}),
         calories: scaled.calories,
         protein: scaled.protein,
-        carbs: scaled.carbs,
-        fat: scaled.fat,
+        carbs: scaled.carbs ?? undefined,
+        fat: scaled.fat ?? undefined,
         notes: servings === 1 ? food.title : `${food.title} · ${portionText(servings)}`,
       });
       report({
@@ -347,8 +352,8 @@ function PortionStep({
           timing: meal,
           calories: scaled.calories,
           protein: scaled.protein,
-          carbs: scaled.carbs,
-          fat: scaled.fat,
+          carbs: scaled.carbs ?? undefined,
+          fat: scaled.fat ?? undefined,
           image: food.image,
           before: eaten,
           goal,
@@ -416,7 +421,8 @@ function PortionStep({
           <span className="ml-1 text-[15px] type-meta text-text-secondary">kcal</span>
         </p>
         <p className="mt-2 text-[13px] type-meta tabular-nums text-text-secondary">
-          {scaled.protein}g protein · {scaled.carbs}g carbs · {scaled.fat}g fat
+          {scaled.protein}g protein · Carbs {gramsText(scaled.carbs, food.carbsEstimated)} · Fat{" "}
+          {gramsText(scaled.fat, food.fatEstimated)}
         </p>
         <p className="mt-1 text-[12px] type-meta tabular-nums text-text-secondary">
           After logging: {fmt(eaten + scaled.calories)} / {fmt(goal)} kcal

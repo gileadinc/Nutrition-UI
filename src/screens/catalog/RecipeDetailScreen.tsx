@@ -237,7 +237,7 @@ export function RecipeDetailScreen() {
         aside={
           isDesktop ? (
             <>
-              <MacroBento unit="serving" calories={r.calories} protein={r.protein} carbs={carbs} fat={fat} />
+              <MacroBento unit="serving" calories={r.calories} protein={r.protein} carbs={carbs} fat={fat} carbsEstimated={r.carbsEstimated} fatEstimated={r.fatEstimated} />
               <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
               {ingredients}
             </>
@@ -252,6 +252,8 @@ export function RecipeDetailScreen() {
                   protein={r.protein}
                   carbs={carbs}
                   fat={fat}
+                  carbsEstimated={r.carbsEstimated}
+                  fatEstimated={r.fatEstimated}
                 />
               </DetailJumpSection>
               <AllergenPanel allergens={r.allergens} userAllergies={profile?.allergies ?? []} conflicts={r.dietaryConflicts} />
@@ -296,8 +298,10 @@ export function RecipeDetailScreen() {
                     subtitle: r.time,
                     calories: r.calories,
                     protein: r.protein,
-                    carbs: r.carbs,
-                    fat: r.fat,
+                    carbs,
+                    fat,
+                    carbsEstimated: r.carbsEstimated,
+                    fatEstimated: r.fatEstimated,
                     sourceType: "recipe",
                   })
                 }

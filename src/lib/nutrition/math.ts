@@ -159,15 +159,19 @@ export function portionText(n: number) {
 export interface Macros {
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  /** Null = not known. Kept out of the log rather than recorded as 0. */
+  carbs: number | null;
+  fat: number | null;
 }
+/** A carbs or fat figure as shown: "32g", "~32g (est.)" or "unavailable". */
+export const gramsText = (grams: number | null, estimated = false) =>
+  grams === null ? "unavailable" : estimated ? `~${grams}g (est.)` : `${grams}g`;
 /** Scale macros by servings, rounding each to whole numbers. */
 export const scaleMacros = (m: Macros, servings: number): Macros => ({
   calories: Math.round(m.calories * servings),
   protein: Math.round(m.protein * servings),
-  carbs: Math.round(m.carbs * servings),
-  fat: Math.round(m.fat * servings),
+  carbs: m.carbs === null ? null : Math.round(m.carbs * servings),
+  fat: m.fat === null ? null : Math.round(m.fat * servings),
 });
 
 /** Local calendar date as `YYYY-MM-DD`. */

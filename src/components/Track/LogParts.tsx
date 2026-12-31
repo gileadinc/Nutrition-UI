@@ -401,8 +401,8 @@ export interface PortionItem {
   subtitle: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
   sourceType: "fast_hack" | "recipe" | "custom";
   sourceItemId?: string;
 }
@@ -615,8 +615,8 @@ export function usePortionSheet(defaultMealType?: MealLabel) {
         sourceItemId: picked.sourceItemId,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: picked.title,
       });
       toast.success(`${picked.title} logged`, {
@@ -641,8 +641,8 @@ export function usePortionSheet(defaultMealType?: MealLabel) {
         sourceItemId: picked.sourceItemId,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: picked.title,
       });
       toast.success(`${picked.title} logged`);
