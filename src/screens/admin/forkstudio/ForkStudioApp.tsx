@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { adminApi, type AdminContentKind } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
@@ -11,7 +11,6 @@ import { BulkRunnerView } from "../bulk/BulkRunnerView";
 import { CatalogueScreen } from "../CatalogueScreen";
 import { ContentChecks } from "../ContentChecks";
 import { Button } from "../primitives";
-import { ApiModelsModal } from "../studio/ApiModelsModal";
 import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
 import { LibraryView } from "../studio/LibraryView";
 import { PageHeader } from "../ui";
@@ -34,7 +33,7 @@ export function ForkStudioApp() {
 
 const TOOLBAR: { view: View; label: string; icon: IconName }[] = [
   { view: "image-studio", label: "Image Studio", icon: "camera" },
-  { view: "bulk", label: "Bulk Upload", icon: "folderAdd" },
+  { view: "bulk", label: "Bulk Upload", icon: "csvFile" },
   { view: "library", label: "Library", icon: "bookmark" },
 ];
 
@@ -44,7 +43,6 @@ function ForkStudio() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const data = useCards();
-  const [modal, setModal] = useState<"keys" | null>(null);
 
   const view = (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : null;
   const creating = params.get("create") !== null;
@@ -97,16 +95,15 @@ function ForkStudio() {
   );
 
   const waiting = data.cards.filter((c) => c.status === "IN_REVIEW").length;
-  const item = "flex items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-navy-soft";
-  const pill = "inline-flex min-h-10 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-navy-soft";
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-border-default bg-white px-4 text-sm font-semibold text-brand-navy hover:bg-navy-soft";
 
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-5">
-      {creating || checking ? (
+      {checking ? null : creating ? (
         <div>
           <button
             type="button"
-            onClick={() => update({ create: null, view: null })}
+            onClick={() => update({ create: null })}
             className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-sm font-semibold text-brand-navy hover:bg-navy-soft"
           >
             <Icon name="arrowBack" size={14} /> Content
@@ -122,35 +119,19 @@ function ForkStudio() {
             <Icon name="adminReview" size={17} /> Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
           </Link>
         </nav>
-        <div className="border-b border-border-default pb-5">
+        <div className="[&_h1]:font-bold">
         <PageHeader
           title="Content"
           actions={
             <>
-              <Button icon="plusSign" onClick={() => update({ create: "1" })}>
+              <Button icon="plusSign" className="min-h-11 px-4 text-sm" onClick={() => update({ create: "1" })}>
                 Create Content
               </Button>
               {TOOLBAR.map((t) => (
-                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
-                  <Icon name={t.icon} size={15} /> {t.label}
+                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={cn(pill, t.view === "image-studio" ? "border-text-secondary" : "text-text-secondary")}>
+                  <Icon name={t.icon} size={16} /> {t.label}
                 </button>
               ))}
-              {/* Nutrition-II-only tools with no equivalent in the design: content quality checks and the
-                  restaurant/menu-item list (the design's Image Studio has its own "Restaurant prompts" entry). */}
-              <details className="relative">
-                <summary className={cn(pill, "cursor-pointer select-none list-none")}>More</summary>
-                <div className="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-xl border border-border-default bg-white p-1 text-xs font-semibold text-brand-navy shadow-lg">
-                  <button type="button" onClick={() => update({ view: "checks", for: null })} className={item}>
-                    <Icon name="shield" size={14} /> Allergens &amp; steps
-                  </button>
-                  <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={item}>
-                    <Icon name="restaurant" size={14} /> Restaurants &amp; menu items
-                  </Link>
-                  <button type="button" onClick={() => setModal("keys")} className={item}>
-                    <Icon name="lock" size={14} /> API keys
-                  </button>
-                </div>
-              </details>
             </>
           }
         >
@@ -180,7 +161,6 @@ function ForkStudio() {
           initialKind={kindParam(params.get("type"))}
           initialSearch={params.get("q") ?? ""}
           onPhoto={openPhoto}
-          onOpenLibrary={() => update({ view: "library", for: null })}
         />
       )}
 
@@ -192,7 +172,6 @@ function ForkStudio() {
       <ImageStudioDrawer open={view === "image-studio" && !waitingForSeed} onClose={closeTool} seed={seed} />
       <LibraryView open={view === "library"} onClose={closeTool} />
       <BulkRunnerView open={view === "bulk"} onClose={closeTool} />
-      {modal === "keys" && <ApiModelsModal onClose={() => setModal(null)} />}
     </div>
   );
 }

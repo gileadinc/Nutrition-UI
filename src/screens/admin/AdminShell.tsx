@@ -11,6 +11,7 @@ import { signOut } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { crumbsFor } from "./breadcrumbs";
 import { ReportIssueDialog } from "./ReportIssueDialog";
+import { ApiModelsModal } from "./studio/ApiModelsModal";
 import { NotificationCentre } from "./shell/NotificationCentre";
 import { useDisplayName } from "./shell/preferences";
 import { useReviewBacklog } from "./shell/reviewBacklog";
@@ -30,6 +31,15 @@ interface NavItem {
   to: string;
   /** Other paths that also light this item: pages the design files under it. */
   also?: string[];
+  /** A submenu. The item itself then only opens and closes it. */
+  children?: SubItem[];
+}
+
+interface SubItem {
+  label: string;
+  /** Omitted for API keys, which opens a dialog over the current page. */
+  to?: string;
+  isActive?: (pathname: string, query: URLSearchParams) => boolean;
 }
 
 const NAV: { heading: string; items: NavItem[] }[] = [
@@ -41,10 +51,29 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { label: "Content analytics", icon: "adminAnalytics", to: ROUTES.adminContent },
       { label: "Feedback", icon: "shareEmail", to: "/admin/feedback" },
       {
-        label: "Debugging",
+        label: "System",
         icon: "activity",
         to: ROUTES.adminDebugging,
-        also: [ROUTES.adminTraffic, ROUTES.adminMonitoring, ROUTES.adminLogs],
+        children: [
+          {
+            label: "Debugging",
+            to: ROUTES.adminDebugging,
+            isActive: (p) => [ROUTES.adminDebugging, ROUTES.adminTraffic, ROUTES.adminMonitoring, ROUTES.adminLogs].some((to) => within(p, to)),
+          },
+          {
+            label: "Allergens & steps",
+            to: `${ROUTES.adminCatalogue}?view=checks`,
+            isActive: (p, q) => p === ROUTES.adminCatalogue && q.get("view") === "checks",
+          },
+          {
+            label: "Restaurants & menu items",
+            to: `${ROUTES.adminCatalogue}?type=restaurants`,
+            isActive: (p, q) =>
+              (p === ROUTES.adminCatalogue && ["restaurants", "menu-items"].includes(q.get("type") ?? "")) ||
+              ["restaurants", "menu-items"].some((kind) => within(p, `${ROUTES.adminCatalogue}/${kind}`)),
+          },
+          { label: "API keys" },
+        ],
       },
     ],
   },
@@ -68,36 +97,151 @@ const CREATE_TO = `${ROUTES.adminCatalogue}?create=1`;
 
 const within = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
-const isActive = (pathname: string, item: NavItem) =>
-  item.to === ROUTES.admin ? pathname === item.to : [item.to, ...(item.also ?? [])].some((p) => within(pathname, p));
+const activeChild = (pathname: string, search: string, item: NavItem) =>
+  item.children?.find((c) => c.isActive?.(pathname, new URLSearchParams(search)));
+
+function isActive(pathname: string, search: string, item: NavItem): boolean {
+  if (item.children) return !!activeChild(pathname, search, item);
+  if (item.to === ROUTES.admin) return pathname === item.to;
+  // Some System pages share Content's path; they light System instead.
+  if (NAV.some((g) => g.items.some((i) => activeChild(pathname, search, i)))) return false;
+  return [item.to, ...(item.also ?? [])].some((p) => within(pathname, p));
+}
 
 const EYEBROW = "px-3 pb-1 text-[11px] font-semibold text-text-secondary";
+
+/** Whether the desktop rail is narrowed to icons, remembered on this device. */
+const RAIL_KEY = "forkthis_admin_rail";
+const railListeners = new Set<() => void>();
+const subscribeRail = (cb: () => void) => {
+  railListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    railListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+const readRail = () => {
+  try {
+    return localStorage.getItem(RAIL_KEY) === "collapsed";
+  } catch {
+    return false;
+  }
+};
+function useRailCollapsed(): [boolean, () => void] {
+  const collapsed = useSyncExternalStore(subscribeRail, readRail, () => false);
+  const toggle = () => {
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? "expanded" : "collapsed");
+    } catch {
+      /* storage unavailable: the rail stays as it is */
+    }
+    railListeners.forEach((l) => l());
+  };
+  return [collapsed, toggle];
+}
+
+/** Hover and focus handlers that name an icon-only control. */
+type TipProps = (label: string) => Partial<Record<"onPointerEnter" | "onFocus" | "onPointerLeave" | "onBlur", (e: { currentTarget: HTMLElement }) => void>>;
+const NO_TIP: TipProps = () => ({});
 
 function SideNav({
   pathname,
   reviewCount,
   onNavigate,
+  collapsed,
+  tip,
+  search,
+  onExpand,
+  onApiKeys,
 }: {
   pathname: string;
+  search: string;
   reviewCount: number | null;
   onNavigate: () => void;
+  collapsed: boolean;
+  tip: TipProps;
+  onExpand?: () => void;
+  onApiKeys: () => void;
 }) {
+  // Null until clicked: a submenu starts open when one of its pages is showing.
+  const [opened, setOpened] = useState<boolean | null>(null);
   return (
     <nav aria-label="Admin" className="flex flex-1 flex-col gap-4 px-3 pb-3">
-      {NAV.map((group) => (
-        <div key={group.heading}>
-          <p className={EYEBROW}>{group.heading}</p>
+      {NAV.map((group, index) => (
+        <div key={group.heading} className={cn(collapsed && index > 0 && "border-t border-border-divider pt-4")}>
+          <p className={collapsed ? "sr-only" : EYEBROW}>{group.heading}</p>
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
-              const active = isActive(pathname, item);
+              const active = isActive(pathname, search, item);
+              if (item.children) {
+                const open = !collapsed && (opened ?? active);
+                const current = activeChild(pathname, search, item);
+                const sub = "flex min-h-9 w-full items-center rounded-full px-3 text-left text-[13px]";
+                const idle = "font-medium text-text-secondary hover:bg-navy-soft hover:text-text-primary";
+                return (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      {...tip(item.label)}
+                      onClick={() => {
+                        // The narrow rail has no room for a submenu, so widen it first.
+                        if (collapsed) onExpand?.();
+                        setOpened(collapsed ? true : !open);
+                      }}
+                      className={cn(
+                        "flex h-10 w-full items-center gap-3 rounded-full px-3 text-left text-[13px]",
+                        collapsed && "justify-center px-0",
+                        active ? "font-semibold text-accent-ink" : idle,
+                      )}
+                    >
+                      <Icon name={item.icon} size={18} className={active ? "text-accent" : undefined} />
+                      <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>
+                      {!collapsed && <Icon name={open ? "arrowUpSmall" : "chevronDown"} size={14} />}
+                    </button>
+                    {open && (
+                      <ul aria-label={`${item.label} pages`} className="mb-1 ml-[21px] mt-0.5 flex flex-col gap-0.5 border-l border-border-default pl-2">
+                        {item.children.map((child) => (
+                          <li key={child.label}>
+                            {child.to ? (
+                              <Link
+                                to={child.to}
+                                onClick={onNavigate}
+                                aria-current={child === current ? "page" : undefined}
+                                className={cn(sub, child === current ? "font-semibold text-accent-ink" : idle)}
+                              >
+                                {child.label}
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onNavigate();
+                                  onApiKeys();
+                                }}
+                                className={cn(sub, idle)}
+                              >
+                                {child.label}
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              }
               return (
                 <li key={item.label}>
                   <Link
                     to={item.to}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
+                    {...tip(item.label)}
                     className={cn(
-                      "flex h-10 items-center gap-3 rounded-full px-3 text-[13px]",
+                      "relative flex h-10 items-center gap-3 rounded-full px-3 text-[13px]",
+                      collapsed && "justify-center px-0",
                       // Orange icon, dark-orange label, no plate or bar (matches the consumer rail).
                       active
                         ? "font-semibold text-accent-ink"
@@ -105,9 +249,9 @@ function SideNav({
                     )}
                   >
                     <Icon name={item.icon} size={18} className={active ? "text-accent" : undefined} />
-                    <span className="flex-1">{item.label}</span>
+                    <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>
                     {item.to === ROUTES.adminCatalogue && !!reviewCount && (
-                      <span className="grid min-w-5 place-items-center rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-primary">
+                      <span className={cn("grid min-w-5 place-items-center rounded-full bg-navy-soft px-1.5 text-[10px] font-semibold text-text-primary", collapsed && "absolute -right-1 -top-1")}>
                         {reviewCount}
                       </span>
                     )}
@@ -127,27 +271,59 @@ function Sidebar({
   pathname,
   reviewCount,
   onNavigate,
+  collapsed = false,
+  onToggle,
+  tip = NO_TIP,
+  search,
+  onApiKeys,
 }: {
+  search: string;
+  onApiKeys: () => void;
   pathname: string;
   reviewCount: number | null;
   onNavigate: () => void;
+  collapsed?: boolean;
+  /** Desktop only: the phone drawer has no collapse button. */
+  onToggle?: () => void;
+  tip?: TipProps;
 }) {
+  const toggleLabel = collapsed ? "Expand navigation" : "Collapse navigation";
   return (
     <>
-      <Link to={ROUTES.admin} onClick={onNavigate} aria-label="ForkThis home" className="mb-1 flex px-4 pb-2 pt-4">
-        <Logo />
-      </Link>
+      <div className={cn("mb-1 flex min-h-[72px] items-center gap-2 px-4 pb-2 pt-3", collapsed ? "justify-center px-0" : "justify-between")}>
+        {!collapsed && (
+          <Link to={ROUTES.admin} onClick={onNavigate} aria-label="ForkThis home" className="flex">
+            <Logo />
+          </Link>
+        )}
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={!collapsed}
+            aria-label={toggleLabel}
+            {...tip(toggleLabel)}
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-navy-soft hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <Icon name={collapsed ? "panelOpen" : "panelClose"} size={19} />
+          </button>
+        )}
+      </div>
       <Link
         to={CREATE_TO}
         onClick={onNavigate}
-        className="mx-3 mb-5 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-white hover:bg-primary-hover"
+        {...tip("Create content")}
+        className={cn(
+          "mx-3 mb-5 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-white hover:bg-primary-hover",
+          collapsed && "justify-center px-0",
+        )}
       >
         <span aria-hidden className="grid size-7 place-items-center rounded-lg bg-white/15">
           <Icon name="sparkles" size={16} />
         </span>
-        Create content
+        <span className={collapsed ? "sr-only" : undefined}>Create content</span>
       </Link>
-      <SideNav pathname={pathname} reviewCount={reviewCount} onNavigate={onNavigate} />
+      <SideNav pathname={pathname} reviewCount={reviewCount} onNavigate={onNavigate} collapsed={collapsed} tip={tip} search={search} onExpand={onToggle} onApiKeys={onApiKeys} />
     </>
   );
 }
@@ -269,7 +445,7 @@ function SearchBox() {
   return (
     <form
       role="search"
-      className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border-default bg-white px-4 text-text-secondary focus-within:border-focus md:max-w-md"
+      className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-border-default bg-white px-4 text-text-secondary focus-within:border-focus md:max-w-md"
       onSubmit={(e) => {
         e.preventDefault();
         const term = q.trim();
@@ -300,7 +476,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const backlog = useReviewBacklog(pathname, access === "admin" && !isLoginRoute);
   const reviewCount = backlog.list?.length ?? null;
   const [navOpen, setNavOpen] = useState(false);
+  const [collapsed, toggleRail] = useRailCollapsed();
+  const [hint, setHint] = useState<{ label: string; left: number; top: number } | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [apiKeys, setApiKeys] = useState(false);
 
   useEffect(() => {
     // Signed out, or signed in without admin rights: both go to the admin login page.
@@ -333,10 +512,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
   // Checking, or redirecting a signed-out / non-admin visitor to the login page.
   if (access !== "admin") return <Loading screen label="Opening the console" />;
 
-  const section = NAV.flatMap((g) => g.items).find((i) => isActive(pathname, i));
+  const section = NAV.flatMap((g) => g.items).find((i) => isActive(pathname, search, i));
   const account = <AccountMenu email={email} onReport={() => setReporting(true)} />;
   const bell = <NotificationCentre items={backlog.list} onOpen={backlog.refresh} />;
   const closeNav = () => setNavOpen(false);
+  const showHint = (label: string) => (e: { currentTarget: HTMLElement }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setHint({ label, left: box.right + 9, top: box.top + box.height / 2 });
+  };
+  const hideHint = () => setHint(null);
+  const tip: TipProps = collapsed
+    ? (label) => ({ onPointerEnter: showHint(label), onFocus: showHint(label), onPointerLeave: hideHint, onBlur: hideHint })
+    : NO_TIP;
 
   return (
     <div className="admin-console flex min-h-dvh gap-2.5 bg-background-base lg:p-2.5">
@@ -346,15 +533,36 @@ export function AdminShell({ children }: { children: ReactNode }) {
       >
         Skip to main content
       </a>
-      <aside className={cn(PANEL, "sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] lg:flex")}>
-        <Sidebar pathname={pathname} reviewCount={reviewCount} onNavigate={closeNav} />
+      <aside className={cn(PANEL, "sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] lg:flex", collapsed && "w-[68px] overflow-x-hidden")}>
+        <Sidebar
+          pathname={pathname}
+          reviewCount={reviewCount}
+          onNavigate={closeNav}
+          collapsed={collapsed}
+          search={search}
+          onApiKeys={() => setApiKeys(true)}
+          onToggle={() => {
+            hideHint();
+            toggleRail();
+          }}
+          tip={tip}
+        />
       </aside>
+      {collapsed && hint && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white shadow-lg"
+          style={{ left: hint.left, top: hint.top }}
+        >
+          {hint.label}
+        </div>
+      )}
 
       {navOpen && (
         <div className="lg:hidden">
           <button type="button" aria-label="Close navigation" onClick={closeNav} className="fixed inset-0 z-30 bg-text-primary/40" />
           <aside className={cn(PANEL, "fixed inset-y-2 left-2 z-40 shadow-lg")}>
-            <Sidebar pathname={pathname} reviewCount={reviewCount} onNavigate={closeNav} />
+            <Sidebar pathname={pathname} search={search} reviewCount={reviewCount} onNavigate={closeNav} onApiKeys={() => setApiKeys(true)} />
           </aside>
         </div>
       )}
@@ -398,6 +606,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 outline-none lg:px-6">{children}</main>
       </div>
+      {apiKeys && <ApiModelsModal onClose={() => setApiKeys(false)} />}
       {reporting && (
         <ReportIssueDialog page={section ? `Admin > ${section.label}` : "Admin"} onClose={() => setReporting(false)} />
       )}

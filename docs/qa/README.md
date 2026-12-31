@@ -67,3 +67,4 @@ The suite first checks that the target really is ForkThis!, so another project's
 |---|---|---|---|---|
 | 2026-12-28 | `dev` after `67dc598` | local, dev API | 5 passed, 1 flaky, 1 skipped | Flaky: intermittent `500` from guest entries and analytics events. Sign-in skipped (no QA account). |
 | 2026-12-31 | `dev` after `e16c06f` | local on port 3100, dev API, browser CORS checks off | 5 passed, 1 failed, 1 skipped (over two runs) | Failed: the image API returned `503` for 2 recipe images. Sign-in skipped (no QA account). Not a release sign-off: CORS was not checked. |
+| 2026-12-31 | `dev` after `d916911`, with image retry | local on port 3100, dev API, browser CORS checks off | 6 passed, 1 skipped | Failed images are retried. The image API still needs fixing. Sign-in skipped (no QA account). Not a release sign-off: CORS was not checked. |

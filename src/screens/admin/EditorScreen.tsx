@@ -1121,7 +1121,7 @@ export function PreviewCard({
   const img = s("imageUrl") || placeholder?.src || null;
   const lines = (k: string) => (Array.isArray(values[k]) ? (values[k] as unknown[]).length : s(k).split("\n").filter((l) => l.trim()).length);
   const hasMacros = type.fields.some((f) => f.key === "calories");
-  const macro = (k: string) => (s(k) ? Number(s(k)) : 0);
+  const macro = (k: string, unit = "") => (s(k) ? `${Number(s(k))}${unit}` : "—");
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_4px_16px_rgba(16,24,40,0.05)]">
       {img ? (
@@ -1138,10 +1138,10 @@ export function PreviewCard({
         {hasMacros && (
           <dl className="mt-3 grid grid-cols-4 gap-2 border-t border-border-divider pt-3 text-xs">
             {[
-              ["Cal", String(macro("calories"))],
-              ["Protein", `${macro("protein")}g`],
-              ["Carbs", `${macro("carbs")}g`],
-              ["Fat", `${macro("fat")}g`],
+              ["Cal", macro("calories")],
+              ["Protein", macro("protein", "g")],
+              ["Carbs", macro("carbs", "g")],
+              ["Fat", macro("fat", "g")],
             ].map(([k, v]) => (
               <div key={k}>
                 <dd className="font-semibold text-text-primary">{v}</dd>

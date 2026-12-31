@@ -3,34 +3,53 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Dialog } from "@/components/Collections";
-import { Icon, type IconName } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { updatedAt } from "../catalogue";
-import { requirements } from "../checks";
+import { macroCheck, requirements } from "../checks";
 import { contentType, toFormValues } from "../contentTypes";
 import { placeholderFor, useLibrary } from "../imageLibrary";
 import { Button } from "../primitives";
 import { useAdminSettings } from "../settingsStore";
 import { FIELD, Loading, Pagination, StatusBadge, usePagination } from "../ui";
 import { FoodCardPreview } from "./FoodCardPreview";
-import { RestaurantLogo } from "./RestaurantLogo";
+import { RowMenu } from "./RowMenu";
 import { num, type StudioCard } from "./useCards";
 
 type KindFilter = "all" | "fast-hacks" | "recipes";
-type StatusFilter = "all" | "attention" | "review" | "ready" | "live" | "noimage";
+type StatusFilter = "all" | "attention" | "blocked" | "clear" | "review" | "ready" | "live" | "noimage";
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: "all", label: "Any status" },
   { id: "attention", label: "Needs attention" },
+  { id: "blocked", label: "Blocked" },
+  { id: "clear", label: "Checks clear" },
   { id: "review", label: "In review" },
   { id: "ready", label: "Ready to publish" },
   { id: "live", label: "Live" },
   { id: "noimage", label: "Missing image" },
 ];
+
+/** The cards across the top, each a shortcut to one quality filter. */
+const SUMMARY: { id: StatusFilter; label: string }[] = [
+  { id: "all", label: "All food cards" },
+  { id: "attention", label: "Needs attention" },
+  { id: "blocked", label: "Blocked" },
+  { id: "clear", label: "Checks clear" },
+];
+
+/** Where a card is in the publishing flow, in the design's words. */
+const WORKFLOW: Record<string, string> = {
+  IN_REVIEW: "In review",
+  APPROVED: "Approved",
+  PUBLISHED: "Published",
+  REJECTED: "Sent back",
+  UNPUBLISHED: "Unpublished",
+};
 
 const exportName = (title: string) => `${title.toLowerCase().replace(/[^a-z0-9]+/g, "_") || "card"}.json`;
 
@@ -43,25 +62,6 @@ function exportJson(card: StudioCard) {
   URL.revokeObjectURL(url);
   toast.success(`Exported “${card.name}”`);
 }
-
-const Tile = ({ label, value, caption, icon, dot }: { label: string; value: number | string; caption: string; icon: IconName; dot?: boolean }) => (
-  <div className="flex h-full items-center justify-between gap-2 rounded-2xl border border-border-default bg-white p-4">
-    <div className="min-w-0">
-      <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-        {dot && <span aria-hidden className="size-2 rounded-full bg-brand-navy" />}
-        {label}
-      </div>
-      <div className="mt-0.5 text-2xl font-bold tabular-nums text-brand-navy">{value}</div>
-      <div className="mt-0.5 text-[11px] text-text-secondary">{caption}</div>
-    </div>
-    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--admin-icon-well)] text-brand-navy">
-      <Icon name={icon} size={20} />
-    </span>
-  </div>
-);
-
-/** The mean of the values that exist, to one decimal; 0 when none do. */
-const average = (values: number[]) => (values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : 0);
 
 /** True once `loading` has held for longer than a normal request should take, so a slow or
  * stuck backend offers a retry instead of a spinner with no way out. */
@@ -87,7 +87,6 @@ export function WorkspaceOverview({
   initialKind = "all",
   initialSearch = "",
   onPhoto,
-  onOpenLibrary,
   onKindChange,
 }: {
   cards: StudioCard[];
@@ -98,7 +97,6 @@ export function WorkspaceOverview({
   initialSearch?: string;
   /** Open the Image Studio for a card. */
   onPhoto: (card: StudioCard) => void;
-  onOpenLibrary: () => void;
   onKindChange?: (kind: KindFilter) => void;
 }) {
   const settings = useAdminSettings();
@@ -120,10 +118,20 @@ export function WorkspaceOverview({
         const type = contentType(card.kind);
         const missing = requirements(card.kind, toFormValues(type, card.item), settings, !!placeholderFor(library, card.kind, card.item.id)).filter((r) => !r.met);
         const st = card.status;
+        // Blocked, needs attention and clear never overlap, so each card is in exactly one.
+        const blocked = missing.length > 0;
+        const attention = !blocked && (st === "REJECTED" || !!macroCheck(card.item)?.off);
         return {
           card,
+          quality: blocked
+            ? { label: "Blocked", tone: "bg-error-red/10 text-error-ink", mark: "!", why: `Missing: ${missing.map((r) => r.label.toLowerCase()).join(", ")}` }
+            : attention
+              ? { label: "Needs attention", tone: "bg-accent-soft text-accent-ink", mark: "!", why: st === "REJECTED" ? "Sent back in review" : "Calories don’t match the macros" }
+              : { label: "Checks clear", tone: "bg-navy-soft text-brand-navy", mark: "✓", why: "All publishing checks pass" },
           tags: {
-            attention: st === "REJECTED" || ((st === "DRAFT" || !st) && missing.length > 0),
+            attention,
+            blocked,
+            clear: !blocked && !attention,
             review: st === "IN_REVIEW",
             ready: st === "APPROVED",
             live: st === "PUBLISHED",
@@ -133,20 +141,6 @@ export function WorkspaceOverview({
       }),
     [cards, settings, library],
   );
-
-  const stats = useMemo(() => {
-    const calories = cards.map((c) => num(c.item.calories)).filter((n): n is number => n !== null);
-    const protein = cards.map((c) => num(c.item.protein)).filter((n): n is number => n !== null);
-    return {
-      total: cards.length,
-      hacks: cards.filter((c) => c.kind === "fast-hacks").length,
-      recipes: cards.filter((c) => c.kind === "recipes").length,
-      withCalories: calories.length,
-      avgCalories: Math.round(average(calories)),
-      avgProtein: average(protein),
-      withProtein: protein.length,
-    };
-  }, [cards]);
 
   const q = search.trim().toLowerCase();
   const rows = tagged
@@ -182,68 +176,95 @@ export function WorkspaceOverview({
   }
 
   const open = (c: StudioCard) => ROUTES.adminCatalogueItem(c.kind, c.item.id);
-  const round = "grid size-9 place-items-center rounded-full border border-border-default bg-white text-text-secondary hover:bg-navy-soft";
 
   const rowActions = (card: StudioCard) => (
-    <div className="inline-flex items-center gap-2">
+    <div className="inline-flex items-center gap-3">
       <Link
         to={open(card)}
         aria-label={`Edit ${card.name}`}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-default bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-navy-soft"
+        className="inline-flex size-12 items-center justify-center rounded-full border border-text-secondary bg-white text-[13px] font-semibold text-brand-navy hover:bg-navy-soft"
       >
-        <Icon name="pencilEdit" size={13} /> Edit
+        Edit
       </Link>
-      <button type="button" onClick={() => exportJson(card)} aria-label={`Export ${card.name} JSON`} title="Export JSON" className={round}>
-        <Icon name="download" size={14} />
-      </button>
-      <button type="button" onClick={() => setConfirm(card)} aria-label={`Delete ${card.name}`} title="Delete" className={cn(round, "hover:border-error-red hover:text-error-ink")}>
-        <Icon name="trash" size={14} />
-      </button>
+      <RowMenu
+        label={`More actions for ${card.name}`}
+        actions={[
+          { label: "Export JSON", icon: <Icon name="download" size={14} />, onSelect: () => exportJson(card) },
+          { label: "Delete", icon: <Icon name="trash" size={14} />, onSelect: () => setConfirm(card), danger: true },
+        ]}
+      />
     </div>
   );
 
   const seg = (on: boolean) =>
-    cn("rounded-full px-3 py-1 text-xs font-medium transition", on ? "bg-white font-semibold text-brand-navy shadow-sm" : "text-text-secondary hover:text-brand-navy");
+    cn("inline-flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-medium transition", on ? "bg-white font-semibold text-brand-navy shadow-sm" : "text-text-secondary hover:text-brand-navy");
 
   return (
     <div className="flex w-full flex-col gap-5 pb-12">
-      <div className="grid grid-cols-2 gap-4 tabular-nums lg:grid-cols-4">
-        <Tile label="Food cards" value={stats.total} caption={`${stats.hacks} hacks · ${stats.recipes} recipes`} icon="storefront" dot />
-        <Tile label="Avg Calories" value={stats.avgCalories} caption={`kcal per recorded dish · ${stats.withCalories} with data`} icon="fire" />
-        <Tile label="Avg Protein" value={`${stats.avgProtein}g`} caption={`across ${stats.withProtein} cards with data`} icon="dumbbell" />
-        <button type="button" onClick={onOpenLibrary} className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <Tile label="Library Assets" value={library.images.length} caption="Open Library →" icon="bookmark" />
-        </button>
+      <div role="group" aria-label="Quality summary" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {SUMMARY.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={filter === c.id}
+            onClick={() => setFilter(c.id)}
+            className={cn(
+              "rounded-2xl border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              filter === c.id ? "border-brand-navy bg-[var(--admin-icon-well)]" : "border-border-default bg-white hover:bg-navy-soft",
+            )}
+          >
+            <span className="block text-2xl font-bold tabular-nums text-brand-navy">{status === "ready" ? count(c.id) : "–"}</span>
+            <span className="mt-1 block text-xs font-medium text-text-secondary">{c.label}</span>
+          </button>
+        ))}
       </div>
 
       <section aria-label="Content library" className="overflow-hidden rounded-2xl border border-border-default bg-white">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border-default px-5 py-3.5">
-          <h2 className="inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
-            <span aria-hidden className="size-2 rounded-full bg-brand-navy" />
-            Food cards
-          </h2>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setFiltering(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-text-secondary px-4 text-xs font-semibold text-brand-navy hover:bg-navy-soft"
-          >
-            <Icon name="filterSliders" size={14} /> Filters{kind !== "all" || filter !== "all" ? " · on" : ""}
-          </button>
-          {status === "ready" && <span className="text-xs text-text-secondary">{rows.length} shown</span>}
-          <div className="flex w-full flex-wrap items-center gap-2.5 sm:ml-auto sm:w-auto">
-            <input
-              type="search"
-              aria-label="Search cards"
-              placeholder="Search dishes…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className={cn(FIELD, "h-11 min-w-0 flex-1 rounded-2xl border-text-secondary sm:w-60 sm:flex-none")}
-            />
-            <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-full bg-[var(--admin-icon-well)] p-0.5">
+        <div className="border-b border-border-divider px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-brand-navy">Food cards</h2>
+            {status === "ready" && (
+              <span className="text-xs text-text-secondary">
+                {rows.length} of {cards.length} shown
+              </span>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2.5 rounded-lg border border-text-secondary bg-white px-3 text-text-secondary focus-within:border-focus">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                aria-label="Search cards"
+                placeholder="Search title, restaurant or tags"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-full min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary"
+              />
+            </label>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setFiltering(true)}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-text-secondary px-4 text-sm font-semibold text-brand-navy hover:bg-navy-soft"
+            >
+              <Icon name="filterSliders" size={16} /> Filters{kind !== "all" ? " · on" : ""}
+            </button>
+            <select
+              aria-label="Quality state"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as StatusFilter)}
+              className="h-11 rounded-lg border border-text-secondary bg-white px-3 text-sm font-semibold text-brand-navy"
+            >
+              {STATUS_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.id === "all" ? "All quality states" : f.label}
+                </option>
+              ))}
+            </select>
+            <div role="group" aria-label="View" className="inline-flex h-11 shrink-0 items-center rounded-lg border border-border-default bg-[var(--admin-icon-well)] p-1">
               {(["table", "cards"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn(seg(view === v), "inline-flex items-center gap-1")}>
-                  <Icon name={v === "table" ? "table" : "grid"} size={13} />
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={seg(view === v)}>
+                  <Icon name={v === "table" ? "table" : "grid"} size={15} />
                   {v === "table" ? "Table" : "Cards"}
                 </button>
               ))}
@@ -322,65 +343,51 @@ export function WorkspaceOverview({
           <div className="relative w-full min-w-0 max-w-full overflow-x-auto">
             <table aria-label="Content library table" className="w-full min-w-[760px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-border-divider bg-[var(--admin-icon-well)]/50 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  <th scope="col" className="px-5 py-3">Dish</th>
-                  <th scope="col" className="px-3 py-3">Type</th>
-                  <th scope="col" className="px-3 py-3">Restaurant / Tags</th>
-                  <th scope="col" className="px-3 py-3">Nutrition</th>
-                  <th scope="col" className="px-3 py-3">Content</th>
-                  <th scope="col" className="px-4 py-3 text-right">Actions</th>
+                <tr className="border-b border-border-divider bg-[var(--admin-icon-well)]/50 text-xs font-medium text-text-secondary">
+                  <th scope="col" className="px-5 py-3.5">Dish</th>
+                  <th scope="col" className="px-3 py-3.5">Workflow</th>
+                  <th scope="col" className="px-3 py-3.5">Quality</th>
+                  <th scope="col" className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-divider text-xs">
-                {pg.pageItems.map(({ card }) => {
+                {pg.pageItems.map(({ card, quality }) => {
                   const img = String(card.item.imageUrl ?? "");
-                  const cal = num(card.item.calories);
-                  const tags = Array.isArray(card.item.goalTags) ? card.item.goalTags.map(String).slice(0, 2) : [];
-                  const size = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+                  const type = card.kind === "fast-hacks" ? "Fast-Food Hack" : "Recipe";
                   return (
                     <tr key={keyOf(card)} className="hover:bg-navy-soft/50">
-                      <td className="px-5 py-3">
-                        <div className="flex min-w-[190px] items-center gap-3">
+                      <td className="w-1/2 px-5 py-3.5">
+                        <div className="flex min-w-[240px] items-center gap-3.5">
                           {img ? (
-                            <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-default bg-white">
+                            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--admin-icon-well)]">
                               <AppImage src={img} alt="" className="size-full object-contain" />
                             </span>
                           ) : (
-                            <button type="button" onClick={() => onPhoto(card)} aria-label={`Add a photo for ${card.name}`} title="Add a photo" className="grid size-10 shrink-0 place-items-center rounded-lg border border-border-default bg-white text-text-secondary hover:bg-navy-soft">
-                              <Icon name="image" size={16} />
+                            <button type="button" onClick={() => onPhoto(card)} aria-label={`Add a photo for ${card.name}`} title="Add a photo" className="grid size-14 shrink-0 place-items-center rounded-xl bg-[var(--admin-icon-well)] text-text-secondary hover:bg-navy-soft">
+                              <Icon name="image" size={18} />
                             </button>
                           )}
                           <div className="min-w-0">
-                            <Link to={open(card)} className="block max-w-72 truncate text-[13px] font-semibold text-text-primary hover:underline">
+                            <Link to={open(card)} className="block max-w-md truncate text-[15px] font-semibold text-brand-navy hover:underline">
                               {card.name}
                             </Link>
-                            {!!card.item.description && <div className="max-w-[260px] truncate text-[11px] text-text-secondary">{String(card.item.description)}</div>}
+                            <div className="text-text-secondary">{card.kind === "fast-hacks" && card.place ? `${type} · ${card.place}` : type}</div>
+                            {!!card.item.description && <div className="max-w-md truncate text-[13px] text-text-secondary">{String(card.item.description)}</div>}
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink">{card.kind === "fast-hacks" ? "Fast-Food Hack" : "Recipe"}</span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {card.kind === "fast-hacks" ? (
-                          <span className="inline-flex items-center gap-2 font-medium text-text-primary">
-                            <RestaurantLogo name={card.place} kind="fast-hacks" size="sm" />
-                            {card.place || "—"}
-                          </span>
-                        ) : (
-                          <span className="text-text-secondary">{tags.join(", ") || "—"}</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums">
-                        <span className="block font-semibold text-brand-navy">{cal !== null ? `${cal} kcal` : "Not calculated"}</span>
-                        <span className="block text-[11px] text-text-secondary">
-                          {cal !== null ? `${num(card.item.protein) ?? 0}P · ${num(card.item.carbs) ?? 0}C · ${num(card.item.fat) ?? 0}F` : "— · — · —"}
+                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                        <span className="rounded-full bg-[var(--admin-icon-well)] px-3 py-1.5 font-semibold text-text-secondary">
+                          {WORKFLOW[card.status] ?? "In workspace"}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-text-secondary">
-                        {size(card.item.ingredients)} ing · {size(card.item.steps)} steps
+                      <td className="px-3 py-3.5">
+                        <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-semibold", quality.tone)}>
+                          <span aria-hidden>{quality.mark}</span> {quality.label}
+                        </span>
+                        <span className="mt-1 block max-w-[280px] text-text-secondary">{quality.why}</span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">{rowActions(card)}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">{rowActions(card)}</td>
                     </tr>
                   );
                 })}
@@ -400,9 +407,9 @@ export function WorkspaceOverview({
           <div role="group" aria-label="Type" className="flex flex-wrap gap-2 border-t border-border-divider pt-5">
             {(
               [
-                ["all", "All", stats.total],
-                ["fast-hacks", "Fast-Food Hacks", stats.hacks],
-                ["recipes", "Recipes", stats.recipes],
+                ["all", "All", cards.length],
+                ["fast-hacks", "Fast-Food Hacks", cards.filter((c) => c.kind === "fast-hacks").length],
+                ["recipes", "Recipes", cards.filter((c) => c.kind === "recipes").length],
               ] as const
             ).map(([id, label, total]) => (
               <button

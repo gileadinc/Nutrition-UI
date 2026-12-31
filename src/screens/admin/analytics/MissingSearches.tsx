@@ -4,13 +4,10 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 import { BTN_DARK, FIELD } from "../ui";
-import { CountColumns } from "./CountColumns";
 
-/** The most columns drawn at once; a filter narrows the list to find the rest. */
-const PLOTTED = 8;
-
-/** Searches that found nothing: a filter, the top terms as columns, and a way to answer the selected one. */
+/** Searches that found nothing: a filter, the terms ranked, and a way to answer the selected one. */
 export function MissingSearches({ terms }: { terms: { term: string; count: number }[] }) {
   const [query, setQuery] = useState("");
   const [selectedLabel, setSelectedLabel] = useState("");
@@ -19,8 +16,7 @@ export function MissingSearches({ terms }: { terms: { term: string; count: numbe
     const needle = query.trim().toLocaleLowerCase();
     return needle ? searches.filter((s) => s.label.toLocaleLowerCase().includes(needle)) : searches;
   }, [query, searches]);
-  const plotted = filtered.slice(0, PLOTTED);
-  const selected = plotted.find((s) => s.label === selectedLabel) ?? plotted[0];
+  const selected = filtered.find((s) => s.label === selectedLabel) ?? filtered[0];
 
   if (!searches.length) return <p className="py-3 text-sm text-text-secondary">No unanswered searches recorded for this period.</p>;
 
@@ -34,19 +30,26 @@ export function MissingSearches({ terms }: { terms: { term: string; count: numbe
       </div>
       {selected ? (
         <>
-          {filtered.length > plotted.length && (
-            <p className="mb-2 text-xs text-text-secondary">
-              Top {plotted.length} of {filtered.length} matching terms
-            </p>
-          )}
-          <CountColumns
-            rows={plotted}
-            scaleRows={searches}
-            label="Missing searches ranked by frequency"
-            unit={{ singular: "no-result search", plural: "no-result searches" }}
-            selected={selected.label}
-            onSelect={(row) => setSelectedLabel(row.label)}
-          />
+          <ol aria-label="Missing searches ranked by frequency" className="max-h-[26rem] divide-y divide-border-divider overflow-y-auto">
+            {filtered.map((s, i) => (
+              <li key={s.label}>
+                <button
+                  type="button"
+                  aria-pressed={s.label === selected.label}
+                  aria-label={`${s.label}, ${s.value} no-result ${s.value === 1 ? "search" : "searches"}`}
+                  onClick={() => setSelectedLabel(s.label)}
+                  className={cn(
+                    "grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-3 py-3 text-left text-[13px]",
+                    s.label === selected.label ? "bg-navy-soft" : "hover:bg-background-warm",
+                  )}
+                >
+                  <span className="tabular-nums text-text-secondary">{i + 1}</span>
+                  <span className="min-w-0 break-words text-brand-navy">{s.label}</span>
+                  <span className="font-semibold tabular-nums text-brand-navy">{s.value.toLocaleString()}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background-warm p-3">
             <p aria-live="polite" className="min-w-0 break-words text-xs text-text-secondary">
               <strong className="text-brand-navy">{selected.label}</strong> · {selected.value.toLocaleString()} no-result {selected.value === 1 ? "search" : "searches"}

@@ -1,5 +1,6 @@
 // Synced with forkthis-web src/theme/icons.ts (2026-12-24), plus a few names only Nutrition-UI uses (end of file).
 import {
+  PanelLeftCloseIcon, PanelLeftOpenIcon,
   Activity01Icon, Add01Icon, AlertCircleIcon, Analytics01Icon,
   Apple01Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowMoveDownRightIcon,
   ArrowRight01Icon, ArrowUp01Icon, AudioWave01Icon, Award01Icon,
@@ -61,6 +62,8 @@ export const AppIcons = {
   adminReview: InboxIcon,
   adminSupport: HeadsetIcon,
   adminSettings: Settings02Icon,
+  panelClose: PanelLeftCloseIcon,
+  panelOpen: PanelLeftOpenIcon,
   restaurantMenu: Restaurant01Icon,
   kitchenUtensils: KitchenUtensilsIcon,
   track: Analytics01Icon,

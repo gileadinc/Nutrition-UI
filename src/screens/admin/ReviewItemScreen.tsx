@@ -17,7 +17,7 @@ import { PreviewCard } from "./EditorScreen";
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { Button } from "./primitives";
 import { RejectPanel } from "./RejectPanel";
-import { useReviewQueue } from "./ReviewScreen";
+import { ContentTabs, useReviewQueue } from "./ReviewScreen";
 import { useAdminSettings } from "./settingsStore";
 import { CARD, Loading, StatusBadge } from "./ui";
 
@@ -37,9 +37,9 @@ export function ReviewItemScreen({ kind, id }: { kind: string; id: string }) {
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro: string; children: ReactNode }) {
   return (
-    <section id={id} className={cn(CARD, "scroll-mt-4")}>
-      <h2 className="text-[15px] type-display text-brand-navy">{title}</h2>
-      <p className="text-xs text-text-secondary">{intro}</p>
+    <section id={id} className="scroll-mt-24 p-5 md:p-7">
+      <h2 className="text-lg type-display text-brand-navy">{title}</h2>
+      <p className="text-[13px] text-text-secondary">{intro}</p>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -67,7 +67,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  /** Phones show one of the two at a time. */
+  /** Narrow screens show one of the two at a time. */
   const [view, setView] = useState<"details" | "preview">("details");
 
   const name = itemName(type, item);
@@ -118,60 +118,51 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
   }
 
   const sections = [
-    { id: "summary", label: "Summary", ok: true, note: "" },
-    ...(has("calories") ? [{ id: "nutrition", label: "Nutrition", ok: !macros?.off, note: macros?.off ? "Macros off" : "" }] : []),
-    ...(type.kind === "recipes" ? [{ id: "recipe", label: "Recipe", ok: true, note: "" }] : []),
-    { id: "image", label: "Image", ok: !!item.imageUrl, note: item.imageUrl ? "" : placeholder ? "Placeholder" : "Missing" },
-    { id: "checks", label: "Checks", ok: missing.length === 0, note: missing.length ? `${missing.length} missing` : "" },
+    { id: "checks", label: "Checks", note: missing.length ? `${missing.length} missing` : "" },
+    { id: "summary", label: "Summary", note: "" },
+    ...(has("calories") ? [{ id: "nutrition", label: "Nutrition", note: macros?.off ? "Macros off" : "" }] : []),
+    ...(type.kind === "recipes" ? [{ id: "recipe", label: "Recipe", note: "" }] : []),
+    { id: "image", label: "Image", note: item.imageUrl ? "" : placeholder ? "Placeholder" : "Missing" },
   ];
+  const waited = daysSince(updatedAt(item));
+  /** The logo check only means something for an image made from a source picture. */
+  const imageChecks = IMAGE_CHECKS.filter((c) => c.title !== "Logo and identity check" || placeholder?.source === "generated");
+  const recipeRows: [string, ReactNode][] = [
+    ["Time", num(item.prepTimeMinutes) !== null ? `${num(item.prepTimeMinutes)} min` : ""],
+    ["Difficulty", pickedTag(listOf(item.goalTags).join("\n"), DIFFICULTIES)],
+    ["Servings", String(item.servings ?? "")],
+  ];
+  const approved = status === "APPROVED";
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-3 border-b border-border-default bg-background-base px-4 py-3 md:-mx-6 md:px-6">
-        <Link to={ROUTES.adminReview} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
-          <Icon name="chevronLeft" size={14} /> <span className="max-sm:sr-only">Back to queue</span>
+      <ContentTabs waiting={queue.length} />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link to={approved ? `${ROUTES.adminReview}?stage=publish` : ROUTES.adminReview} className="inline-flex items-center gap-1 text-[13px] type-button text-brand-navy">
+          <Icon name="chevronLeft" size={14} /> Back to queue
         </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg type-display text-brand-navy">{name}</h1>
-          <p className="text-[11px] text-text-secondary">
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="truncate text-2xl type-display text-brand-navy">{name}</h1>
+          <p className="text-[13px] text-text-secondary">
             {type.label} · by {authorOf(item)}
-            {daysSince(updatedAt(item)) !== null && ` · waiting ${daysSince(updatedAt(item))} ${daysSince(updatedAt(item)) === 1 ? "day" : "days"}`}
+            {status === "IN_REVIEW" && waited !== null && ` · waiting ${waited} ${waited === 1 ? "day" : "days"}`}
           </p>
         </div>
-        <Link to={ROUTES.adminCatalogueItem(type.kind, item.id)} className="inline-flex items-center gap-1 text-xs type-button text-brand-navy">
-          <Icon name="pencilEdit" size={13} /> <span className="max-sm:sr-only">Edit</span>
+        <Link to={ROUTES.adminCatalogueItem(type.kind, item.id)} className="inline-flex items-center gap-1 text-[13px] type-button text-brand-navy">
+          <Icon name="pencilEdit" size={13} /> Edit
         </Link>
-        <span className="basis-full sm:hidden" />
         <StatusBadge status={item.status} />
         {pos >= 0 && (
-          <span className="flex items-center gap-1 text-xs text-text-secondary">
-            <button type="button" disabled={!prev} aria-label="Previous in queue" onClick={() => prev && navigate(ROUTES.adminReviewItem(prev.kind, prev.item.id))} className="grid size-7 place-items-center rounded disabled:opacity-30">
+          <span className="flex items-center gap-1 text-[13px] font-semibold text-text-secondary">
+            <button type="button" disabled={!prev} aria-label="Previous in queue" onClick={() => prev && navigate(ROUTES.adminReviewItem(prev.kind, prev.item.id))} className="grid size-8 place-items-center rounded disabled:opacity-30">
               <Icon name="chevronLeft" size={14} />
             </button>
             {pos + 1} of {queue.length}
-            <button type="button" disabled={!next} aria-label="Next in queue" onClick={() => next && navigate(ROUTES.adminReviewItem(next.kind, next.item.id))} className="grid size-7 place-items-center rounded disabled:opacity-30">
+            <button type="button" disabled={!next} aria-label="Next in queue" onClick={() => next && navigate(ROUTES.adminReviewItem(next.kind, next.item.id))} className="grid size-8 place-items-center rounded disabled:opacity-30">
               <Icon name="chevronRight" size={14} />
             </button>
           </span>
-        )}
-        {status === "APPROVED" ? (
-          <>
-            <Button size="sm" className="max-sm:ml-auto" disabled={missing.length > 0} loading={busy} onClick={() => void publishNow()}>
-              Publish
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reopen()}>
-              Reopen for review
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button size="sm" className="max-sm:ml-auto" disabled={status === "PUBLISHED"} loading={busy} onClick={() => void decide("APPROVED")}>
-              Approve
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(true)}>
-              Reject
-            </Button>
-          </>
         )}
       </div>
 
@@ -180,8 +171,8 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
         <ol className="mt-2 grid grid-cols-3 gap-2 text-[12px] sm:text-[13px]">
           {[
             { label: "Create", done: status !== "DRAFT", current: status === "DRAFT" },
-            { label: "Review", done: status === "APPROVED" || status === "PUBLISHED", current: status === "IN_REVIEW" },
-            { label: "Publish", done: status === "PUBLISHED", current: status === "APPROVED" },
+            { label: "Review", done: approved || status === "PUBLISHED", current: status === "IN_REVIEW" },
+            { label: "Publish", done: status === "PUBLISHED", current: approved },
           ].map((step, index) => (
             <li
               key={step.label}
@@ -198,25 +189,18 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
             </li>
           ))}
         </ol>
+        <p className="mt-2 text-[12px] text-text-secondary">
+          {status === "IN_REVIEW"
+            ? "Check the submitted fields and preview. Approve here, then publish when ready."
+            : approved
+              ? "Approved. Complete any outstanding checks, then publish."
+              : status === "PUBLISHED"
+                ? "Published. People can see this in the app."
+                : "Make corrections, then submit it for review."}
+        </p>
       </section>
 
-      {rejecting && (
-        <div className="relative z-20 -mt-3 md:-mt-5 md:h-0">
-          <div className="md:absolute md:right-0 md:top-2 md:w-[420px]">
-            <RejectPanel
-              author={authorOf(item)}
-              kind={type.kind}
-              note={note}
-              onNote={setNote}
-              busy={busy}
-              onSubmit={() => void decide("REJECTED")}
-              onClose={() => setRejecting(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      <div role="group" aria-label="Show" className="flex w-fit gap-1 rounded-xl border border-border-default bg-white p-1 md:hidden">
+      <div role="group" aria-label="Show" className="flex w-fit gap-1 rounded-xl border border-border-default bg-white p-1 xl:hidden">
         {(["details", "preview"] as const).map((v) => (
           <button
             key={v}
@@ -230,10 +214,41 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
         ))}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[160px_minmax(0,1fr)] xl:grid-cols-[160px_minmax(0,1fr)_320px]">
-        <SectionRail sections={sections} />
+      <SectionTabs sections={sections} />
 
-        <div className={cn("flex min-w-0 flex-col gap-4", view === "preview" && "max-md:hidden")}>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className={cn(CARD, "min-w-0 divide-y divide-border-divider p-0", view === "preview" && "max-xl:hidden")}>
+          <Section id="checks" title="Checks" intro="What to look for before approving. None of this blocks approval.">
+            <div className="rounded-xl border border-border-default p-4">
+              <p className="text-[13px] font-semibold text-brand-navy">Still needed before publishing</p>
+              {missing.length === 0 ? (
+                <p className="mt-1 flex items-center gap-1.5 text-[13px] text-text-secondary">
+                  <Icon name="checkCircle" size={14} className="text-positive-ink" /> Nothing — this can be published once approved.
+                </p>
+              ) : (
+                <ul className="mt-1 list-disc pl-5 text-[13px] text-accent-ink">
+                  {missing.map((m) => <li key={m.id}>{m.label}</li>)}
+                </ul>
+              )}
+            </div>
+            <h3 className="mt-5 text-[15px] font-bold text-brand-navy">Image checks</h3>
+            <p className="text-[13px] text-text-secondary">Manual visual checks. These are review guidance, not confirmed passes.</p>
+            <ul className="mt-2 divide-y divide-border-divider">
+              {imageChecks.map((c) => (
+                <li key={c.title} className="flex items-start gap-3 py-3">
+                  <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded-full border-2 border-border-default" />
+                  <span className="min-w-0 flex-1 text-[13px]">
+                    <b className="block text-brand-navy">{c.title}</b>
+                    <span className="text-text-secondary">{c.body}</span>
+                  </span>
+                  <a href="#image" aria-label={`Inspect the image: ${c.title}`} className="shrink-0 rounded-full border border-border-default px-3 py-1 text-xs font-semibold text-brand-navy hover:bg-navy-soft">
+                    Inspect
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Section>
+
           <Section id="summary" title="Summary" intro="What it is, who sent it, and when.">
             <Rows
               rows={[
@@ -256,8 +271,8 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
                   ["Protein", "protein", "g"],
                   ["Carbs", "carbs", "g"],
                   ["Fat", "fat", "g"],
-                  ...(num(item.sodium) !== null ? [["Sodium", "sodium", "mg"]] : []),
-                  ...(num(item.sugar) !== null ? [["Sugar", "sugar", "g"]] : []),
+                  ["Sodium", "sodium", "mg"],
+                  ["Sugar", "sugar", "g"],
                 ].map(([label, k, unit]) => (
                   <div key={k}>
                     <dt className="text-[11px] text-text-secondary">{label}</dt>
@@ -277,7 +292,7 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
 
           {type.kind === "recipes" && (
             <Section id="recipe" title="Recipe" intro="How long it takes and how to make it.">
-              <Rows rows={[["Time", num(item.prepTimeMinutes) !== null ? `${num(item.prepTimeMinutes)} min` : ""], ["Difficulty", pickedTag(listOf(item.goalTags).join("\n"), DIFFICULTIES)], ["Servings", String(item.servings ?? "")]]} />
+              <Rows rows={recipeRows.filter(([label, value]) => label === "Time" || value)} />
               <p className="mt-4 text-[13px] font-semibold text-text-primary">Ingredients ({listOf(item.ingredients).length})</p>
               <ul className="mt-1 list-disc pl-5 text-[13px] text-text-primary">
                 {listOf(item.ingredients).map((x, i) => <li key={i}>{x}</li>)}
@@ -309,53 +324,72 @@ function ReviewItem({ type, item }: { type: ContentType; item: AdminItem }) {
               <p className="text-sm text-text-secondary">No image yet.</p>
             )}
           </Section>
-
-          <Section id="checks" title="Checks" intro="What to look for before approving. None of this blocks approval.">
-            <p className="text-[13px] font-semibold text-text-primary">Image checks</p>
-            <ul className="mt-1 space-y-1.5 text-[13px]">
-              {IMAGE_CHECKS.map((c) => (
-                <li key={c.title}>
-                  <b className="text-text-primary">{c.title}</b> <span className="text-text-secondary">— {c.body}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-[13px] font-semibold text-text-primary">Still needed before publishing</p>
-            {missing.length === 0 ? (
-              <p className="mt-1 flex items-center gap-1.5 text-[13px] text-text-secondary">
-                <Icon name="checkCircle" size={14} className="text-positive-ink" /> Nothing — this can be published once approved.
-              </p>
-            ) : (
-              <ul className="mt-1 list-disc pl-5 text-[13px] text-accent-ink">
-                {missing.map((m) => <li key={m.id}>{m.label}</li>)}
-              </ul>
-            )}
-          </Section>
         </div>
 
-        <aside className={cn("flex flex-col gap-4 lg:col-span-2 xl:sticky xl:top-4 xl:col-span-1", view === "details" && "max-md:hidden")}>
-          <p className="text-xs font-semibold text-text-secondary">As people see it in the app</p>
-          <PreviewCard type={type} values={item} placeholder={placeholder} />
-          <div className={CARD}>
-            <p className="text-[13px] font-semibold text-text-primary">Before you decide</p>
-            <p className="mt-1 text-xs text-text-secondary">
-              {missing.length
-                ? `${missing.length} publishing field${missing.length === 1 ? " is" : "s are"} missing. You can still approve, but it can’t be published until they’re added.`
-                : "Required publishing fields are present. Check the image and details before approving."}
-            </p>
-            <a href="#checks" className="mt-2 inline-block text-xs type-button text-brand-navy">
-              See review checks →
-            </a>
+        <aside className={cn("flex flex-col gap-3 xl:sticky xl:top-20", view === "details" && "max-xl:hidden")}>
+          <div>
+            <p className="text-[15px] font-bold text-brand-navy">App preview</p>
+            <p className="text-xs text-text-secondary">As people see it in the app</p>
           </div>
+          <PreviewCard type={type} values={item} placeholder={placeholder} />
         </aside>
       </div>
 
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-6 border-t border-border-default bg-white px-4 py-3 lg:-mx-6 lg:px-6">
+        {rejecting && (
+          <div className="absolute inset-x-4 bottom-full mb-2 max-h-[70dvh] overflow-y-auto sm:left-auto sm:w-[420px] lg:right-6">
+            <RejectPanel
+              author={authorOf(item)}
+              kind={type.kind}
+              note={note}
+              onNote={setNote}
+              busy={busy}
+              onSubmit={() => void decide("REJECTED")}
+              onClose={() => setRejecting(false)}
+            />
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[15px] font-bold text-brand-navy">{approved ? "Publishing decision" : "Review decision"}</p>
+            <p className="text-[13px] text-text-secondary">
+              {approved
+                ? missing.length
+                  ? "Complete the outstanding publishing checks first."
+                  : "Publish it to the app, or send it back for another review."
+                : "Approve the submission or send specific changes back."}
+            </p>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            {approved ? (
+              <>
+                <Button variant="secondary" disabled={busy} onClick={() => void reopen()}>
+                  Reopen for review
+                </Button>
+                <Button disabled={missing.length > 0} loading={busy} onClick={() => void publishNow()}>
+                  Publish
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" disabled={busy} onClick={() => setRejecting(true)}>
+                  Request changes
+                </Button>
+                <Button disabled={status === "PUBLISHED"} loading={busy} onClick={() => void decide("APPROVED")}>
+                  Approve
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
 /** The section links, with the one being read highlighted. */
-function SectionRail({ sections }: { sections: { id: string; label: string; note?: string | null }[] }) {
-  const [active, setActive] = useState("summary");
+function SectionTabs({ sections }: { sections: { id: string; label: string; note: string }[] }) {
+  const [active, setActive] = useState("checks");
   const ids = sections.map((s) => s.id).join();
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -375,7 +409,7 @@ function SectionRail({ sections }: { sections: { id: string; label: string; note
   }, [ids]);
 
   return (
-    <nav aria-label="Sections" className="hidden flex-col gap-1 lg:sticky lg:top-4 lg:flex">
+    <nav aria-label="Sections" className="flex flex-wrap gap-2">
       {sections.map((s) => (
         <a
           key={s.id}
@@ -383,16 +417,13 @@ function SectionRail({ sections }: { sections: { id: string; label: string; note
           aria-current={active === s.id ? "location" : undefined}
           onClick={() => setActive(s.id)}
           className={cn(
-            "flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-text-primary hover:bg-navy-soft",
-            active === s.id && "bg-navy-soft font-semibold",
+            "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold",
+            active === s.id ? "border-brand-navy bg-brand-navy text-text-on-dark" : "border-border-default bg-white text-text-secondary hover:text-brand-navy",
           )}
         >
+          {s.note ? null : <Icon name="checkCircle" size={14} />}
           {s.label}
-          {s.note ? (
-            <span className="text-[10px] font-semibold text-accent-ink">{s.note}</span>
-          ) : (
-            <Icon name="checkCircle" size={14} className="text-positive-ink" />
-          )}
+          {s.note && <span className={cn("text-[11px]", active !== s.id && "text-accent-ink")}>{s.note}</span>}
         </a>
       ))}
     </nav>

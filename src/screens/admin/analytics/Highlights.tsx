@@ -42,7 +42,7 @@ export function VisitDropCard({ drop, loading }: { drop: VisitDrop | null; loadi
 }
 
 /** Most opened recipe, fast hack and restaurant. A type with no opens says so instead of naming a leader. */
-export function ContentLeaders({ leaders, restaurantReady, unavailable }: { leaders: Leaders | null; restaurantReady: boolean; unavailable?: boolean }) {
+export function ContentLeaders({ leaders, restaurantReady, unavailable, children }: { leaders: Leaders | null; restaurantReady: boolean; unavailable?: boolean; children?: ReactNode }) {
   const cards: { label: string; name?: string; views?: number; href?: string; loading: boolean; suffix: string }[] = [
     {
       label: "Most opened recipe",
@@ -70,34 +70,39 @@ export function ContentLeaders({ leaders, restaurantReady, unavailable }: { lead
     },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      {cards.map((card) => (
-        <section key={card.label} aria-label={card.label} className={cn(CARD, "h-full min-w-0")}>
-          <h3 className="text-xs font-semibold text-text-secondary">{card.label}</h3>
-          {unavailable ? (
-            <p className="mt-2 text-sm text-text-secondary">Not available right now.</p>
-          ) : card.loading ? (
-            <p className="mt-2 text-sm text-text-secondary">Loading…</p>
-          ) : card.name ? (
-            <>
-              <p className="mt-2 break-words text-base font-bold leading-tight text-brand-navy">
-                {card.href ? (
-                  <Link to={card.href} className="underline-offset-2 hover:underline focus-visible:underline">
-                    {card.name}
-                  </Link>
-                ) : (
-                  card.name
-                )}
-              </p>
-              <p className="mt-2 text-xs tabular-nums text-text-secondary">
-                {count(card.views ?? 0)} {card.suffix}
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-text-secondary">No opens in this period.</p>
-          )}
-        </section>
-      ))}
+    <div className={cn(CARD, "min-w-0")}>
+      <h2 className="text-lg font-bold text-brand-navy">What’s leading</h2>
+      <p className="text-[13px] text-text-secondary">Published catalogue</p>
+      <div className="mt-3 divide-y divide-border-divider">
+        {cards.map((card) => (
+          <section key={card.label} aria-label={card.label} className="min-w-0 py-3">
+            <h3 className="text-[13px] font-semibold text-text-secondary">{card.label}</h3>
+            {unavailable ? (
+              <p className="mt-1 text-sm text-text-secondary">Not available right now.</p>
+            ) : card.loading ? (
+              <p className="mt-1 text-sm text-text-secondary">Loading…</p>
+            ) : card.name ? (
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="min-w-0 break-words text-[15px] font-bold text-brand-navy">
+                  {card.href ? (
+                    <Link to={card.href} className="underline-offset-2 hover:underline focus-visible:underline">
+                      {card.name}
+                    </Link>
+                  ) : (
+                    card.name
+                  )}
+                </p>
+                <p className="text-[13px] tabular-nums text-text-secondary">
+                  {count(card.views ?? 0)} {card.suffix}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-text-secondary">No opens in this period.</p>
+            )}
+          </section>
+        ))}
+        {children}
+      </div>
     </div>
   );
 }

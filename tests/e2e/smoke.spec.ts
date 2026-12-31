@@ -2,18 +2,26 @@ import { expect, test as base, type Page } from "@playwright/test";
 
 /**
  * Smoke flow (NLA-68): launch -> guest / sign-in -> onboarding -> home -> recipe and Fast Hack ->
- * track -> profile. Any API request that comes back 4xx or 5xx fails the step it happened in.
+ * track -> profile. Any API request that comes back 4xx or 5xx fails the test. An image is the one
+ * exception: the app retries it, so it fails the test only if it never loads.
  */
 const test = base.extend<{ apiFailures: void }>({
   apiFailures: [
     async ({ page }, use) => {
       const failed: string[] = [];
+      const images = new Map<string, string>();
       page.on("response", (res) => {
         const url = new URL(res.url());
-        if (url.pathname.includes("/api/") && res.status() >= 400)
-          failed.push(`${res.status()} ${res.request().method()} ${url.pathname}${url.search}`);
+        if (!url.pathname.includes("/api/")) return;
+        const line = `${res.status()} ${res.request().method()} ${url.pathname}${url.search}`;
+        const image = res.request().resourceType() === "image";
+        if (res.status() < 400) images.delete(res.url());
+        else if (image) images.set(res.url(), line);
+        else failed.push(line);
       });
       await use();
+      // Give the app's image retries time to finish.
+      await expect.poll(() => [...images.values()], { message: "Images that never loaded" }).toEqual([]);
       expect(failed, "API requests that failed").toEqual([]);
     },
     { auto: true },

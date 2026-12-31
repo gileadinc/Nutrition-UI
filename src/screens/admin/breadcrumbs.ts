@@ -31,9 +31,9 @@ export function crumbsFor(pathname: string, search = ""): Crumb[] {
     case "content":
       return [{ label: "Analyse" }, { label: "Content analytics" }];
     case "debugging":
-      return [{ label: "Analyse" }, { label: "Debugging" }];
+      return [{ label: "System" }, { label: "Debugging" }];
     case "review":
-      return second ? [{ label: "Review", to: ROUTES.adminReview }, { label: "Item" }] : [{ label: "Review" }];
+      return second ? [content, { label: "Review", to: ROUTES.adminReview }, { label: "Item" }] : [content, { label: "Review" }];
     case "feedback":
       return [{ label: "Manage" }, { label: "Feedback" }];
     case "support":
@@ -52,6 +52,8 @@ export function crumbsFor(pathname: string, search = ""): Crumb[] {
     case "catalogue": {
       if (!second) {
         const params = new URLSearchParams(search);
+        if (params.get("view") === "checks") return [{ label: "System" }, { label: "Allergens & steps" }];
+        if (["restaurants", "menu-items"].includes(params.get("type") ?? "")) return [{ label: "System" }, { label: "Restaurants & menu items" }];
         const view = STUDIO_VIEW[params.get("view") ?? ""];
         if (view) return [content, { label: view }];
         return params.get("create") ? [content, { label: "Create" }] : [content];
