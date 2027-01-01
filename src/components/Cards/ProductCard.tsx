@@ -19,16 +19,18 @@ import { AppImage } from "@/components/AppImage";
 export function ProductCard({
   className,
   elevated = true,
+  foodSurface = false,
   children,
   ...rest
-}: { elevated?: boolean } & ComponentPropsWithoutRef<"article">) {
+}: { elevated?: boolean; foodSurface?: boolean } & ComponentPropsWithoutRef<"article">) {
   return (
     <article
       data-slot="product-card"
       className={cn(
-        "group/card relative flex flex-col overflow-hidden rounded-[18px] border border-border-default/[0.82] bg-white",
+        "group/card relative flex flex-col overflow-hidden rounded-[18px] border border-border-default/[0.82]",
+        foodSurface ? "bg-food-card-surface" : "bg-white",
         elevated &&
-          "shadow-food-card motion-safe:transition-shadow motion-safe:duration-300 hover:shadow-card-hover has-[a:focus-visible]:shadow-card-hover",
+          "shadow-food-card hover:shadow-card-hover has-[a:focus-visible]:shadow-card-hover",
         className,
       )}
       {...rest}
@@ -44,6 +46,8 @@ export function ProductCardImage({
   className,
   imageClassName,
   fit,
+  fade = false,
+  foodSurface = fade,
   fallback,
   children,
 }: {
@@ -51,33 +55,52 @@ export function ProductCardImage({
   sizes?: string;
   className?: string;
   imageClassName?: string;
-  /** `contain` = plate inset on white (the prototype's cut-out photos); `cover` = full-bleed. Defaults by source. */
+  /** `cover` (default) = full-bleed; `contain` = inset, for art that must not be cropped. */
   fit?: "contain" | "cover";
+  /** Soft transition into the matching card surface, for stacked food photos. */
+  fade?: boolean;
+  foodSurface?: boolean;
   /** Shown when there is no `src`. */
   fallback?: ReactNode;
   children?: ReactNode;
 }) {
-  const mode = fit ?? (src && src.startsWith("/img/") ? "contain" : "cover");
+  // Photos fill the card by default, including the shipped plates with their own white backdrop.
+  const mode = fit ?? "cover";
   return (
     <div
       data-slot="product-card-image"
-      className={cn("relative shrink-0 overflow-hidden bg-white", className)}
+      className={cn(
+        "relative shrink-0 overflow-hidden",
+        foodSurface ? "bg-food-card-surface" : "bg-food-photo-bg",
+        className,
+      )}
     >
       {src ? (
         <AppImage
-          src={src}
+          src={
+            // These have a larger cut for filling a card.
+            src.startsWith("/img/dishes-2026-11/")
+              ? src.replace(/(-thumb|-detail)?$/, "-detail")
+              : src
+          }
           alt=""
           sizes={sizes}
           className={cn(
             mode === "cover"
               ? "absolute inset-0 size-full object-cover"
               : "absolute left-1/2 top-1/2 h-[72%] w-[78%] -translate-x-1/2 -translate-y-1/2 object-contain",
-            "motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out",
             imageClassName,
           )}
         />
       ) : (
         fallback
+      )}
+      {fade && src && (
+        <span
+          aria-hidden="true"
+          data-slot="product-card-fade"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-[linear-gradient(to_bottom,transparent,var(--color-food-card-surface))]"
+        />
       )}
       {children}
     </div>
@@ -110,14 +133,20 @@ export function ProductCardBadge({
 export function ProductCardContent({
   className,
   children,
+  foodSurface = false,
 }: {
+  foodSurface?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
   return (
     <div
       data-slot="product-card-content"
-      className={cn("flex min-h-0 flex-1 flex-col bg-white", className)}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col",
+        foodSurface ? "bg-food-card-surface" : "bg-white",
+        className,
+      )}
     >
       {children}
     </div>
@@ -153,7 +182,7 @@ export function ProductCardSubtitle({
   return (
     <p
       data-slot="product-card-subtitle"
-      className={cn("truncate type-meta text-text-neutral-500", className)}
+      className={cn("food-card-subtext type-meta text-text-neutral-500", className)}
     >
       {children}
     </p>

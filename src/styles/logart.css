@@ -1,0 +1,10 @@
+/* The glossy 3D objects on the quick-log tiles (2026-11-03). The object eases
+   against the pointer (parallax, `--px` / `--py`, -1 to 1, set on the tile as
+   the pointer moves) so the tile feels like something you can lean on. Only
+   under `no-preference`; at rest it is a still picture. */
+@media (prefers-reduced-motion: no-preference) {
+  .tile-art {
+    transition: transform 0.3s ease-out;
+    transform: translate(calc(var(--px, 0) * -7px), calc(var(--py, 0) * -5px));
+  }
+}

@@ -108,8 +108,8 @@ describe("QuizFlow", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /analyzing/ }));
     expect(screen.getByText("Plan ready")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save your plan" }));
-    expect(screen.getByRole("heading", { name: "Save your plan" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save Your Plan" }));
+    expect(screen.getByRole("heading", { name: "Save Your Plan" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue with email" })).toHaveAttribute(
       "href",
       "/signup",

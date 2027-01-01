@@ -17,7 +17,6 @@ import { CONTENT_TYPES, contentType, itemName, toFormValues, type ContentType } 
 import { placeholderFor, useLibrary } from "./imageLibrary";
 import { useAdminSettings } from "./settingsStore";
 import { Button } from "./primitives";
-import { SideSheet } from "./SideSheet";
 import { BTN_DARK, BTN_LIGHT, FIELD, Loading, PageHeader, Pagination, StatusBadge, usePagination } from "./ui";
 
 const LIST_KINDS: AdminContentKind[] = ["restaurants", "menu-items"];
@@ -297,7 +296,7 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
       )}
 
       {sheet && (
-        <SideSheet title="Filters" onClose={() => setSheet(false)}>
+        <Dialog title="Filters" className="md:max-w-lg" onClose={() => setSheet(false)}>
           <label className="block text-xs font-semibold text-text-primary">
             {groupLabel}
             <select value={group} onChange={(e) => setGroup(e.target.value)} className={cn(FIELD, "mt-1.5")}>
@@ -315,7 +314,7 @@ function CatalogueList({ type, initialSearch }: { type: ContentType; initialSear
             </Button>
             <Button onClick={() => setSheet(false)}>Done</Button>
           </div>
-        </SideSheet>
+        </Dialog>
       )}
 
       {confirm === "delete" && (

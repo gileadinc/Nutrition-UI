@@ -4,19 +4,14 @@ import { useState } from "react";
 import {
   Bar,
   BarChart,
-  CartesianGrid,
-  Cell,
-  PolarAngleAxis,
-  RadialBar,
-  RadialBarChart,
-  ReferenceLine,
+  CartesianGrid,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { useReducedMotion } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
-import { ChartBox, DIM, GOAL_STROKE, GRID_STROKE, TICK, TipCard, num } from "./chartKit";
+import { ChartBox, GRID_STROKE, TICK, TipCard, num } from "./chartKit";
 
 interface TipProps {
   active?: boolean;
@@ -28,214 +23,6 @@ interface TipProps {
   }>;
 }
 const first = (p: TipProps) => p.payload?.[0]?.payload;
-const TRACK_FILL = "var(--color-border-divider)";
-
-/* ------------------------------------------------------------- daily goals */
-
-export interface GoalRow {
-  key: string;
-  label: string;
-  /** Percent of goal, capped at 100 for the ring. */
-  share: number;
-  /** Percent of goal, or null when nothing is logged. */
-  pct: number | null;
-  fill: string;
-  read: { value: number; goal: number; unit: string } | null;
-}
-
-/** One ring per goal, with a list that highlights the matching ring. */
-export function DailyGoalsChart({ rows }: { rows: GoalRow[] }) {
-  const motion = !useReducedMotion();
-  const [on, setOn] = useState<string | null>(null);
-  const active = rows.find((r) => r.key === on);
-  const reached = rows.filter((r) => r.pct !== null && r.pct >= 100).length;
-  return (
-    <div className="flex h-full flex-wrap items-center justify-center gap-x-4 gap-y-3">
-      <div className="relative size-[10.5rem] shrink-0">
-        <div aria-hidden className="absolute inset-0">
-          <ChartBox height={168} fallbackWidth={168}>
-            <RadialBarChart
-              data={rows}
-              innerRadius="40%"
-              outerRadius="100%"
-              startAngle={90}
-              endAngle={-270}
-              barSize={7}
-              accessibilityLayer={false}
-            >
-              <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-              <RadialBar
-                dataKey="share"
-                background={{ fill: TRACK_FILL }}
-                cornerRadius={5}
-                isAnimationActive={motion}
-                animationDuration={700}
-              >
-                {rows.map((r) => (
-                  <Cell
-                    key={r.key}
-                    fill={r.fill}
-                    fillOpacity={on === null || on === r.key ? 1 : DIM}
-                  />
-                ))}
-              </RadialBar>
-            </RadialBarChart>
-          </ChartBox>
-        </div>
-        <div
-          aria-live="polite"
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-        >
-          <span className="text-[22px] leading-6 type-row-figure tabular-nums text-brand-navy">
-            {active ? (active.pct === null ? "–" : `${active.pct}%`) : `${reached}/${rows.length}`}
-          </span>
-          <span className="text-[11px] type-meta text-text-secondary">
-            {active ? active.label : "reached"}
-          </span>
-        </div>
-      </div>
-      <ul
-        aria-label="Today against each goal"
-        className="flex min-w-[10rem] flex-1 flex-col gap-0.5 text-[12px]"
-      >
-        {rows.map((r) => (
-          <li key={r.key}>
-            <button
-              type="button"
-              aria-pressed={on === r.key}
-              onClick={() => setOn(r.key)}
-              onMouseEnter={() => setOn(r.key)}
-              onMouseLeave={() => setOn(null)}
-              onFocus={() => setOn(r.key)}
-              onBlur={() => setOn(null)}
-              className={cn(
-                "tap-44 relative flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors",
-                on === r.key ? "bg-brand-warm-gray" : "hover:bg-brand-warm-gray/50",
-              )}
-            >
-              <span
-                aria-hidden
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: r.fill }}
-              />
-              <span className="min-w-0 flex-1 truncate text-text-primary">{r.label}</span>
-              <span className="shrink-0 tabular-nums text-text-secondary">
-                {r.read
-                  ? `${num(r.read.value)} / ${num(r.read.goal)} ${r.read.unit}`
-                  : "Not logged"}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------- nutrient balance */
-
-export interface NutrientRow {
-  key: string;
-  label: string;
-  unit: string;
-  kind: "limit" | "goal";
-  value: number | null;
-  target: number;
-  pct: number;
-  status: string;
-  fill: string;
-}
-const CAP = 160;
-
-/** Goals and limits as a share of each, one bar per nutrient. */
-export function NutrientBalanceChart({ rows }: { rows: NutrientRow[] }) {
-  const motion = !useReducedMotion();
-  const words = rows
-    .map(
-      (r) =>
-        `${r.label}: ${r.value === null ? "not recorded" : `${num(r.value)} of ${num(r.target)} ${r.unit}, ${r.status.toLowerCase()}`}`,
-    )
-    .join(". ");
-  return (
-    <div role="img" aria-label={`Nutrient goals and limits. ${words}`} className="h-full">
-      <ChartBox className="h-full">
-        <BarChart
-          data={rows}
-          layout="vertical"
-          margin={{ top: 4, right: 12, bottom: 0, left: 0 }}
-          barCategoryGap="26%"
-          accessibilityLayer={false}
-        >
-          <CartesianGrid horizontal={false} stroke={GRID_STROKE} />
-          <XAxis
-            type="number"
-            domain={[0, CAP]}
-            ticks={[0, 50, 100, 150]}
-            tickLine={false}
-            axisLine={false}
-            height={20}
-            tick={TICK}
-            tickFormatter={(v: number) => `${v}%`}
-          />
-          <YAxis
-            type="category"
-            dataKey="label"
-            width={86}
-            tickLine={false}
-            axisLine={false}
-            tick={{ ...TICK, fontSize: 11 }}
-          />
-          <ReferenceLine x={100} stroke={GOAL_STROKE} strokeOpacity={0.5} strokeDasharray="4 4" />
-          <Tooltip
-            cursor={{ fill: "var(--color-brand-warm-gray)", fillOpacity: 0.6 }}
-            isAnimationActive={false}
-            content={(p: TipProps) => {
-              const d = first(p) as unknown as NutrientRow | undefined;
-              if (!p.active || !d) return null;
-              return (
-                <TipCard
-                  label={d.label}
-                  rows={[
-                    {
-                      key: "v",
-                      name: d.kind === "limit" ? "So far" : "Reached",
-                      value: d.value === null ? "Not recorded" : `${num(d.value)} ${d.unit}`,
-                    },
-                    {
-                      key: "t",
-                      name: d.kind === "limit" ? "Limit" : "Goal",
-                      value: `${num(d.target)} ${d.unit}`,
-                    },
-                    {
-                      key: "s",
-                      name: "Status",
-                      value:
-                        d.kind === "limit" && d.value !== null && d.value > d.target
-                          ? `Over limit by ${num(d.value - d.target)} ${d.unit}`
-                          : d.status,
-                    },
-                  ]}
-                />
-              );
-            }}
-          />
-          <Bar
-            dataKey="pct"
-            radius={[0, 4, 4, 0]}
-            maxBarSize={14}
-            background={{ fill: TRACK_FILL, fillOpacity: 0.5, radius: 4 }}
-            isAnimationActive={motion}
-            animationDuration={600}
-          >
-            {rows.map((r) => (
-              <Cell key={r.key} fill={r.fill} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ChartBox>
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------- macros by meal */
 
@@ -247,9 +34,9 @@ export interface MealMacros {
   calories: number;
 }
 const MACROS = [
-  { key: "protein", label: "Protein", color: "var(--color-macro-protein)" },
-  { key: "carbs", label: "Carbs", color: "var(--color-accent-graphic)" },
-  { key: "fat", label: "Fat", color: "var(--color-badge-gold)" },
+  { key: "protein", label: "Protein", color: "var(--color-brand-navy)" },
+  { key: "carbs", label: "Carbs", color: "var(--color-accent)" },
+  { key: "fat", label: "Fat", color: "var(--color-metric-teal)" },
 ] as const;
 
 /** Stacked grams per meal, with toggles for which macros show. */

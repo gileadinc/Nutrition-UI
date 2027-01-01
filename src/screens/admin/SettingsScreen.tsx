@@ -7,10 +7,12 @@ import { useApiResource } from "@/lib/hooks";
 import { ROUTES } from "@/lib/constants/routes";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { CustomAllergens } from "./CustomAllergens";
+import { LeaveDialog, useLeaveGuard } from "./forkstudio/useLeaveGuard";
 import { Button, Field, Input } from "./primitives";
 import { NAME_MAX, saveDisplayName, useDisplayName } from "./shell/preferences";
 import { CATEGORIES, DEFAULT_SETTINGS, updateSettings, useAdminSettings, type AdminSettings, type RuleKey } from "./settingsStore";
-import { CARD, Chip, EmptyNote, FIELD } from "./ui";
+import { Chip, EmptyNote, FIELD, SETTINGS_PANEL } from "./ui";
 
 const GROUPS: { label: string; rules: { key: RuleKey; label: string }[] }[] = [
   {
@@ -40,13 +42,6 @@ const ALWAYS: [string, string[]][] = [
   ["Restaurant", ["Name"]],
 ];
 
-const SECTIONS = [
-  { id: "profile", label: "Your profile" },
-  { id: "publishing", label: "Publishing rules" },
-  { id: "new-content", label: "New content" },
-  { id: "images", label: "Images" },
-];
-
 export function SettingsScreen() {
   const saved = useAdminSettings();
   // Remounts once the browser's saved settings are read, so the form starts from them.
@@ -57,6 +52,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
   const [settings, setSettings] = useState(saved);
   const change = (patch: Partial<AdminSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+  const guard = useLeaveGuard(dirty);
 
   useEffect(() => {
     if (!dirty) return;
@@ -65,12 +61,23 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const save = () => {
+    updateSettings({ ...settings, houseStyle: settings.houseStyle.trim() || DEFAULT_SETTINGS.houseStyle });
+  };
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5">
+      <LeaveDialog
+        guard={guard}
+        onSave={async () => {
+          save();
+          return true;
+        }}
+      />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl type-display text-brand-navy">Settings</h1>
-          <p className="mt-1 text-xs text-text-secondary">
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Settings</h1>
+          <p className="mt-2 text-sm text-text-secondary">
             Publishing rules and defaults, saved in this browser. <span role="status">· {dirty ? "Unsaved changes" : "Saved"}</span>
           </p>
         </div>
@@ -78,29 +85,30 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
           <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setSettings(saved)}>
             Discard
           </Button>
-          <Button
-            size="sm"
-            disabled={!dirty}
-            onClick={() => updateSettings({ ...settings, houseStyle: settings.houseStyle.trim() || DEFAULT_SETTINGS.houseStyle })}
-          >
+          <Button size="sm" disabled={!dirty} onClick={save}>
             Save
           </Button>
         </div>
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[180px_minmax(0,720px)]">
-        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col">
-          {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} className="shrink-0 rounded-lg px-3 py-2 text-[13px] text-text-primary hover:bg-navy-soft">
-              {s.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
           <ProfilePanel />
 
-          <section id="publishing" className={cn(CARD, "scroll-mt-4")}>
-            <h2 className="text-[15px] type-display text-brand-navy">Publishing rules</h2>
+          <section id="password" aria-labelledby="password-title" className={cn(SETTINGS_PANEL, "flex flex-wrap items-center justify-between gap-3")}>
+            <div>
+              <h2 id="password-title" className="text-lg font-bold tracking-tight text-text-primary">
+                Password
+              </h2>
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">We email you a link to set a new one.</p>
+            </div>
+            <Link to={ROUTES.adminForgotPassword} className="inline-flex min-h-10 items-center rounded-full border border-border-default bg-white px-4 text-[13px] font-semibold text-brand-navy hover:bg-navy-soft">
+              Change password
+            </Link>
+          </section>
+
+          <CustomAllergens />
+
+          <section id="publishing" className={SETTINGS_PANEL}>
+            <h2 className="text-lg font-bold tracking-tight text-text-primary">Publishing rules</h2>
             <p className="text-xs text-text-secondary">
               Fields a recipe, fast hack or menu item must have before it can be submitted or published. Restaurants aren’t affected.
             </p>
@@ -142,8 +150,8 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
             </div>
           </section>
 
-          <section id="new-content" className={cn(CARD, "scroll-mt-4")}>
-            <h2 className="text-[15px] type-display text-brand-navy">New content</h2>
+          <section id="new-content" className={SETTINGS_PANEL}>
+            <h2 className="text-lg font-bold tracking-tight text-text-primary">New content</h2>
             <p className="text-xs text-text-secondary">The category a new recipe or fast hack starts with — in the editor and for bulk imports.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
@@ -154,8 +162,8 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
             </div>
           </section>
 
-          <section id="images" className={cn(CARD, "scroll-mt-4")}>
-            <h2 className="text-[15px] type-display text-brand-navy">Images</h2>
+          <section id="images" className={SETTINGS_PANEL}>
+            <h2 className="text-lg font-bold tracking-tight text-text-primary">Images</h2>
             <p className="text-xs text-text-secondary">What editors are reminded of when they add artwork.</p>
             <label htmlFor="house-style" className="mt-4 block text-xs font-semibold text-text-primary">
               Image house style
@@ -192,7 +200,6 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
               Reset to defaults
             </Button>
           </div>
-        </div>
       </div>
     </div>
   );
@@ -219,11 +226,11 @@ function ProfilePanel() {
   }
 
   return (
-    <section id="profile" aria-labelledby="profile-title" className={cn(CARD, "scroll-mt-4")}>
-      <h2 id="profile-title" className="text-[15px] type-display text-brand-navy">
+    <section id="profile" aria-labelledby="profile-title" className={SETTINGS_PANEL}>
+      <h2 id="profile-title" className="text-lg font-bold tracking-tight text-text-primary">
         Your profile
       </h2>
-      <p className="text-xs text-text-secondary">
+      <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">
         The name shown in your account menu. It’s saved in this browser and doesn’t change your account.
       </p>
       <form onSubmit={submit} noValidate className="mt-4">
@@ -256,13 +263,6 @@ function ProfilePanel() {
           )}
         </div>
       </form>
-      <p className="mt-4 border-t border-border-divider pt-3 text-xs text-text-secondary">
-        To change your password,{" "}
-        <Link to={ROUTES.adminForgotPassword} className="font-semibold text-brand-navy underline">
-          reset it by email
-        </Link>
-        .
-      </p>
     </section>
   );
 }

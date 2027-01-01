@@ -1,19 +1,21 @@
 "use client";
 
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Icon, type IconName } from "@/components/Icon";
 import { Link, useNavigate } from "@/lib/nav";
-import { useActivity, useMedications, useWeight } from "@/lib/store";
+import { useIsDesktop, useNow, useReducedMotion } from "@/lib/hooks";
+import { timeToMinutes, useActivity, useMedications, useWeight } from "@/lib/store";
 import { dayCalories, dayProtein, dayWaterOz, useTrackDays, type TrackDay } from "@/lib/track";
 import { cn } from "@/lib/utils";
+import { useBodyLog } from "./bodyLog";
+import { CardHandle, CardOrder, dropProps, useCardOrder } from "./cardOrder";
 import { IdeasButton } from "./Ideas";
-import { SheetFrame, WaterBottle, useLogSheet, type LogTab } from "./LogSheet";
+import { HalfGauge, TonalRings, WeekColumns } from "./OverviewParts";
+import { SheetFrame, useLogSheet, type LogTab } from "./LogSheet";
 import {
   DonutChart,
-  PieSlices,
-  RingsChart,
   RunningTotalChart,
-  WeightLineChart,
 } from "@/components/Charts/TrackCharts";
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -28,6 +30,9 @@ export const OVERVIEW_KEYS = [
   "limits",
   "weight",
   "medication",
+  "steps",
+  "sleep",
+  "mood",
 ] as const;
 export type OverviewKey = (typeof OVERVIEW_KEYS)[number];
 const LABEL: Record<OverviewKey, string> = {
@@ -35,9 +40,12 @@ const LABEL: Record<OverviewKey, string> = {
   protein: "Macros",
   water: "Water",
   activity: "Activity",
-  limits: "Daily limits",
+  limits: "Daily Limits",
   weight: "Weight",
   medication: "Medication",
+  steps: "Steps",
+  sleep: "Sleep",
+  mood: "How Do You Feel?",
 };
 const STORE_KEY = "forkthis.track.overview";
 const listeners = new Set<() => void>();
@@ -154,6 +162,7 @@ export function WidgetCard({
 }) {
   const id = useId();
   const navigate = useNavigate();
+  const order = useCardOrder();
   const to = insights
     ? insights.startsWith("/")
       ? insights
@@ -161,6 +170,7 @@ export function WidgetCard({
     : null;
   return (
     <section
+      {...dropProps(order, title)}
       aria-labelledby={id}
       data-status={status?.tone}
       tabIndex={to ? 0 : undefined}
@@ -199,7 +209,7 @@ export function WidgetCard({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h3 id={id} className="truncate text-[15px] type-section-title leading-5 text-brand-navy">
+          <h3 id={id} className="break-words text-[15px] type-section-title leading-5 text-brand-navy">
             {title}
           </h3>
           {subtitle && (
@@ -207,7 +217,8 @@ export function WidgetCard({
           )}
         </div>
         {action}
-        {to && (
+        {order && <CardHandle title={title} to={to} onHide={onHide} />}
+        {!order && to && (
           <Link
             to={to}
             aria-label={`View ${title} details`}
@@ -216,7 +227,7 @@ export function WidgetCard({
             <Icon name="expand" size={16} color="currentColor" />
           </Link>
         )}
-        {onHide && (
+        {!order && onHide && (
           <button
             type="button"
             onClick={onHide}
@@ -245,7 +256,7 @@ export function WidgetCard({
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-4 gap-y-3 border-t border-border-divider pt-3">
           {stats.map((s) => (
             <div key={s.label} className="min-w-0">
-              <dt className="truncate text-[12px] type-meta uppercase tracking-[0.04em] text-text-secondary">
+              <dt className="truncate text-[12px] type-meta text-text-secondary">
                 {s.label}
               </dt>
               <dd className="mt-0.5">
@@ -257,7 +268,7 @@ export function WidgetCard({
                 >
                   {s.value}
                 </span>
-                {s.unit && <span className="ml-1 text-[12px] text-text-secondary">{s.unit}</span>}
+                {s.unit && <span className="text-[12px] text-text-secondary">{s.unit}</span>}
                 {s.note && (
                   <span className="block truncate text-[12px] type-meta text-text-secondary">
                     {s.note}
@@ -316,16 +327,10 @@ const MEAL_FILL: Record<(typeof MEALS)[number], string> = {
   Snack: "var(--color-orange-900)",
 };
 export const MACRO_FILL = {
-  protein: "var(--color-graphic)",
-  carbs: "var(--color-accent-graphic)",
-  fat: "var(--color-badge-gold)",
+  protein: "var(--color-brand-navy)",
+  carbs: "var(--color-accent)",
+  fat: "var(--color-metric-teal)",
 } as const;
-const ACTIVITY_FILL = [
-  "var(--color-brand-navy)",
-  "var(--color-graphic)",
-  "var(--color-badge-gold)",
-  "var(--color-navy-400)",
-];
 
 const hourOf = (iso: string) => {
   const d = new Date(iso);
@@ -356,22 +361,30 @@ function CaloriesByMeal({
   }));
   return (
     <WidgetCard
-      title="Calories by meal"
+      title="Calories By Meal"
+      icon="fire"
+      color="var(--color-accent-graphic)"
+      subtitle="Today’s intake by meal"
+      action={<Log tab="meal" label="Log a meal" />}
+      stats={[
+        { label: "Meals", value: String(day.meals.length) },
+        { label: "Goal", value: fmt(day.calorieGoal), unit: "kcal" },
+      ]}
       insights="calories"
       status={status}
       onHide={onHide}
       heightClass="h-auto min-h-[9.75rem] space-y-3"
-      className="@5xl:col-span-3"
+      className="@5xl:col-span-4"
     >
       {eaten === 0 ? (
         <Empty>Log a meal to see how today is split.</Empty>
       ) : (
         <>
-          <div className="flex flex-col items-center justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <DonutChart
               parts={parts}
-              size={118}
-              thickness={17}
+              size={144}
+              thickness={24}
               unit="kcal"
               partName={(k) => k}
               overflow={{
@@ -381,32 +394,35 @@ function CaloriesByMeal({
               }}
               label={`Calories by meal: ${parts
                 .filter((p) => p.value > 0)
-                .map((p) => `${p.key} ${fmt(p.value)} kcal`)
+                .map((p) => `${p.key} ${fmt(p.value)}kcal`)
                 .join(", ")}`}
             >
-              <span className="text-[22px] leading-none type-row-figure tabular-nums text-brand-navy">
+              <span className="text-[26px] leading-none type-row-figure tabular-nums text-brand-navy">
                 {fmt(eaten)}
               </span>
               <span className="text-[11px] text-text-secondary">kcal</span>
             </DonutChart>
+            <ul aria-label="Calories by meal" className="grid min-w-0 flex-[1_1_6rem] gap-2">
+              {parts
+                .filter((p) => p.value > 0)
+                .map((p) => (
+                  <li key={p.key} className="min-w-0 px-1.5">
+                    <span className="text-base type-row-figure tabular-nums text-brand-navy">
+                      {fmt(p.value)}
+                      <span className="text-[10px] text-text-secondary">kcal</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[11px] type-meta text-text-secondary">
+                      <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: p.fill }}
+                      />
+                      {p.key}
+                    </span>
+                  </li>
+                ))}
+            </ul>
           </div>
-          <ul aria-label="Calories by meal" className="mt-3 space-y-1 text-[12px]">
-            {parts
-              .filter((p) => p.value > 0)
-              .map((p) => (
-                <li key={p.key} className="flex items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: p.fill }}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-text-primary">{p.key}</span>
-                  <span className="shrink-0 tabular-nums text-text-secondary">
-                    {fmt(p.value)} · {Math.round((p.value / eaten) * 100)}%
-                  </span>
-                </li>
-              ))}
-          </ul>
         </>
       )}
     </WidgetCard>
@@ -424,7 +440,7 @@ function CaloriesThroughDay({
 }) {
   return (
     <WidgetCard
-      title="Calories through the day"
+      title="Calories Through The Day"
       insights="calories"
       status={status}
       icon="fire"
@@ -438,11 +454,15 @@ function CaloriesThroughDay({
         </>
       }
       heightClass="h-[9.75rem]"
-      className="@2xl:order-last @2xl:col-span-2 @5xl:order-none @5xl:col-span-6"
+      className="@2xl:order-last @2xl:col-span-2 @5xl:order-none @5xl:col-span-4"
       stats={[
         { label: "Eaten", value: fmt(dayCalories(day)), unit: "kcal" },
         { label: "Goal", value: fmt(day.calorieGoal), unit: "kcal" },
-        { label: "Meals", value: String(day.meals.length) },
+        {
+          label: dayCalories(day) > day.calorieGoal ? "Past goal" : "Remaining",
+          value: fmt(Math.abs(day.calorieGoal - dayCalories(day))),
+          unit: "kcal",
+        },
       ]}
     >
       {day.meals.length === 0 ? (
@@ -485,9 +505,9 @@ function Macros({
     carbs: day.meals.reduce((s, m) => s + m.carbs, 0),
     fat: day.meals.reduce((s, m) => s + m.fat, 0),
   };
-  const rows = (["protein", "carbs"] as const).map((k) => ({
+  const rows = (["protein", "carbs", "fat"] as const).map((k) => ({
     key: k,
-    name: k === "protein" ? "Protein" : "Carbs",
+    name: { protein: "Protein", carbs: "Carbs", fat: "Fat" }[k],
     value: vals[k],
     target: goals[k],
     fill: MACRO_FILL[k],
@@ -495,34 +515,51 @@ function Macros({
   return (
     <WidgetCard
       title="Macros"
+      icon="riceBowl"
+      color="var(--color-brand-navy)"
+      subtitle="Against your daily goals"
+      action={<Log tab="macros" label="Log macros" />}
       insights="protein"
       status={status}
       onHide={onHide}
       heightClass="h-auto min-h-[9.75rem] space-y-3"
-      className="@2xl:@max-5xl:col-span-1 @5xl:col-span-3"
+      className="@2xl:@max-5xl:col-span-1 @5xl:col-span-4"
     >
-      <div className="flex items-center justify-center">
-        <RingsChart
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <TonalRings
           rows={rows}
-          size={138}
-          label={`Macros against goals: ${rows.map((r) => `${r.name} ${fmt(r.value)} of ${fmt(r.target)} g`).join(", ")}`}
-        />
+          size={160}
+          label={`Macros against goals: ${rows.map((r) => `${r.name} ${fmt(r.value)} of ${fmt(r.target)}g`).join(", ")}`}
+        >
+          <span className="text-[22px] type-row-figure tabular-nums text-brand-navy">
+            {fmt(rows[0].value)}
+          </span>
+          <span className="text-[11px] text-text-secondary">g</span>
+          <span className="mt-0.5 text-[10px] text-text-secondary">{rows[0].name}</span>
+        </TonalRings>
+        <ul aria-label="Macros against goals" className="grid min-w-0 flex-[1_1_5rem] gap-2">
+          {rows.map((r) => (
+            <li key={r.key} className="px-1.5">
+              <span className="text-lg type-row-figure tabular-nums text-brand-navy">
+                {fmt(r.value)}
+                <span className="text-[11px] text-text-secondary">g</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] type-meta text-text-secondary">
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: r.fill }}
+                />
+                {r.name}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul aria-label="Macros against goals" className="mt-3 space-y-1 text-[12px]">
-        {rows.map((r) => (
-          <li key={r.key} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: r.fill }}
-            />
-            <span className="flex-1 text-text-primary">{r.name}</span>
-            <span className="tabular-nums text-text-secondary">
-              {fmt(r.value)} / {fmt(r.target)}g
-            </span>
-          </li>
-        ))}
-      </ul>
+      <p className="text-center text-[11px] type-meta text-text-secondary">
+        {rows[0].name} · {fmt(rows[0].target)}g goal
+        {rows[0].target > 0 ? ` · ${Math.round((rows[0].value / rows[0].target) * 100)}%` : ""}
+      </p>
     </WidgetCard>
   );
 }
@@ -538,36 +575,37 @@ function Water({
 }) {
   const oz = dayWaterOz(day);
   const goal = day.waterGoalOz;
-  const pct = goal > 0 ? Math.min(100, (oz / goal) * 100) : 0;
-  const drinks = day.hydration.filter((h) => h.ounces > 0).length;
+  const { days } = useTrackDays(7);
   return (
     <WidgetCard
       title="Water"
       insights="water"
       status={status}
       icon="droplet"
-      color="var(--color-graphic)"
-      subtitle="Your bottle fills as you log each drink"
+      color="var(--color-brand-navy)"
+      subtitle="Last 7 days against your goal"
       onHide={onHide}
       action={<Log tab="water" label="Log water" />}
-      heightClass="h-[8.75rem]"
-      className="@5xl:col-span-5"
+      heightClass="h-[9.5rem] flex flex-col"
+      className="@5xl:col-span-4"
       stats={[
-        { label: "Drunk", value: fmt(oz), unit: "oz" },
-        oz >= goal
-          ? { label: "Left", value: "✓" }
-          : { label: "Left", value: fmt(goal - oz), unit: "oz" },
-        { label: "Drinks", value: String(drinks) },
+        { label: "Drank today", value: fmt(oz), unit: "oz" },
+        { label: "Daily goal", value: fmt(goal), unit: "oz" },
+        oz >= goal ? { label: "To goal", value: "Reached" } : { label: "To goal", value: fmt(goal - oz), unit: "oz" },
       ]}
     >
-      <div className="flex size-full items-center justify-center gap-6">
-        <WaterBottle value={oz} goal={goal} size={104} showValue={false} />
-        <div className="min-w-0">
-          <p className="text-[36px] leading-none type-numeral tabular-nums tracking-[-1px] text-brand-navy">
-            {Math.round(pct)}%
-          </p>
-          <p className="mt-1 text-[13px] text-text-secondary">of {fmt(goal)} oz goal</p>
-        </div>
+      <WeekCaption
+        text={`${shortDate(day.date)} · ${fmt(oz)}oz${goal > 0 ? ` · ${Math.round((oz / goal) * 100)}% of goal` : ""}`}
+        aside={`Goal ${fmt(goal)}oz`}
+      />
+      <div className="min-h-0 flex-1">
+        <WeekColumns
+          points={days.map((d) => ({ label: weekday(d.date), value: dayWaterOz(d) || null }))}
+          goal={goal}
+          color="var(--color-water)"
+          unit="oz"
+          label="Water over the last seven days"
+        />
       </div>
     </WidgetCard>
   );
@@ -575,23 +613,20 @@ function Water({
 
 function Activity({ onHide, status }: { onHide: () => void; status?: CardStatus }) {
   const a = useActivity();
-  const slices = a.todayEntries.map((e, i) => ({
-    key: `${e.id}`,
-    name: e.name,
-    value: e.minutes,
-    fill: ACTIVITY_FILL[i % ACTIVITY_FILL.length],
-  }));
+  const byName = new Map<string, number>();
+  for (const e of a.todayEntries) byName.set(e.name, (byName.get(e.name) ?? 0) + e.minutes);
+  const slices = [...byName].sort((x, y) => y[1] - x[1]);
   return (
     <WidgetCard
       title="Activity"
       insights="activity"
       status={status}
       icon="walking"
-      color="var(--color-accent-graphic)"
+      color="var(--color-metric-teal)"
       subtitle="Minutes by activity"
       onHide={onHide}
       action={<Log tab="activity" label="Log activity" />}
-      heightClass="h-[8.75rem]"
+      heightClass="h-[9.5rem] flex flex-col"
       className="@5xl:col-span-4"
       stats={[
         { label: "Active", value: String(a.todayMinutes), unit: "min" },
@@ -602,16 +637,34 @@ function Activity({ onHide, status }: { onHide: () => void; status?: CardStatus 
       {slices.length === 0 ? (
         <Empty icon="walking">Log an activity to see where your minutes went.</Empty>
       ) : (
-        <PieSlices
-          slices={slices.map((x) => ({
-            key: x.key,
-            name: x.name,
-            value: x.value,
-            fill: x.fill,
-            text: `${x.value} min`,
-          }))}
-          label={`Active minutes by activity: ${slices.map((x) => `${x.name} ${x.value} min`).join(", ")}`}
-        />
+        <div className="flex h-full flex-wrap items-center justify-center gap-3">
+          <TonalRings
+            rows={[{ key: "activity", value: a.todayMinutes, target: a.goalMinutes, fill: "var(--color-metric-teal)" }]}
+            size={136}
+            label={`Active minutes by activity: ${slices.map(([n, m]) => `${n} ${m} min`).join(", ")}`}
+          />
+          <div className="min-w-0 flex-[1_1_8rem]">
+            <p className="text-lg type-row-figure text-brand-navy">
+              {a.todayMinutes}
+              <span className="text-xs type-meta">min</span>
+            </p>
+            <p className="text-[12px] text-text-secondary">
+              {a.goalMinutes > 0
+                ? `${Math.round((a.todayMinutes / a.goalMinutes) * 100)}% of ${a.goalMinutes}min goal`
+                : "Active minutes"}
+            </p>
+            <ul aria-label="Minutes by activity" className="mt-1 text-[12px] text-text-secondary">
+              {slices.map(([name, minutes]) => (
+                <li key={name} className="flex flex-wrap justify-between gap-x-2">
+                  <span>{name}</span>
+                  <span>
+                    {minutes}min · {a.todayMinutes > 0 ? Math.round((minutes / a.todayMinutes) * 100) : 0}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       )}
     </WidgetCard>
   );
@@ -625,10 +678,11 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     return {
       label: d.toLocaleDateString("en-US", { weekday: "short" }).slice(0, 3),
+      date: key,
       v: w.readings.find((r) => r.date === key)?.pounds ?? null,
     };
   });
-  const real = days.filter((d) => d.v !== null) as { label: string; v: number }[];
+  const real = days.filter((d) => d.v !== null) as { label: string; date: string; v: number }[];
   const latest = real.length ? real[real.length - 1].v : null;
   const change = real.length > 1 ? real[real.length - 1].v - real[0].v : null;
   return (
@@ -638,11 +692,11 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
       status={status}
       icon="weightScale"
       color="var(--color-brand-navy)"
-      subtitle="The week’s readings against their average"
+      subtitle="Last 7 days"
       onHide={onHide}
       action={<Log tab="weight" label="Log weight" />}
-      heightClass="h-[8.75rem]"
-      className="@5xl:col-span-5"
+      heightClass="h-[9.5rem] flex flex-col"
+      className="@5xl:col-span-4"
       stats={[
         { label: "Latest", value: latest === null ? "—" : latest.toFixed(1), unit: "lb" },
         {
@@ -656,12 +710,18 @@ function WeightWidget({ onHide, status }: { onHide: () => void; status?: CardSta
       {real.length === 0 ? (
         <Empty icon="weightScale">Log a weigh-in to see your week here.</Empty>
       ) : (
-        <WeightLineChart
-          data={days.map((d) => ({ label: d.label, value: d.v }))}
-          color="var(--color-brand-navy)"
-          unit="lb"
-          label="Weight this week"
-        />
+        <div className="flex h-full flex-col gap-2">
+          <WeekCaption text={`${shortDate(real[real.length - 1].date)} · ${latest!.toFixed(1)}lb`} />
+          <div className="min-h-0 flex-1">
+            <WeekColumns
+              points={days.map((d) => ({ label: d.label.slice(0, 1), value: d.v }))}
+              min={Math.floor(Math.min(...real.map((d) => d.v)) - 1)}
+              color="var(--color-brand-navy)"
+              unit="lb"
+              label="Weight this week"
+            />
+          </div>
+        </div>
       )}
     </WidgetCard>
   );
@@ -685,75 +745,49 @@ function DailyLimits({
       value: fat,
       limit: fatGoal,
       unit: "g",
-      color: "var(--color-badge-gold)",
-      known: day.meals.length > 0,
-    },
-    {
-      key: "sugar",
-      label: "Sugar",
-      value: 0,
-      limit: 50,
-      unit: "g",
-      color: "var(--color-badge-gold)",
-      known: false,
-    },
-    {
-      key: "sodium",
-      label: "Sodium",
-      value: 0,
-      limit: 2300,
-      unit: "mg",
-      color: "var(--color-navy-400)",
-      known: false,
+      color: "var(--color-metric-teal)",
     },
   ];
   return (
     <WidgetCard
-      title="Daily limits"
+      title="Daily Limits"
       insights="fat"
       status={status}
       icon="shield"
       color="var(--color-brand-navy)"
-      subtitle="Everything is within limits"
+      subtitle={day.meals.length === 0 ? "Waiting for your first meal" : "Within recorded limits"}
+      action={<Log tab="macros" label="Log food" />}
       onHide={onHide}
       heightClass="h-auto"
-      className="@5xl:col-span-3"
+      className="@2xl:col-span-2 @5xl:col-span-12"
     >
-      <ul className="flex flex-col gap-2.5">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2.5">
         {rows.map((r) => {
-          const pct = r.known && r.limit > 0 ? Math.min(100, (r.value / r.limit) * 100) : 0;
-          const over = r.known && r.value > r.limit;
+          const over = r.value > r.limit;
           return (
-            <li key={r.key} className="rounded-xl border border-border-divider px-3 py-2.5">
+            <li key={r.key} className="rounded-2xl border border-border-divider p-3.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] type-item-title text-text-primary">{r.label}</span>
+                <Link
+                  to={`/track/insights/${r.key}`}
+                  className="tap-44 relative inline-flex items-center gap-1 text-[13px] type-item-title text-text-primary"
+                >
+                  {r.label} <Icon name="chevronRight" size={12} color="currentColor" />
+                </Link>
                 <span className="text-[12px] type-meta tabular-nums text-text-secondary">
-                  {r.known
-                    ? over
-                      ? `${fmt(r.value - r.limit)} ${r.unit} over`
-                      : `${fmt(r.limit - r.value)} ${r.unit} left`
-                    : "Not tracked"}
+                  {over ? `${fmt(r.value - r.limit)}${r.unit} over` : `${fmt(r.limit - r.value)}${r.unit} left`}
                 </span>
               </div>
-              <p className="mt-0.5 text-brand-navy">
-                <span className="text-[22px] type-numeral tabular-nums">
-                  {r.known ? fmt(r.value) : "—"}
-                </span>
-                <span className="ml-1 text-[12px] text-text-secondary">
-                  / {fmt(r.limit)} {r.unit}
-                </span>
-              </p>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-navy-100">
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${pct}%`,
-                    backgroundColor: over ? "var(--color-error-red)" : r.color,
-                  }}
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-text-secondary">
-                Limit {fmt(r.limit)} {r.unit}
+              <HalfGauge
+                value={r.value}
+                target={r.limit}
+                color={over ? "var(--color-error-red)" : r.color}
+                label={`${r.label}: ${fmt(r.value)} of ${fmt(r.limit)}${r.unit}`}
+              >
+                <span className="text-[20px] leading-none type-row-figure tabular-nums text-brand-navy">{fmt(r.value)}</span>
+                <span className="text-[11px] text-text-secondary">{r.unit}</span>
+              </HalfGauge>
+              <p className="mt-1.5 text-center text-[12px] text-text-secondary">
+                {r.key === "fat" ? "Goal" : "Limit"} {fmt(r.limit)}{r.unit}
               </p>
             </li>
           );
@@ -765,8 +799,12 @@ function DailyLimits({
 
 function MedicationWidget({ onHide, status }: { onHide: () => void; status?: CardStatus }) {
   const { meds } = useMedications();
-  const sorted = [...meds].sort((a, b) => a.time.localeCompare(b.time));
+  const now = useNow(60_000);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const sorted = [...meds].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
   const taken = sorted.filter((m) => m.taken).length;
+  const dueNow = sorted.filter((m) => !m.taken && timeToMinutes(m.time) < nowMinutes).length;
+  const preview = [...sorted.filter((m) => !m.taken), ...sorted.filter((m) => m.taken)].slice(0, 2);
   return (
     <WidgetCard
       title="Medication"
@@ -774,69 +812,172 @@ function MedicationWidget({ onHide, status }: { onHide: () => void; status?: Car
       status={status}
       icon="medication"
       color="var(--color-brand-navy)"
-      subtitle="Taken and still due"
+      subtitle="Today’s routine"
       onHide={onHide}
-      action={<Log tab="medication" label="Open medication" />}
-      heightClass="h-auto min-h-[8.75rem]"
-      className="@5xl:col-span-4"
-      stats={[
-        { label: "Taken", value: `${taken} of ${sorted.length}` },
-        { label: "Still due", value: String(sorted.length - taken) },
-      ]}
+      heightClass="h-auto"
+      className="@2xl:col-span-2 @5xl:col-span-12"
     >
       {sorted.length === 0 ? (
         <Empty icon="medication">Add a medication to see today’s doses here.</Empty>
       ) : (
-        <div className="flex w-full flex-col gap-3">
-          <div
-            role="img"
-            aria-label={`Doses today: ${taken} of ${sorted.length} taken`}
-            className="flex gap-1.5"
-          >
-            {sorted.map((m) => (
-              <span
-                key={m.key}
-                className={cn("h-2 flex-1 rounded-full", m.taken ? "bg-teal-500" : "bg-navy-200")}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-col gap-1.5">
-            {sorted.map((m) => (
+        <div className="flex w-full flex-col gap-1.5">
+          <p className="text-2xl type-row-figure leading-tight text-brand-navy">
+            {taken} of {sorted.length}
+            <span className="ml-1 text-[12px] type-meta text-text-secondary">scheduled taken</span>
+          </p>
+          <p className="text-[12px] text-text-secondary">
+            {sorted.length - taken} remaining{dueNow > 0 ? ` · ${dueNow} due now` : ""}
+          </p>
+          <ul aria-label="Scheduled doses today" className="flex flex-col gap-1">
+            {preview.map((m) => (
               <li
                 key={m.key}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-xl border border-border-divider px-3 py-2"
+                className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 px-1.5 py-1"
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "row-span-2 flex size-8 items-center justify-center rounded-full",
-                    m.taken ? "bg-teal-500" : "border border-border-default bg-white",
+                    "row-span-2 flex size-9 items-center justify-center rounded-full",
+                    m.taken ? "bg-teal-500" : "bg-navy-soft",
                   )}
                 >
                   <Icon
-                    name={m.taken ? "tick" : "clock"}
-                    size={16}
+                    name={m.taken ? "checkCircle" : "clock"}
+                    size={20}
                     color={m.taken ? "white" : "var(--color-text-secondary)"}
                   />
                 </span>
-                <span className="min-w-0 truncate text-[13px] type-item-title text-text-primary">
+                <span className="min-w-0 truncate text-[13px] type-button text-text-primary">
                   {m.name}
                 </span>
                 <span
                   className={cn(
-                    "text-[12px] type-meta tabular-nums",
+                    "row-span-2 text-[12px] type-meta tabular-nums",
                     m.taken ? "text-text-secondary" : "text-brand-navy",
                   )}
                 >
-                  {m.taken ? `Taken · ${m.time}` : `Due · ${m.time}`}
+                  {m.taken ? "Taken" : timeToMinutes(m.time) < nowMinutes ? "Due now" : "Scheduled"} ·{" "}
+                  {m.time}
                 </span>
-                <span className="col-start-2 col-end-4 truncate text-[12px] text-text-secondary">
-                  {m.dose}
-                </span>
+                <span className="col-start-2 truncate text-[12px] text-text-secondary">{m.dose}</span>
               </li>
             ))}
           </ul>
+          <Link
+            to="/track/medication"
+            className="inline-flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border-divider px-3 text-[12px] type-button text-brand-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-brand-navy"
+          >
+            <span>View Schedule</span>
+            <span className="flex items-center gap-1 text-text-secondary">
+              {sorted.length > preview.length ? `+${sorted.length - preview.length} more` : ""}
+              <Icon name="chevronRight" size={14} color="currentColor" />
+            </span>
+          </Link>
         </div>
+      )}
+    </WidgetCard>
+  );
+}
+
+/** Every card the grid can hold, in its default order. */
+const CARD_TITLES = [
+  "Calories By Meal",
+  "Calories Through The Day",
+  "Macros",
+  "Daily Limits",
+  "Water",
+  "Activity",
+  "Weight",
+  "Medication",
+  "Steps",
+  "Sleep",
+  "How Do You Feel?",
+];
+
+const titlesOf = (k: OverviewKey) =>
+  k === "calories" ? ["Calories By Meal", "Calories Through The Day"] : [LABEL[k]];
+
+const weekday = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 1);
+
+const shortDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** The reading a week chart is showing, with its goal on the right. */
+function WeekCaption({ text, aside }: { text: string; aside?: string }) {
+  return (
+    <p className="mb-2 flex flex-wrap justify-between gap-x-2 text-[11px] type-meta text-brand-navy">
+      <span>{text}</span>
+      {aside && <span className="text-text-secondary">{aside}</span>}
+    </p>
+  );
+}
+
+/** A figure that is logged once a day in the check-in, with its week. */
+function DailyReading({
+  title,
+  icon,
+  unit,
+  goal,
+  color,
+  value,
+  onHide,
+  tab,
+}: {
+  tab: LogTab;
+  title: string;
+  icon: IconName;
+  unit: string;
+  goal: number;
+  color: string;
+  value: (date: string) => number | null;
+  onHide: () => void;
+}) {
+  const { days } = useTrackDays(7);
+  const points = days.map((d) => ({ label: weekday(d.date), value: value(d.date) }));
+  const latest = points[points.length - 1]?.value ?? null;
+  return (
+    <WidgetCard
+      title={title}
+      icon={icon}
+      color={color}
+      onHide={onHide}
+      action={<Log tab={tab} label={`Log ${title.toLowerCase()}`} />}
+      heightClass="h-[8.75rem]"
+      className="@5xl:col-span-4"
+    >
+      <div className="flex size-full flex-col gap-2">
+        <p className="text-[24px] leading-none type-numeral tabular-nums text-brand-navy">
+          {latest === null ? "—" : fmt(latest)}
+          <span className="ml-1 text-[12px] text-text-secondary">{unit}</span>
+        </p>
+        <div className="min-h-0 flex-1">
+          <WeekColumns points={points} goal={goal} color={color} unit={unit} label={`${title} over the last seven days`} />
+        </div>
+        <p className="text-[11px] text-text-secondary">
+          Goal {fmt(goal)} {unit}
+        </p>
+      </div>
+    </WidgetCard>
+  );
+}
+
+const MOODS = ["rough", "low", "okay", "good", "great"];
+
+function MoodCard({ feeling, onHide }: { feeling: string; onHide: () => void }) {
+  const level = MOODS.indexOf(feeling) + 1;
+  return (
+    <WidgetCard title="How Do You Feel?" icon="faceSmile" onHide={onHide} action={<Log tab="feelings" label="Log how you feel" />} heightClass="h-auto" className="@5xl:col-span-4">
+      <p className="text-[22px] type-numeral capitalize text-brand-navy">{feeling}</p>
+      {level > 0 && (
+        <>
+          <p className="text-[12px] text-text-secondary">Mood {level} / 5</p>
+          <span aria-hidden className="mt-2 flex gap-1.5">
+            {MOODS.map((m, i) => (
+              <span key={m} className={cn("size-3 rounded-full", i < level ? "bg-brand-navy" : "bg-navy-100")} />
+            ))}
+          </span>
+        </>
       )}
     </WidgetCard>
   );
@@ -890,24 +1031,184 @@ function useStatuses(day: TrackDay) {
   return s;
 }
 
-/** The "Overview" block: eyebrow, Customize button and the widget grid. */
+/**
+ * The header's Customize button and its sheet: an icon on phones, a labelled pill from md up.
+ * `count` is how many cards are on screen, 0 on a day with nothing recorded.
+ */
+export function CustomizeButton({ recorded }: { recorded: boolean }) {
+  const [keys, setKeys] = useVisibleKeys();
+  const [open, setOpen] = useState(false);
+  const count = recorded ? keys.size : 0;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Customize overview, ${keys.size} ${keys.size === 1 ? "metric" : "metrics"} selected, ${count} recorded`}
+        className={cn(
+          "relative flex size-11 shrink-0 items-center justify-center gap-2 rounded-full text-[13px] type-button text-primary transition-colors hover:bg-navy-soft md:w-auto md:border md:border-border-default md:bg-white md:px-4",
+          count > 0 && "md:border-brand-navy md:bg-brand-navy md:text-white md:hover:bg-primary-hover",
+        )}
+      >
+        <span className="flex size-8 items-center justify-center rounded-full border border-border-default bg-white md:contents">
+          <Icon name="filterSliders" size={16} color="currentColor" />
+        </span>
+        <span className="hidden text-sm md:inline">Customize</span>
+        {count > 0 && (
+          <span
+            aria-hidden
+            className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-white md:static md:h-auto md:min-w-5 md:bg-white md:px-1.5 md:py-0.5 md:text-[11px] md:text-brand-navy"
+          >
+            {count}
+          </span>
+        )}
+      </button>
+      {open && <CustomizeDialog keys={keys} onChange={setKeys} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+const EMPTY_LOG_CARDS: { flow: LogTab; title: string; icon: IconName; label: string }[] = [
+  { flow: "meal", title: "Meal", icon: "forkSpoon", label: "Log a meal" },
+  { flow: "water", title: "Water", icon: "droplet", label: "Log water" },
+  { flow: "activity", title: "Activity", icon: "walking", label: "Log activity" },
+  { flow: "sleep", title: "Sleep", icon: "moon", label: "Log sleep" },
+];
+
+const EMPTY_EASE = [0.22, 1, 0.36, 1] as const;
+
+function EmptyLogIcon({ icon, flow, index, reduced }: {
+  icon: IconName;
+  flow: LogTab;
+  index: number;
+  reduced: boolean;
+}) {
+  return (
+    <motion.span
+      aria-hidden
+      initial={reduced ? false : { y: 5, scale: 0.9 }}
+      animate={{ y: 0, scale: 1 }}
+      transition={reduced ? { duration: 0 } : { duration: 0.3, delay: 0.12 + index * 0.055, ease: EMPTY_EASE }}
+      className={cn(
+        "flex size-12 shrink-0 items-center justify-center rounded-full bg-navy-soft",
+        flow === "water" ? "text-accent-ink" : "text-brand-navy",
+      )}
+    >
+      <Icon name={icon} size={25} color="currentColor" />
+    </motion.span>
+  );
+}
+
+/** The empty day: an icon grid for the four quick log flows (forkthis-web `PhoneEmptyOverview`). */
+function EmptyOverview({ recorded, open }: { recorded: boolean; open: (flow: LogTab | "home") => void }) {
+  const reduced = useReducedMotion() === true;
+  const intro = reduced ? false : { opacity: 0.72, y: 4 };
+  return (
+    <div className="panel mt-3 flex flex-col items-center px-5 py-10 text-center sm:py-14">
+      <motion.h3
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, ease: EMPTY_EASE }}
+        className="text-[1.375rem] type-display leading-7 tracking-[-0.99px] text-brand-navy"
+      >
+        {recorded ? "Bring your day into view." : "Your day starts here."}
+      </motion.h3>
+      <motion.p
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.045, ease: EMPTY_EASE }}
+        className="mt-2 max-w-[290px] text-[0.8125rem] leading-5 text-text-secondary"
+      >
+        {recorded
+          ? "Choose which recorded metrics you’d like to see in Customize, or add an entry to your selected metrics."
+          : "Choose what to log below. Your entries will appear here."}
+      </motion.p>
+      <div className="mx-auto mt-6 w-full max-w-[32rem]">
+        <div role="group" aria-label="Choose what to log" className="grid grid-cols-2 gap-3 min-[26rem]:grid-cols-4">
+          {EMPTY_LOG_CARDS.map(({ flow, title, icon, label }, i) => (
+            <motion.button
+              type="button"
+              key={flow}
+              aria-label={label}
+              onClick={() => open(flow)}
+              initial={reduced ? false : { y: 8, opacity: 0.65, scale: 0.94 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              transition={
+                reduced ? { duration: 0 } : { duration: 0.42, delay: 0.08 + i * 0.055, ease: EMPTY_EASE }
+              }
+              whileTap={reduced ? undefined : { scale: 0.98 }}
+              className="flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border-default bg-white p-3 shadow-card transition-colors hover:border-brand-navy hover:bg-navy-50 active:bg-navy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <EmptyLogIcon icon={icon} flow={flow} index={i} reduced={reduced} />
+              <span className="break-words text-sm type-body text-primary">{title}</span>
+            </motion.button>
+          ))}
+        </div>
+      </div>
+      <motion.div
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.34, ease: EMPTY_EASE }}
+        className="mt-5 w-full max-w-[32rem]"
+      >
+        <button
+          type="button"
+          onClick={() => open("meal")}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-navy px-6 type-button text-white hover:bg-primary-hover"
+        >
+          <Icon name="plusSign" size={20} color="currentColor" />
+          {recorded ? "Add an entry" : "Log your first meal"}
+        </button>
+      </motion.div>
+      <motion.button
+        initial={intro}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.18, delay: 0.4, ease: EMPTY_EASE }}
+        type="button"
+        onClick={() => open("home")}
+        className="mt-0.5 min-h-12 rounded-full px-4 text-[0.8125rem] type-button text-primary hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        More ways to log
+      </motion.button>
+    </div>
+  );
+}
+
+/** The "Overview" block: the widget grid. Its Customize button is in the page header. */
 export function TrackOverview() {
   const day = useToday();
   const [keys, setKeys] = useVisibleKeys();
-  const [open, setOpen] = useState(false);
   const hide = (k: OverviewKey) => setKeys([...keys].filter((x) => x !== k));
   const headingId = useId();
   const statuses = useStatuses(day ?? EMPTY_DAY);
   const { open: openLog } = useLogSheet();
   const { todayCalories } = useActivity();
   const meds = useMedications();
+  const body = useBodyLog();
+  const weight = useWeight();
+  const desktop = useIsDesktop();
   if (!day) return null;
   const fresh =
     dayCalories(day) === 0 &&
     dayWaterOz(day) === 0 &&
     todayCalories === 0 &&
     meds.meds.length === 0;
-  const has = (k: OverviewKey) => keys.has(k);
+  // Wide screens show a chosen card once it has something in it; phones show every chosen card.
+  const recorded: Record<OverviewKey, boolean> = {
+    calories: day.meals.length > 0,
+    protein: day.meals.length > 0,
+    water: day.hydration.length > 0,
+    activity: todayCalories > 0,
+    limits: day.meals.length > 0,
+    weight: weight.readings.length > 0,
+    medication: meds.meds.length > 0,
+    steps: !!body.today.steps,
+    sleep: !!body.today.sleepHours,
+    mood: !!body.today.feeling,
+  };
+  // The check-in cards are only ever for days that have them.
+  const checkIn = new Set<OverviewKey>(["steps", "sleep", "mood"]);
+  const has = (k: OverviewKey) => keys.has(k) && (recorded[k] || (!desktop && !checkIn.has(k)));
   const status = statuses;
   const shown = (
     [
@@ -929,73 +1230,20 @@ export function TrackOverview() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   return (
     <section aria-labelledby={headingId} data-testid="track-overview">
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id={headingId} className="eyebrow text-[12px]">
-            Overview
-          </h2>
-          <p className="mt-1 text-[13px] type-meta text-text-secondary">
-            {fresh ? "A fresh space for your day." : "Your recorded metrics, arranged your way."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={`Customize overview, ${keys.size} ${keys.size === 1 ? "metric" : "metrics"} shown`}
-          className="tap-44 relative flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand-navy px-4 text-[13px] type-button text-white transition-colors hover:bg-primary-hover"
-        >
-          <Icon name="filterSliders" size={16} color="currentColor" />
-          Customize
-          <span
-            aria-hidden
-            className="flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 py-0.5 text-[11px] tabular-nums text-brand-navy"
-          >
-            {keys.size}
-          </span>
-        </button>
-      </div>
+      <h2 id={headingId} className="sr-only">
+        Overview
+      </h2>
       {fresh ? (
-        <div className="panel mt-3 overflow-hidden">
-          <div
-            aria-hidden
-            className="flex items-center justify-center gap-4 bg-brand-teal-soft py-7"
-          >
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-white/70 text-accent-ink">
-              <Icon name="forkSpoon" size={24} color="currentColor" />
-            </span>
-            <span className="h-px w-10 bg-border-default sm:w-14" />
-            <span className="flex size-16 items-center justify-center rounded-full bg-orange-200 text-accent-ink">
-              <Icon name="droplet" size={28} color="currentColor" />
-            </span>
-            <span className="h-px w-10 bg-border-default sm:w-14" />
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-navy-50 text-brand-navy">
-              <Icon name="walking" size={24} color="currentColor" />
-            </span>
-          </div>
-          <div className="p-5 sm:p-8">
-            <p className="text-[13px] type-meta text-accent-ink">Ready when you are</p>
-            <p className="mt-2 text-[28px] type-display leading-9 text-brand-navy">
-              Your day starts here.
-            </p>
-            <p className="mt-2 max-w-md text-[15px] leading-6 text-text-secondary">
-              A meal, a drink, a walk or a check-in. Your metrics will appear here as you go.
-            </p>
-            <button
-              type="button"
-              onClick={() => openLog("home")}
-              className="mt-5 flex h-14 items-center rounded-full bg-brand-navy px-6 type-button text-white hover:bg-primary-hover"
-            >
-              Log something
-            </button>
-          </div>
-        </div>
+        <EmptyOverview recorded={false} open={openLog} />
       ) : (
+        <CardOrder titles={CARD_TITLES} shown={(title) => OVERVIEW_KEYS.some((k) => has(k) && titlesOf(k).includes(title))}>
         <div
           aria-label="Today at a glance"
           className="@container mt-3 grid grid-flow-dense grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-12"
         >
           {shown.length > 0 && (
             <ul
+              style={{ order: -1 }}
               aria-label="Where today stands"
               className="flex flex-wrap items-center gap-2 @2xl:col-span-2 @5xl:col-span-12"
             >
@@ -1047,23 +1295,30 @@ export function TrackOverview() {
           {has("protein") && (
             <Macros day={day} status={status.protein} onHide={() => hide("protein")} />
           )}
-          {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
-          {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
           {has("limits") && (
             <DailyLimits day={day} status={status.limits} onHide={() => hide("limits")} />
           )}
+          {has("water") && <Water day={day} status={status.water} onHide={() => hide("water")} />}
+          {has("activity") && <Activity status={status.activity} onHide={() => hide("activity")} />}
           {has("weight") && <WeightWidget onHide={() => hide("weight")} />}
           {has("medication") && <MedicationWidget onHide={() => hide("medication")} />}
+          {has("steps") && (
+            <DailyReading tab="steps" title="Steps" icon="walking" unit="steps" goal={8000} color="var(--color-metric-teal)" value={(d) => body.all[d]?.steps ?? null} onHide={() => hide("steps")} />
+          )}
+          {has("sleep") && (
+            <DailyReading tab="sleep" title="Sleep" icon="moon" unit="h" goal={8} color="var(--color-navy-400)" value={(d) => body.all[d]?.sleepHours ?? null} onHide={() => hide("sleep")} />
+          )}
+          {has("mood") && <MoodCard feeling={body.today.feeling ?? ""} onHide={() => hide("mood")} />}
           {/* Full-width slot (extra signals in the live app). Spanning 12 columns is what gives the cards above a 12-column track grid. */}
-          <div className="@2xl:col-span-2 @5xl:col-span-12" />
+          <div style={{ order: CARD_TITLES.length }} className="@2xl:col-span-2 @5xl:col-span-12" />
         </div>
+        </CardOrder>
       )}
       {keys.size === 0 && (
         <p className="mt-3 text-[13px] text-text-secondary">
           Nothing is shown. Tap Customize to bring metrics back.
         </p>
       )}
-      {open && <CustomizeDialog keys={keys} onChange={setKeys} onClose={() => setOpen(false)} />}
     </section>
   );
 }

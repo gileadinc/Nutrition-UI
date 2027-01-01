@@ -7,7 +7,8 @@ import { withReference } from "@/lib/api/requestRef";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { Button } from "./primitives";
-import { CARD, Loading, Segmented } from "./ui";
+import { Dialog } from "@/components/Collections";
+import { CARD, FIELD, Loading } from "./ui";
 
 export type RangeDays = 7 | 30 | 90;
 
@@ -31,16 +32,18 @@ export function RefreshButton({ resources }: { resources: Pick<ApiResource<unkno
 export function PeriodPicker({ days, onChange }: { days: RangeDays; onChange: (d: RangeDays) => void }) {
   return (
     <div className="mt-3">
-      <Segmented
-        label="Period"
-        value={String(days) as "7" | "30" | "90"}
-        onChange={(v) => onChange(Number(v) as RangeDays)}
-        options={[
-          { value: "7", label: "7 days" },
-          { value: "30", label: "30 days" },
-          { value: "90", label: "90 days" },
-        ]}
-      />
+      <select
+        aria-label="Period"
+        value={days}
+        onChange={(e) => onChange(Number(e.target.value) as RangeDays)}
+        className={cn(FIELD, "h-9 w-auto rounded-full py-0 text-xs font-semibold")}
+      >
+        {[7, 30, 90].map((d) => (
+          <option key={d} value={d}>
+            Last {d} days
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -168,7 +171,7 @@ export function Panel<T>({
   useUnavailableNotice(res.error);
   if (res.error) return null;
   return (
-    <div className={cn(CARD, className)}>
+    <div className={cn(CARD, "min-w-0", className)}>
       {title && <p className="mb-3 text-[13px] font-semibold text-text-primary">{title}</p>}
       {!res.data ? <Loading compact /> : children(res.data)}
     </div>
@@ -196,5 +199,84 @@ export function ChangeText({ c, suffix = "vs the period before" }: { c: Change |
       </b>{" "}
       {suffix}
     </span>
+  );
+}
+
+/** The Filters dialog. Nothing changes until Apply. */
+function PeriodDialog({
+  days,
+  onApply,
+  onClose,
+  resources,
+}: {
+  days: RangeDays;
+  onApply: (d: RangeDays) => void;
+  onClose: () => void;
+  resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[];
+}) {
+  const [draft, setDraft] = useState(days);
+  return (
+    <Dialog title="Filters" description={`Showing the last ${days} days.`} onClose={onClose} className="md:max-w-lg">
+      <label className="block text-xs font-semibold text-text-primary">
+        Date range
+        <select value={draft} onChange={(e) => setDraft(Number(e.target.value) as RangeDays)} className={cn(FIELD, "mt-1")}>
+          {([7, 30, 90] as const).map((d) => (
+            <option key={d} value={d}>
+              Last {d} days
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-4 text-xs text-text-secondary">Cuts by platform, country or goal aren’t available from the reports yet.</p>
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-divider pt-4">
+        <div className="mr-auto">
+          <RefreshButton resources={resources} />
+        </div>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={() => onApply(draft)}>Apply</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The analytics pages' header controls (the handoff's compact filter bar). The reports can only be cut
+ * by period, so that and a fresh pull are what the Filters sheet holds.
+ */
+export function AnalyticsFilters({
+  days,
+  onChange,
+  resources,
+  periodFirst = false,
+}: {
+  days: RangeDays;
+  onChange: (d: RangeDays) => void;
+  resources: Pick<ApiResource<unknown>, "refetch" | "isLoading">[];
+  /** The handoff's Overview puts the period ahead of Filters; the other pages don't. */
+  periodFirst?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <div className={cn("mt-3", periodFirst && "order-last")}>
+        <Button variant="secondary" icon="filterSliders" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Filters
+        </Button>
+      </div>
+      <PeriodPicker days={days} onChange={onChange} />
+      {open && (
+        <PeriodDialog
+          days={days}
+          onClose={() => setOpen(false)}
+          onApply={(d) => {
+            onChange(d);
+            setOpen(false);
+          }}
+          resources={resources}
+        />
+      )}
+    </div>
   );
 }

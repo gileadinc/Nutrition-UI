@@ -1,5 +1,6 @@
 "use client";
 
+import { EditMealButton } from "./EditMealButton";
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
@@ -12,7 +13,7 @@ import { MEAL_TYPES, mealApi, type MealLabel } from "@/lib/nutrition";
 import { MEAL_COLOR, dayCalories, dayProtein, type TrackDay, type TrackMeal } from "@/lib/track";
 import { PAGE_TITLE, SELECTED_CHIP } from "@/components/styles";
 
-export const EYEBROW = "text-[13px] type-eyebrow uppercase tracking-[0.06em]";
+export const EYEBROW = "text-[0.8125rem] type-eyebrow tracking-[0.06em]";
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -35,8 +36,12 @@ export function TrackSwitch({ current }: { current: "today" | "insights" }) {
           <span
             key={v.id}
             aria-current="page"
-            className="flex h-11 items-center rounded-full bg-white px-4 text-[13px] type-button text-brand-navy ring-1 ring-brand-navy"
+            className={cn(
+              "flex h-11 items-center gap-1 rounded-full px-4 text-[13px] type-button",
+              SELECTED_CHIP,
+            )}
           >
+            <CheckMark size={12} />
             {v.label}
           </span>
         ) : (
@@ -286,7 +291,7 @@ export function TodayRings({
           titleClassName="text-brand-navy"
           unit="g"
           reading={protein}
-          parts={[{ key: "Protein", value: protein.eaten, color: "var(--color-graphic)" }]}
+          parts={[{ key: "Protein", value: protein.eaten, color: "var(--color-brand-navy)" }]}
           label={proLabel}
         />
       </div>
@@ -369,7 +374,7 @@ const METRICS = [
 ];
 const COLORS = {
   Calories: { today: "var(--color-accent-graphic)", other: "var(--color-orange-300)" },
-  Protein: { today: "var(--color-graphic)", other: "var(--color-navy-200)" },
+  Protein: { today: "var(--color-brand-navy)", other: "var(--color-navy-200)" },
 };
 const CHART_H = 120;
 
@@ -403,7 +408,7 @@ export function WeekChart({
   const logged = week.filter((d) => d.logged);
   const avg = logged.length ? logged.reduce((s, d) => s + val(d), 0) / logged.length : 0;
   const max = Math.max(goal, ...logged.map(val), 1) * 1.1;
-  const href = `/track/insights?metric=${metric}`;
+  const href = `/track/insights/${metric.toLowerCase()}`;
   const [hover, setHover] = useState<number | null>(null);
   const [focusIdx, setFocusIdx] = useState(todayIdx);
   const box = useRef<HTMLDivElement>(null);
@@ -652,7 +657,7 @@ export function AlsoToday({ metrics }: { metrics: SecondaryMetric[] }) {
                 >
                   <span
                     className="block h-full rounded-full"
-                    style={{ width: `${pct}%`, backgroundColor: "var(--color-graphic)" }}
+                    style={{ width: `${pct}%`, backgroundColor: "var(--color-brand-navy)" }}
                   />
                 </span>
               </span>
@@ -788,6 +793,7 @@ function LogGroup({
                   <span className="min-w-0 flex-1 text-[13px] type-meta tabular-nums text-text-secondary">
                     {timeOf(m.loggedAt)} · {m.protein} g protein
                   </span>
+                  <EditMealButton meal={m} className="h-11 text-[13px] type-button-secondary text-text-secondary" />
                   <button
                     type="button"
                     aria-label={`Remove ${m.title}, ${timeOf(m.loggedAt)}`}
@@ -809,7 +815,7 @@ function LogGroup({
 
 export function TodayLog({
   day,
-  title = "Today's log",
+  title = "Today's Log",
   titleClassName,
   history,
   onRemoveMeal,

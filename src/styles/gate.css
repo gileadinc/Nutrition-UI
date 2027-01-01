@@ -1,0 +1,8 @@
+/* Move the guest dialog once as a unit. Keep the illustration still and
+   the actions available from the first frame. */
+.gate-cta-shine { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .gate-scrim { animation: fade-in var(--ft-change) var(--ft-ease) backwards; }
+  .gate-sheet { animation: drawer-in var(--ft-enter) var(--ft-ease) backwards; }
+  .gate-dialog { animation: modal-page-in var(--ft-enter) var(--ft-ease) backwards; }
+}

@@ -1,8 +1,8 @@
 "use client";
 
+import { WaterBottle } from "@/components/Track/LogPanels";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { MiniRing } from "@/components/Charts";
 import { AppImage } from "@/components/AppImage";
 import { AppTextField } from "@/components/TextField";
 import { PageContainer } from "@/components/Layout";
@@ -19,6 +19,7 @@ import {
   TrackLogLayout,
   usePortionSheet,
 } from "@/components/Track/LogParts";
+import { useLogSheet } from "@/components/Track/LogSheet";
 import { Link, useBack, useNavigate, useParams, useSearchParams } from "@/lib/nav";
 import { useDebouncedValue, useNow } from "@/lib/hooks";
 import {
@@ -82,7 +83,7 @@ function TodayMealsPanel() {
   const kcal = meals.reduce((s, m) => s + m.calories, 0);
   return (
     <TodayPanel
-      title="Today's meals"
+      title="Today's Meals"
       total={meals.length ? `${f(kcal)} kcal` : undefined}
       empty="Nothing logged yet today."
       rows={meals.map((m) => ({
@@ -105,7 +106,7 @@ function CaloriesToday() {
   const { today } = useTodayMeals();
   return (
     <ProgressCard
-      label="Calories today"
+      label="Calories Today"
       value={dayCalories(today)}
       goal={today.calorieGoal}
       unit="kcal"
@@ -123,6 +124,7 @@ export function LogMealPickerScreen() {
     () => parseMealLabel(params.get("meal")) ?? mealForTime(),
   );
   const portion = usePortionSheet(meal);
+  const logs = useLogSheet();
   const [query, setQuery] = useState("");
   const q = useDebouncedValue(query.trim(), 250);
   const hacks = useFastHacks({ search: q || undefined, limit: 8 });
@@ -176,12 +178,12 @@ export function LogMealPickerScreen() {
     ...(recipes.data?.items ?? []).map((r) => ({
       key: `recipe-${r.id}`,
       title: r.title,
-      source: `${r.prepTimeMinutes} min`,
+      source: r.prepTimeMinutes ? `${r.prepTimeMinutes} min` : "Recipe",
       image: r.imageUrl,
       calories: Math.round(r.calories),
       protein: Math.round(r.protein),
-      carbs: Math.round(r.carbs),
-      fat: Math.round(r.fat),
+      carbs: r.carbs == null ? null : Math.round(r.carbs),
+      fat: r.fat == null ? null : Math.round(r.fat),
       sourceType: "recipe" as const,
       sourceItemId: r.id,
     })),
@@ -190,16 +192,24 @@ export function LogMealPickerScreen() {
 
   return (
     <TrackLogLayout
-      title="Log meal"
-      subtitle="Tap a meal to choose the portion. Undo is in the notification."
-      asideLabel="Today's meals"
+      title="Log Meal"
+      subtitle="Tap a meal to log the serving size."
+      asideLabel="Today's Meals"
       aside={<TodayMealsPanel />}
     >
       <CaloriesToday />
       <div className="mt-5">
         <ChipRow label="Logging as" options={MEAL_TYPES} value={meal} onChange={setMeal} />
       </div>
-      <div className="mt-4 flex gap-2">
+      <button
+        type="button"
+        onClick={() => logs.open("macros")}
+        className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 text-sm type-button text-primary"
+      >
+        <Icon name="filterSliders" size={16} color="currentColor" />
+        Log macros
+      </button>
+      <div className="mt-2 flex gap-2">
         <SearchField
           label="Search meals"
           value={query}
@@ -217,7 +227,7 @@ export function LogMealPickerScreen() {
       </div>
       {recents.length > 0 && (
         <section className="mt-6" aria-label="Log again">
-          <LogSectionTitle>Log again</LogSectionTitle>
+          <LogSectionTitle>Log Again</LogSectionTitle>
           <QuickList
             label="Recent meals"
             items={recents.map(({ entry, count }) => ({
@@ -241,8 +251,8 @@ export function LogMealPickerScreen() {
           />
         </section>
       )}
-      <section className="mt-6" aria-label="From the catalogue">
-        <LogSectionTitle>From the catalogue</LogSectionTitle>
+      <section className="mt-6" aria-label="From the Catalogue">
+        <LogSectionTitle>From the Catalogue</LogSectionTitle>
         {loading && catalogue.length === 0 ? (
           <CatalogueSkeleton />
         ) : catalogue.length === 0 ? (
@@ -379,9 +389,9 @@ export function LogMealScreen() {
 
   return (
     <TrackLogLayout
-      title="Log a meal"
+      title="Custom Meal"
       subtitle="Name and calories are all you need."
-      asideLabel="Today's meals"
+      asideLabel="Today's Meals"
       aside={<TodayMealsPanel />}
     >
       <form
@@ -393,12 +403,16 @@ export function LogMealScreen() {
       >
         <ChipRow label="Meal" options={MEAL_TYPES} value={meal} onChange={setMeal} />
         <AppTextField
+          labelAbove
+          placeholder="e.g. Homemade chili"
           label="What did you eat?"
           value={name}
           error={errors.title}
           onChange={setName}
         />
         <AppTextField
+          labelAbove
+          placeholder="e.g. 450"
           label="Calories"
           type="number"
           value={calories}
@@ -411,14 +425,16 @@ export function LogMealScreen() {
           </legend>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
             <AppTextField
+              labelAbove
+              placeholder="0"
               label="Protein (g)"
               type="number"
               value={protein}
               error={errors.protein}
               onChange={setProtein}
             />
-            <AppTextField label="Carbs (g)" type="number" value={carbs} onChange={setCarbs} />
-            <AppTextField label="Fat (g)" type="number" value={fat} onChange={setFat} />
+            <AppTextField labelAbove placeholder="0" label="Carbs (g)" type="number" value={carbs} onChange={setCarbs} />
+            <AppTextField labelAbove placeholder="0" label="Fat (g)" type="number" value={fat} onChange={setFat} />
           </div>
         </fieldset>
         <div
@@ -518,7 +534,7 @@ export function LogWaterScreen() {
       ? `${oz - goal} oz over goal`
       : oz === goal
         ? "Goal reached today"
-        : `${goal - oz} oz to go`;
+        : `${goal - oz}oz to go`;
 
   const drinks = [...today.hydration].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   const rows = drinks
@@ -537,12 +553,12 @@ export function LogWaterScreen() {
   return (
     <TrackLogLayout
       title="Water"
-      subtitle={`Daily goal ${goal} oz`}
+      subtitle={`Daily goal ${goal}oz`}
       asideLabel="This week's water"
       aside={
         <section aria-label="This week's water">
           <div className="flex items-baseline gap-2">
-            <h2 className="eyebrow flex-1 text-[13px]">This week</h2>
+            <h2 className="eyebrow flex-1 text-[13px]">This Week</h2>
             <Link to="/track/water/history" className="tap-24 text-[13px] type-button text-primary">
               History
             </Link>
@@ -552,6 +568,7 @@ export function LogWaterScreen() {
               values={week.map((d) => d.oz)}
               goal={goal}
               labels={week.map((d) => d.label)}
+              color="var(--color-water)"
               highlightLast
             />
             <p className="mt-3 text-center text-xs type-meta text-text-secondary">
@@ -564,23 +581,23 @@ export function LogWaterScreen() {
     >
       <section className="panel px-5 pb-5 pt-6" aria-label="Log water">
         <div className="flex flex-col items-center">
-          <WaterRing oz={oz} goal={goal} />
+          <WaterBottle value={oz} goal={goal} size={200} />
           <p className="mt-3 text-sm type-meta text-text-primary" aria-live="polite">
             {status}
           </p>
         </div>
         <div className="mt-5 grid grid-cols-4 gap-2">
-          {[8, 12, 16].map((n, i) => (
+          {[8, 24, 40].map((n, i) => (
             <button
               key={n}
               type="button"
               onClick={() => void add(n)}
               className={cn(
                 "flex h-12 items-center justify-center rounded-2xl text-sm type-button tracking-[-0.54px] transition-colors",
-                i === 0 ? "bg-teal-action text-on-selected" : "bg-brand-teal-soft text-brand-navy",
+                i === 0 ? "bg-water-ink text-white" : "bg-water-soft text-water-ink",
               )}
             >
-              +{n} oz
+              +{n}oz
             </button>
           ))}
           <button
@@ -731,25 +748,6 @@ export function LogWaterScreen() {
   );
 }
 
-function WaterRing({ oz, goal }: { oz: number; goal: number }) {
-  return (
-    <MiniRing
-      value={oz}
-      goal={goal}
-      size={224}
-      stroke={22}
-      color="var(--color-graphic)"
-      overlap
-      label={`${oz} of ${goal} oz today`}
-    >
-      <span className="text-[44px] type-numeral leading-none tracking-[-1.9px] text-brand-navy">
-        {oz}
-      </span>
-      <span className="mt-1 text-xs type-meta text-text-secondary">of {goal} oz</span>
-    </MiniRing>
-  );
-}
-
 /* --------------------------------------------------------- Log error */
 
 const ERRORS: Record<
@@ -771,7 +769,7 @@ const ERRORS: Record<
     secondaryAction: "Set Reminder",
     errorMessage:
       "We were unable to save your drink log. Don't worry - we'll remind you to try again.",
-    noticeTitle: "Hydration log not saved",
+    noticeTitle: "Hydration Log Not Saved",
     noticeBody: "Your water goal is unchanged until this drink is saved successfully.",
   },
   meal: {

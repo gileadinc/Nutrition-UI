@@ -1,0 +1,37 @@
+/* Move the entire interactive surface. Its crop, labels and hit area
+   stay together, even inside a horizontally scrolling rail. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)) {
+    transition: translate var(--ft-press) var(--ft-ease), scale var(--ft-press) var(--ft-ease), border-color var(--ft-press);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)):hover {
+      translate: 0 -2px;
+    }
+  }
+  :is(.tile-lift, .mind-card, [data-slot="product-card"]:has(a)):has(:focus-visible),
+  :is(.tile-lift, .mind-card):focus-visible {
+    translate: 0 -2px;
+  }
+  :is(.tile-lift, .mind-card):active, [data-slot="product-card"]:has(a:active) {
+    translate: 0 0;
+    scale: .985;
+  }
+  .budget-ring {
+    animation: budget-ring-sweep var(--ft-enter) var(--ft-ease) backwards;
+  }
+}
+@keyframes budget-ring-sweep {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: var(--ring-offset, 0); }
+}
+
+[data-slot="product-card-title"] { overflow-wrap: anywhere; }
+[data-slot="product-card-metric"] { overflow-wrap: anywhere; }
+[data-slot="product-card-metric"] > span { white-space: normal; }
+[data-slot="product-card"]:has(a:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+[data-slot="product-card"] a:focus-visible,
+[data-slot="product-card"] a:focus-visible::after { outline: none; }

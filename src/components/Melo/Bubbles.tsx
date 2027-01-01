@@ -217,8 +217,8 @@ export function MeloAnswer({
       aria-label="ForkThis!’s answer"
       className="flex flex-col gap-3 motion-safe:animate-[melo-rise_260ms_cubic-bezier(0.215,0.61,0.355,1)_backwards]"
     >
-      <p className="flex items-center gap-2 text-[13px] type-meta text-text-primary">
-        <MeloMark size={24} />
+      <p className="flex items-center gap-2 text-[13px] type-item-title text-brand-navy">
+        <MeloMark size={30} />
         ForkThis!
         <time
           dateTime={new Date(turn.at).toISOString()}
@@ -284,7 +284,7 @@ export function TypingIndicator() {
         {[0, 150, 300].map((d) => (
           <span
             key={d}
-            className="size-1.5 rounded-full bg-progress motion-safe:animate-[melo-dot_1.1s_ease-in-out_infinite]"
+            className="size-1 rounded-full bg-accent-ink motion-safe:animate-[melo-dot_1.1s_ease-in-out_infinite]"
             style={{ animationDelay: `${d}ms` }}
           />
         ))}

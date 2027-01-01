@@ -15,9 +15,9 @@ import {
 } from "./catalogTemplates";
 import type { StudioCard } from "./useCards";
 
-const TYPES: { kind: TemplateKind; name: string; copy: string; img: string; icon: "bolt" | "chefHat" }[] = [
-  { kind: "fast-hacks", name: "Fast-Food Hack", copy: "Customize a restaurant order.", img: "/img/food-cards-v2/02-turkey-sandwich-640.webp", icon: "bolt" },
-  { kind: "recipes", name: "Home Recipe", copy: "Create a dish people can cook.", img: "/img/food-cards-v2/07-lemon-herb-salmon-640.webp", icon: "chefHat" },
+const TYPES: { kind: TemplateKind; name: string; copy: string; img: string }[] = [
+  { kind: "fast-hacks", name: "Fast-Food Hack", copy: "Customize a restaurant order.", img: "/img/food-cards-v2/02-turkey-sandwich-640.webp" },
+  { kind: "recipes", name: "Home Recipe", copy: "Create a dish people can cook.", img: "/img/food-cards-v2/07-lemon-herb-salmon-640.webp" },
 ];
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-focus";
@@ -45,19 +45,9 @@ export function CreateEntry({
 }) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const rail = useRef<HTMLDivElement>(null);
   const searchId = useId();
   const hasQuery = query.trim().length > 0;
   const matches = searchTemplates(query, catalog);
-
-  function step(direction: -1 | 1) {
-    const el = rail.current;
-    if (!el) return;
-    const [first, second] = Array.from(el.children) as HTMLElement[];
-    const width = first && second ? second.offsetLeft - first.offsetLeft : el.clientWidth / 2;
-    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollBy({ left: direction * width, behavior: reduce ? "auto" : "smooth" });
-  }
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl pb-12">
@@ -66,27 +56,39 @@ export function CreateEntry({
       </header>
 
       <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-5">
-        {TYPES.map(({ kind, name, copy, img, icon }) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => onChoose(kind)}
-            className={cn("group flex min-w-0 flex-col items-center justify-between rounded-2xl border border-border-default bg-white px-2 pb-4 pt-2 text-center transition-colors hover:border-brand-navy sm:px-5 sm:pb-5", FOCUS)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- static art, sized by the card */}
-            <img src={img} alt="" className="h-[clamp(5.7rem,16vw,11rem)] w-full object-contain" width="620" height="620" />
-            <span className="mt-2 flex min-w-0 flex-col items-center gap-1">
-              <span className="flex items-center gap-2 text-balance text-sm font-bold text-brand-navy sm:text-xl">
-                <Icon name={icon} size={18} className="hidden sm:block" />
-                {name}
+        {TYPES.map(({ kind, name, copy, img }) => {
+          const hack = kind === "fast-hacks";
+          return (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => onChoose(kind)}
+              className={cn(
+                "group flex min-w-0 flex-col items-center justify-between rounded-2xl border border-border-default bg-[#f7f7f7] px-2 pb-5 pt-2 text-center transition-colors sm:px-5 sm:pb-7",
+                hack ? "hover:border-accent-button" : "hover:border-brand-navy",
+                FOCUS,
+              )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- static art, sized by the card */}
+              <img src={img} alt="" className="h-[clamp(7.5rem,18vw,15rem)] w-full object-contain mix-blend-multiply" width="620" height="620" />
+              <span className="mt-3 flex min-w-0 flex-col items-center gap-1">
+                <span className={cn("text-balance text-base font-bold sm:text-xl", hack ? "text-accent-ink" : "text-brand-navy")}>{name}</span>
+                <span className="text-balance text-xs leading-snug text-text-secondary sm:text-sm">{copy}</span>
               </span>
-              <span className="text-balance text-[11px] leading-snug text-text-secondary sm:text-sm">{copy}</span>
-            </span>
-            <span aria-hidden className="mt-3 grid size-7 place-items-center rounded-full bg-background-warm text-accent-ink group-hover:bg-brand-navy group-hover:text-white sm:size-8">
-              →
-            </span>
-          </button>
-        ))}
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-2 grid size-7 place-items-center rounded-full sm:size-8",
+                  hack
+                    ? "bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-white"
+                    : "bg-primary-soft text-brand-navy group-hover:bg-brand-navy group-hover:text-white",
+                )}
+              >
+                <Icon name="chevronRight" size={16} color="currentColor" />
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <section aria-labelledby={`${searchId}-heading`} className="mt-7 min-w-0 sm:mt-8">
@@ -105,7 +107,7 @@ export function CreateEntry({
             value={query}
             maxLength={120}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search recipes and Fast Hacks"
+            placeholder="Search existing content"
             className="min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-white py-2.5 pl-10 pr-11 text-sm text-brand-navy outline-none placeholder:text-text-secondary focus:ring-2 focus:ring-focus [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
@@ -122,7 +124,6 @@ export function CreateEntry({
             </button>
           )}
         </div>
-        {!hasQuery && <p className="mt-2 text-xs text-text-secondary">Use an existing published card as a starting point. The original stays exactly as it is.</p>}
         {hasQuery && (
           <>
             <p role="status" className="mb-2 mt-3 text-xs text-text-secondary">
@@ -138,31 +139,36 @@ export function CreateEntry({
                   : ""}
             </p>
             {matches.length > 0 && (
-              <ul aria-label="Matching templates" className="grid max-h-80 min-w-0 gap-2 overflow-y-auto rounded-xl p-0.5 sm:grid-cols-2">
-                {matches.map((result) => (
-                  <li className="min-w-0" key={result.id}>
-                    <button
-                      type="button"
-                      aria-label={`Use ${result.title} as a template`}
-                      onClick={() => ("source" in result ? onTemplate(result.source) : onStarter(result.starter))}
-                      className={cn("flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-brand-navy", FOCUS)}
-                    >
-                      {result.image && (
-                        // eslint-disable-next-line @next/next/no-img-element -- small thumbnail of an arbitrary hosted URL
-                        <img src={result.image} alt="" loading="lazy" width="44" height="44" className="size-11 shrink-0 rounded-lg bg-white object-contain" />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm font-semibold text-brand-navy">{result.title}</span>
-                        <span className="mt-0.5 block break-words text-xs text-text-secondary">
-                          {kindLabel(result.kind)}
-                          {result.location ? ` · ${result.location}` : ""}
-                          {"starter" in result ? " · Quick template" : " · Published"}
+              <ul aria-label="Matching templates" className="flex min-w-0 gap-3 overflow-x-auto pb-3 pt-0.5">
+                {matches.map((result) => {
+                  const subtitle = `${kindLabel(result.kind)}${result.location ? ` · ${result.location}` : ""}${"starter" in result ? " · Quick template" : " · Published"}`;
+                  return (
+                    <li className="w-40 min-w-0 shrink-0 sm:w-48" key={result.id}>
+                      <button
+                        type="button"
+                        aria-label={`Use ${result.title} as a template`}
+                        onClick={() => ("source" in result ? onTemplate(result.source) : onStarter(result.starter))}
+                        className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-[#f7f7f7] text-left hover:border-brand-navy", FOCUS)}
+                      >
+                        <span className="flex aspect-square w-full items-center justify-center">
+                          {result.image && (
+                            // eslint-disable-next-line @next/next/no-img-element -- thumbnail of an arbitrary hosted URL
+                            <img src={result.image} alt="" loading="lazy" width="192" height="192" className="size-full object-contain mix-blend-multiply" />
+                          )}
                         </span>
-                      </span>
-                      <Icon name="chevronRight" size={16} className="shrink-0 text-brand-navy" />
-                    </button>
-                  </li>
-                ))}
+                        <span className="flex min-w-0 items-center gap-1.5 p-2.5">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
+                            <span className="mt-0.5 line-clamp-2 break-words text-xs text-text-secondary" title={subtitle}>
+                              {subtitle}
+                            </span>
+                          </span>
+                          <Icon name="chevronRight" size={14} className="shrink-0 text-brand-navy" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
@@ -170,46 +176,23 @@ export function CreateEntry({
       </section>
 
       <section aria-labelledby="quick-templates-heading" className="mt-7 min-w-0 sm:mt-8">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id="quick-templates-heading" className="text-lg font-bold text-brand-navy sm:text-xl">
-            Quick templates
-          </h2>
-          <div className="flex gap-1.5">
-            <button type="button" aria-label="Previous template" onClick={() => step(-1)} className={CONTROL}>
-              <Icon name="chevronLeft" size={16} />
-            </button>
-            <button type="button" aria-label="Next template" onClick={() => step(1)} className={CONTROL}>
-              <Icon name="chevronRight" size={16} />
-            </button>
-          </div>
-        </div>
-        <div
-          ref={rail}
-          data-testid="quick-templates-rail"
-          className="flex min-w-0 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain rounded-xl pb-2 [scrollbar-width:none] sm:gap-3 [&::-webkit-scrollbar]:hidden"
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-              e.preventDefault();
-              step(e.key === "ArrowLeft" ? -1 : 1);
-            }
-          }}
-        >
+        <h2 id="quick-templates-heading" className="mb-3 text-lg font-bold text-brand-navy sm:text-xl">
+          Quick templates
+        </h2>
+        <div data-testid="quick-templates-rail" className="flex min-w-0 flex-wrap gap-2">
           {STARTERS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => onStarter(t)}
+              title={`${t.title} · ${t.chain || "Home Recipe"}`}
               className={cn(
-                "flex w-[calc((100%-.625rem)/2)] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border-default bg-white p-2 text-left transition-colors hover:border-brand-navy sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-2.25rem)/4)]",
+                "inline-flex min-h-11 items-center gap-2 rounded-full border border-border-default bg-white px-3 py-2 text-xs font-semibold text-brand-navy transition-colors hover:border-accent-button hover:bg-accent-soft sm:text-sm",
                 FOCUS,
               )}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-              <img src={t.img} alt="" loading="lazy" width="640" height="640" className="h-24 w-full object-contain sm:h-28" />
-              <span className="min-w-0 px-1 pb-1 pt-2">
-                <span className="block break-words text-xs font-semibold leading-snug text-brand-navy sm:text-sm">{t.title}</span>
-                <span className="mt-0.5 block text-[11px] font-medium text-text-secondary">{t.chain || "Home Recipe"}</span>
-              </span>
+              <Icon name={t.chain ? "restaurant" : "chefHat"} size={16} />
+              {t.title}
             </button>
           ))}
         </div>

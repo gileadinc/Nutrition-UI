@@ -11,6 +11,12 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const desktop = vi.hoisted(() => ({ value: true }));
+vi.mock("@/lib/hooks", async (actual) => ({
+  ...(await actual<typeof import("@/lib/hooks")>()),
+  useIsDesktop: () => desktop.value,
+}));
+
 const HACK: FastHack = {
   id: "bowl",
   title: "Burrito Bowl with extra chicken",
@@ -39,15 +45,25 @@ describe("HackDetailScreen: How it compares", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     resetCache();
+    desktop.value = true;
+  });
+
+  it("shows the phone's two comparison cards", async () => {
+    desktop.value = false;
+    await show(HACK);
+
+    expect(screen.getByTestId("compare-headline")).toHaveTextContent("255kcal fewer");
+    expect(screen.getByTestId("compare-usual")).toHaveTextContent("800kcal");
+    expect(screen.getByTestId("compare-yours")).toHaveTextContent("545kcal");
   });
 
   it("compares the hack with the usual order", async () => {
     await show(HACK);
 
-    const card = screen.getByRole("heading", { name: "How it compares" }).closest("section")!;
+    const card = screen.getByRole("heading", { name: "How It Compares" }).closest("section")!;
     const [yours, usual] = within(card).getAllByRole("listitem");
     expect(yours).toHaveTextContent("545 kcal");
-    expect(usual).toHaveTextContent("The usual");
+    expect(usual).toHaveTextContent("The Usual");
     expect(usual).toHaveTextContent("Original Chicken Burrito Bowl");
     expect(usual).toHaveTextContent("800 kcal");
     expect(usual).toHaveTextContent("50 g");
@@ -58,6 +74,6 @@ describe("HackDetailScreen: How it compares", () => {
   it("leaves the comparison out when the usual order is not known", async () => {
     await show({ ...HACK, comparisonName: null, comparisonCalories: null, comparisonProtein: null });
 
-    expect(screen.queryByRole("heading", { name: "How it compares" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "How It Compares" })).not.toBeInTheDocument();
   });
 });

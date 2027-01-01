@@ -97,6 +97,13 @@ function recipeReviewLook(n: AppNotification): Pick<NotificationVM, "icon" | "ic
   };
 }
 
+/** A reminder the person set in this browser: it opens the matching log. */
+function customReminderLook(n: AppNotification): Pick<NotificationVM, "icon" | "iconSurface" | "iconColor" | "to"> | null {
+  if (n.type !== "custom_reminder") return null;
+  const { to } = n.data as { to: string };
+  return { ...look(n.title), to };
+}
+
 export function toNotificationVM(n: AppNotification): NotificationVM {
   return {
     id: n.id,
@@ -105,7 +112,7 @@ export function toNotificationVM(n: AppNotification): NotificationVM {
     read: n.read,
     time: ago(n.createdAt),
     group: sameDay(n.createdAt) ? "Today" : "Earlier",
-    ...(recipeReviewLook(n) ?? look(`${n.title} ${n.body ?? ""}`)),
+    ...(recipeReviewLook(n) ?? customReminderLook(n) ?? look(`${n.title} ${n.body ?? ""}`)),
   };
 }
 
@@ -197,10 +204,194 @@ function Row({
   );
 }
 
+const ACTION_LABELS: [prefix: string, label: string][] = [
+  ["/track/water", "Log water"],
+  ["/track/medication", "View schedule"],
+  ["/track/log-meal", "Log a meal"],
+  ["/track/log-activity", "Log activity"],
+  ["/track/activity", "Log activity"],
+  ["/track/insights", "View insights"],
+  ["/track", "Open Track"],
+  ["/recipes", "View recipe"],
+];
+
+/** The page's card (forkthis-web `NotificationCenter`): status, message, then its actions. */
+function Card({
+  item,
+  onOpen,
+  onMarkRead,
+  onDismiss,
+}: {
+  item: NotificationVM;
+  onOpen?: () => void;
+  onMarkRead: () => void;
+  onDismiss: () => void;
+}) {
+  const unread = !item.read;
+  const action = ACTION_LABELS.find(([p]) => item.to.startsWith(p))?.[1] ?? "Open";
+  const quiet =
+    "min-h-11 rounded-full px-2 text-xs type-button-secondary text-text-secondary hover:bg-navy-soft hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-focus";
+  return (
+    <li
+      data-slot="notification-row"
+      className="min-w-0 rounded-2xl border border-border-default bg-white p-3.5"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+          style={{ backgroundColor: item.iconSurface }}
+        >
+          <Icon name={item.icon} size={20} color={item.iconColor} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className={cn(
+                "rounded-full px-2 py-1 text-[0.6875rem] type-button-secondary leading-4",
+                unread ? "bg-accent-soft text-accent-ink" : "bg-navy-50 text-brand-navy",
+              )}
+            >
+              {unread ? "Action Needed" : "Update"}
+            </span>
+            {unread && (
+              <span className="inline-flex items-center gap-1 text-[0.6875rem] type-item-title text-brand-navy">
+                <span aria-hidden className="size-1.5 rounded-full bg-brand-navy" />
+                Unread
+              </span>
+            )}
+          </div>
+          <p className="break-words text-sm type-section-title leading-5 text-brand-navy">
+            {item.title}
+          </p>
+          {item.body && (
+            <p className="mt-1 break-words text-[0.8125rem] leading-5 text-text-secondary">
+              {item.body}
+            </p>
+          )}
+          <p className="mt-1.5 text-xs type-meta text-text-secondary">
+            {item.time}
+            {!unread && " · Read"}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-border-divider pt-2">
+        <Link
+          to={item.to}
+          onClick={onOpen}
+          aria-label={`${action}: ${item.title}`}
+          className={cn(
+            "mr-auto inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-full px-3 text-xs type-button focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+            unread ? "bg-brand-navy text-white" : "text-brand-navy hover:bg-navy-soft",
+          )}
+        >
+          {action}
+          <Icon name="chevronRight" size={15} className="shrink-0" color="currentColor" />
+        </Link>
+        {unread && (
+          <button
+            type="button"
+            onClick={onMarkRead}
+            aria-label={`Mark “${item.title}” as read`}
+            className={quiet}
+          >
+            Mark read
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={`Dismiss “${item.title}”`}
+          className={quiet}
+        >
+          Dismiss
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** The notifications page: unread first, then updates, as cards. */
+function Inbox({
+  items,
+  filter,
+  total,
+  onOpen,
+  onMarkRead,
+  onDismiss,
+}: {
+  items: NotificationVM[];
+  filter: string;
+  total: number;
+  onOpen?: (id: string) => void;
+  onMarkRead: (id: string) => void;
+  onDismiss: (id: string) => void;
+}) {
+  const groups = [
+    { title: "Needs Your Attention", rows: items.filter((i) => !i.read) },
+    { title: "Tracking Updates", rows: items.filter((i) => i.read) },
+  ].filter((g) => g.rows.length);
+  return (
+    <div className="min-w-0 space-y-5 px-3 pb-4 pt-4 sm:px-4">
+      <h3 className="eyebrow text-xs text-text-secondary">Today</h3>
+      {groups.length === 0 ? (
+        <div className="flex flex-col items-center rounded-2xl border border-border-divider bg-white px-4 py-8 text-center">
+          <span
+            aria-hidden
+            className="flex size-12 items-center justify-center rounded-2xl bg-metric-teal-soft"
+          >
+            <Icon name="checkCircle" size={24} color="var(--color-metric-teal)" />
+          </span>
+          <p className="mt-3 text-sm type-section-title text-brand-navy">
+            {filter === "action" && total
+              ? "Nothing needs your attention."
+              : filter === "updates" && total
+                ? "No tracking updates yet."
+                : "You’re all caught up."}
+          </p>
+          <p className="mt-1 max-w-xs text-xs leading-5 text-text-secondary">
+            When reminders are due or you record progress toward a goal, updates appear here.
+          </p>
+          {total === 0 && (
+            <Link
+              to="/you/reminders"
+              className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-default px-4 text-xs type-button text-brand-navy focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              Manage reminders <Icon name="chevronRight" size={14} />
+            </Link>
+          )}
+        </div>
+      ) : (
+        groups.map((g) => (
+          <section key={g.title} aria-label={g.title} className="space-y-2.5">
+            <h4 className="text-sm type-section-title text-brand-navy">
+              {g.title} <span className="type-meta text-text-secondary">({g.rows.length})</span>
+            </h4>
+            <ul className="space-y-2.5">
+              {g.rows.map((r) => (
+                <Card
+                  key={r.id}
+                  item={r}
+                  onOpen={() => onOpen?.(r.id)}
+                  onMarkRead={() => onMarkRead(r.id)}
+                  onDismiss={() => onDismiss(r.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
 /** Notifications grouped under Today / Earlier. Used by the navbar popover (compact) and the page. */
 export function NotificationList({
   items,
   compact = false,
+  variant = "list",
+  filter = "all",
+  total = 0,
   emptyBody = "Reminders you turn on will show up here.",
   onOpen,
   onMarkRead,
@@ -208,11 +399,26 @@ export function NotificationList({
 }: {
   items: NotificationVM[];
   compact?: boolean;
+  /** "inbox" is the notifications page. */
+  variant?: "list" | "inbox";
+  filter?: string;
+  total?: number;
   emptyBody?: string;
   onOpen?: (id: string) => void;
   onMarkRead: (id: string) => void;
   onDismiss: (id: string) => void;
 }) {
+  if (variant === "inbox")
+    return (
+      <Inbox
+        items={items}
+        filter={filter}
+        total={total}
+        onOpen={onOpen}
+        onMarkRead={onMarkRead}
+        onDismiss={onDismiss}
+      />
+    );
   if (items.length === 0)
     return (
       <div

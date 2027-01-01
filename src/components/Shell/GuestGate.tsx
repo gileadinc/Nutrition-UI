@@ -1,21 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppImage } from "@/components/AppImage";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/Icon";
-import { SecondaryButton } from "@/components/Button";
+import { Icon, type IconName } from "@/components/Icon";
+import { PrimaryButton } from "@/components/Button";
 import { useIsDesktop } from "@/lib/hooks";
 import { useLocation, useNavigate } from "@/lib/nav";
 import { GuestGateContext } from "@/lib/store/gate";
-import { ICON_WELL } from "@/components/styles";
-import { GUEST_GATE, fill } from "@/content";
+import { Logo } from "./Logo";
 
-const PERKS = GUEST_GATE.perks;
+const TRUST_SIGNALS: { icon: IconName; label: string }[] = [
+  { icon: "shield", label: "Secure" },
+  { icon: "lock", label: "No credit card" },
+  { icon: "tick", label: "2 min setup" },
+];
+
+const BENEFITS: { icon: IconName; title: string; body: string }[] = [
+  { icon: "forkSpoon", title: "Track every meal", body: "Log your calories and macros throughout the day." },
+  { icon: "bookmark", title: "Save what you love", body: "Keep favorite recipes and hacks in one place." },
+  { icon: "target", title: "Picks made for you", body: "Recommendations that fit your goals." },
+];
+
+/** `--i` feeds the stagger in gate.css. */
+const row = (i: number): CSSProperties => ({ "--i": i }) as CSSProperties;
 
 /**
- * "This needs an account" dialog (bottom sheet on mobile). Rendered by <GuestGateProvider> and by
- * the `/guest` screen (pass `feature` from `?feature=`).
+ * "This needs an account" dialog (forkthis-web `GuestFeatureGate`; a bottom sheet on a phone).
+ * Rendered by <GuestGateProvider> and by the `/guest` screen (pass `feature` from `?feature=`).
  */
 export function GuestFeatureGate({
   feature,
@@ -30,10 +41,15 @@ export function GuestFeatureGate({
   const navigate = useNavigate();
   const desktop = useIsDesktop();
   const query = next ? `?next=${encodeURIComponent(next)}` : "";
+  const title = !feature
+    ? "This feature needs an account."
+    : feature === "Tracking"
+      ? "Tracking needs an account"
+      : `${feature} needs an account.`;
   return (
     <div
       className={cn(
-        "fixed inset-0 z-[60] flex bg-black/55",
+        "gate-scrim fixed inset-0 z-[60] flex overflow-hidden overscroll-contain bg-black/55",
         desktop ? "items-center justify-center p-6" : "items-end",
       )}
     >
@@ -44,84 +60,75 @@ export function GuestFeatureGate({
         className={cn(
           "w-full overflow-y-auto overflow-x-hidden bg-white",
           desktop
-            ? "max-h-[calc(100dvh-3rem)] max-w-md rounded-3xl"
-            : "max-h-[94dvh] rounded-t-[32px]",
+            ? "gate-dialog max-h-[calc(100dvh-3rem)] max-w-md rounded-3xl"
+            : "gate-sheet max-h-[94dvh] rounded-t-[28px]",
         )}
         style={{ boxShadow: "var(--shadow-raised)" }}
       >
-        <div className="relative overflow-hidden bg-teal-100 px-6 pt-3">
-          <AppImage
-            src="/design/gate-banner-bg.svg"
-            alt=""
-            className="pointer-events-none absolute inset-0 size-full"
-          />
-          {!desktop && <div className="relative mx-auto h-1 w-10 rounded-2xl bg-navy-200" />}
-          <AppImage
-            src="/design/gate-illustration.svg"
-            alt=""
-            className="relative mx-auto mt-2 block h-44 w-auto"
-          />
-        </div>
-        <div className="px-6 pb-6 pt-5 text-center">
+        <div className="px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 text-center">
+          <Logo size="lg" decorative stacked className="[&_img]:h-[81px]" />
           <h1
-            className="text-[26px] type-display text-text-primary"
-            style={{ letterSpacing: "-1.26px", lineHeight: "32px" }}
+            className="gate-rise mt-2 text-2xl type-display leading-[30px] tracking-[-1px] text-text-primary"
+            style={row(0)}
           >
-            {feature ? fill(GUEST_GATE.title.withFeature, { feature }) : GUEST_GATE.title.generic}
+            {title}
           </h1>
-          <p className="mt-2 text-[15px] text-text-secondary">{GUEST_GATE.subtitle}</p>
-          <ul className="mt-5 flex flex-col gap-3 text-left">
-            {GUEST_GATE.features.map((f) => (
-              <li key={f.title} className="flex items-center gap-3">
-                <span
-                  className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-full",
-                    ICON_WELL,
-                  )}
-                >
-                  <Icon name={f.icon} size={20} color="var(--color-icon-well-ink)" />
+          <p
+            className="gate-rise mt-2 text-sm leading-[calc(20/15)] type-body text-text-secondary"
+            style={row(1)}
+          >
+            Free, and it takes about a minute.
+          </p>
+          <ul className="mt-[22px] flex flex-col gap-3 text-left">
+            {BENEFITS.map((b, i) => (
+              <li key={b.title} className="gate-rise flex items-center gap-3" style={row(i + 2)}>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-warm-gray">
+                  <Icon name={b.icon} size={20} color="var(--color-primary)" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] type-item-title text-text-primary">
-                    {f.title}
+                  <span className="block text-sm type-item-title text-text-primary">{b.title}</span>
+                  <span className="block text-[0.8125rem] type-meta leading-[17px] text-text-secondary">
+                    {b.body}
                   </span>
-                  <span className="block text-[13px] type-meta text-text-secondary">{f.body}</span>
                 </span>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => navigate(`/signup${query}`)}
-            className="relative mt-6 flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-primary text-base type-button text-white transition-[background-color,transform] hover:bg-primary-hover active:scale-[0.98]"
-            style={{ letterSpacing: "-0.48px" }}
-          >
-            <span className="relative">{GUEST_GATE.fallbackCta}</span>
-            <span aria-hidden className="relative flex">
-              <Icon name="chevronRight" size={20} color="currentColor" />
-            </span>
-          </button>
-          <div className="mt-3">
-            <SecondaryButton
-              label={GUEST_GATE.dismiss}
-              onPress={() => (onDismiss ? onDismiss() : navigate("/home", { replace: true }))}
+          <div className="gate-rise mt-3" style={row(5)}>
+            <button
+              type="button"
+              onClick={() => (onDismiss ? onDismiss() : navigate("/home", { replace: true }))}
+              className="mx-auto flex min-h-12 items-center px-3 text-[0.9375rem] type-button tracking-[-0.2px] text-text-primary"
+            >
+              Continue browsing
+            </button>
+            <PrimaryButton
+              label="Create free account"
+              onPress={() => navigate(`/signup${query}`)}
+              className="mt-2 h-[54px]"
             />
           </div>
-          <p className="mt-3 text-[13px] text-text-secondary">
-            {GUEST_GATE.alreadyHave}{" "}
+          <p
+            className="gate-rise mt-1 flex flex-wrap items-center justify-center text-[0.8125rem] type-body text-text-secondary"
+            style={row(6)}
+          >
+            Already have an account?
             <button
               type="button"
               onClick={() => navigate(`/signin${query}`)}
-              className="tap-44 relative type-button text-primary underline underline-offset-2"
+              className="flex min-h-12 items-center px-3 text-sm type-button text-text-primary"
             >
-              {GUEST_GATE.logIn}
+              Log in
             </button>
           </p>
-          <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2">
-            {PERKS.map((p) => (
-              <li key={p.label} className="flex items-center gap-1.5">
-                <Icon name={p.icon} size={16} color="var(--color-brand-navy)" />
-                <span className="text-[13px] type-meta text-text-secondary">{p.label}</span>
+          <ul
+            className="gate-rise mt-[18px] flex flex-wrap justify-center gap-x-5 gap-y-2.5"
+            style={row(7)}
+          >
+            {TRUST_SIGNALS.map((t) => (
+              <li key={t.label} className="flex items-center gap-1">
+                <Icon name={t.icon} size={18} color="var(--color-accent-ink)" />
+                <span className="text-xs type-item-title text-text-secondary">{t.label}</span>
               </li>
             ))}
           </ul>

@@ -8,6 +8,7 @@ import { LEGAL_LABEL, LEGAL_ORDER, LEGAL_PATHS } from "@/components/LegalDialog/
 import { Brand } from "./Brand";
 import { BetaSignupButton } from "./BetaSignup";
 import { ContactForm } from "./ContactForm";
+import { KeyboardScroller } from "./KeyboardScroller";
 import { LandingHeader } from "./LandingHeader";
 import { TrackingSection } from "./TrackingSection";
 
@@ -218,10 +219,13 @@ function Features() {
           <span className="hidden md:inline">and</span> help shape what comes next.
         </p>
       </div>
-      <div className="-mx-6 mt-8 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto">
+      <KeyboardScroller
+        label="Features: swipe or use the arrow keys to see Cook, Hack and Log"
+        className="-mx-6 mt-8 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto"
+      >
         <FeatureCard
           lead="Cook"
-          leadClass="text-[#f26a1b]"
+          leadClass="text-[#c74e00]"
           body="From meal prep to family dinners, find low calorie, high protein recipes that work for your real life."
         >
           <CardPhoto src={`${IMG}/card-cook.webp`} />
@@ -241,7 +245,7 @@ function Features() {
         >
           <CardPhoto src={`${IMG}/card-log.webp`} fit="cover" className="scale-[1.08] object-[0%_53%]" />
         </FeatureCard>
-      </div>
+      </KeyboardScroller>
     </section>
   );
 }
@@ -353,7 +357,7 @@ function RecipesAndHacks() {
           <ol className="divide-y divide-border-divider text-[12.5px] type-meta text-text-primary md:text-base">
             {HACKS.map((hack, i) => (
               <li key={hack} className="flex items-center gap-2.5 py-2.5 md:gap-3 md:py-3">
-                <span className="text-[22px] font-light text-accent md:text-2xl">
+                <span className="text-[22px] font-light text-accent-ink md:text-2xl">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 {hack}
@@ -363,7 +367,7 @@ function RecipesAndHacks() {
           <a
             href="#contact"
             data-track="try_hacks_beta"
-            className={cn(CTA, "mt-5 h-[52px] bg-[#ff6200] text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold")}
+            className={cn(CTA, "mt-5 h-[52px] bg-[#c74e00] text-[11px] font-normal text-white hover:opacity-90 md:mt-5 md:h-16 md:text-base md:font-semibold")}
           >
             Try hacks in beta <span aria-hidden>↗</span>
           </a>
@@ -411,12 +415,12 @@ function RecipesAndHacks() {
             <ol className="max-w-md divide-y divide-border-divider text-sm type-meta text-text-primary">
               {HACKS.map((hack, i) => (
                 <li key={hack} className="flex items-center gap-3 py-2.5">
-                  <span className="text-xl font-light text-accent">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-xl font-light text-accent-ink">{String(i + 1).padStart(2, "0")}</span>
                   {hack}
                 </li>
               ))}
             </ol>
-            <a href="#contact" data-track="try_hacks_beta" className={cn(CTA, BETA_CTA, "bg-[#ff6200] text-white hover:opacity-90")}>
+            <a href="#contact" data-track="try_hacks_beta" className={cn(CTA, BETA_CTA, "bg-[#c74e00] text-white hover:opacity-90")}>
               Try hacks in beta <span aria-hidden className="hidden md:inline">↗</span>
             </a>
           </div>
@@ -429,7 +433,7 @@ function RecipesAndHacks() {
 function Eyebrow({ n, label, lineFirst }: { n: string; label: string; lineFirst?: boolean }) {
   return (
     <p className="mb-5 flex items-center gap-3 text-xs uppercase tracking-[0.18em] text-text-secondary md:mb-8">
-      <span className="text-accent">{n}</span>
+      <span className="text-accent-ink">{n}</span>
       {lineFirst && <span aria-hidden className="h-px w-12 bg-border-default" />}
       <span>{label}</span>
       {!lineFirst && (

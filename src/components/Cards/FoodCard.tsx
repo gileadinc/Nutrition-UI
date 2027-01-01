@@ -66,9 +66,7 @@ export function FoodCard({
   if (layout === "discover") {
     // Every named restaurant gets a tile: its logo, or its first letter when we have no logo.
     const logoFor = brandName?.trim() ? brandName : undefined;
-    // Shipped plate cut-outs sit inset on white; remote photos fill the frame.
     const photo = image || fallbackFoodImage(title);
-    const cutout = photo.startsWith("/img/");
     return (
       <ProductCard className="h-full w-full">
         <Link
@@ -77,8 +75,6 @@ export function FoodCard({
         >
           <ProductCardImage
             src={photo}
-            fit={cutout ? "contain" : "cover"}
-            imageClassName={cutout ? "h-[94%] w-[94%]" : undefined}
             sizes="(min-width: 1280px) 22rem, (min-width: 768px) 20rem, 252px"
             className="aspect-[4/3]"
           >
@@ -141,10 +137,12 @@ export function FoodCard({
   }
   return (
     <ProductCard
+      foodSurface
       className={cn(
         layout === "rail" &&
           "h-[314px] w-[252px] shrink-0 [--image-h:214px] md:h-auto md:w-auto md:[--image-h:224px]",
-        layout === "grid" && "h-full w-full [--image-h:188px]",
+        // 4:3 photo at any card width: `cqw` is measured against the card itself.
+        layout === "grid" && "h-full w-full [--image-h:75cqw] [container-type:inline-size]",
         layout === "compact" && "h-[248px] w-full [--image-h:168px]",
       )}
     >
@@ -156,6 +154,7 @@ export function FoodCard({
           src={image || fallbackFoodImage(title)}
           sizes="(min-width: 1280px) 22rem, (min-width: 768px) 20rem, 252px"
           className="h-[var(--image-h)]"
+          fade
         >
           {leadingBadge && (
             <ProductCardBadge className="border border-text-primary/[0.08] bg-white text-text-primary">
@@ -168,9 +167,12 @@ export function FoodCard({
             </ProductCardBadge>
           )}
         </ProductCardImage>
-        <ProductCardContent className="border-t border-border-default/70 px-[14px] pb-[10px] pt-[11px]">
+        <ProductCardContent foodSurface className="px-[14px] pb-[10px] pt-[11px]">
           <ProductCardTitle
-            className={cn("text-[15px] leading-[1.1] tracking-[-0.675px]", onSave && "pr-7")}
+            className={cn(
+              "food-card-title type-display text-[1.0625rem] leading-[1.1] tracking-[-0.45px]",
+              onSave && "pr-7",
+            )}
           >
             {title}
           </ProductCardTitle>
@@ -184,13 +186,13 @@ export function FoodCard({
               {LIMITED_NOTE}
             </ProductCardSubtitle>
           )}
-          <div className="mt-auto flex items-center pt-2">
+          <div className="mt-1.5 flex items-center">
             {brand && (
               <span className="mr-[7px]">
                 <BrandMark restaurant={brand} initialFallback />
               </span>
             )}
-            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.5175px]">
+            <ProductCardMetric className="flex-1 text-[12px] leading-[1.1] tracking-[-0.2px] text-text-secondary tabular-nums">
               {meta}
             </ProductCardMetric>
             {pill && (

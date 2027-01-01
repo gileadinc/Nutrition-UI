@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@/lib/nav";
 import { meloActions, useMelo } from "@/lib/melo";
 import { MeloChat } from "./Chat";
-import { MeloHeader, MeloIconButton, VoiceSettings } from "./Header";
+import { MeloHeader, MeloIconButton } from "./Header";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
@@ -84,7 +84,6 @@ export function MeloPanel({ pathname }: { pathname: string }) {
           className="border-b border-border-divider py-2 pl-4 pr-2.5"
           actions={
             <>
-              <VoiceSettings />
               {hasTurns && (
                 <MeloIconButton
                   label="New chat"

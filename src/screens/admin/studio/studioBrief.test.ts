@@ -8,16 +8,17 @@ describe("Image Studio brief", () => {
     expect(result.brief).toMatchObject({ cameraAngle: "overhead_90deg", vessel: "plain_dishware", background: "#FFFFFF" });
     const prompts = Array.from({ length: 4 }, (_, option) => compileStudioPrompt(result.brief, option));
     expect(new Set(prompts).size).toBe(4);
-    for (const prompt of prompts) expect(prompt).toMatch(/90° directly overhead.+no props/i);
+    for (const prompt of prompts) expect(prompt).toMatch(/exactly 90 degrees[\s\S]+extra props/i);
     expect(prompts[0]).toContain("lentils, tomatoes and carrots");
   });
 
-  it("uses eye level and unbranded packaging for a named Fast Hack", () => {
+  it("uses eye level and blank packaging for a named Fast Hack", () => {
     const result = resolveBrief({ kind: "fast_hack", restaurant: "Chick-fil-A", text: "Crispy Chicken Sandwich — lettuce, pickles; omit sauce" });
     if (!("brief" in result)) throw new Error(result.question);
     expect(result.brief.cameraAngle).toBe("eye_level_0deg");
     expect(result.brief.restaurant).toBe("Chick-fil-A");
-    expect(compileStudioPrompt(result.brief)).toMatch(/inside plain, clear, unbranded food packaging/);
+    expect(compileStudioPrompt(result.brief)).toMatch(/Straight-on horizontal side view[\s\S]+/);
+    expect(compileStudioPrompt(result.brief)).toContain("It is completely blank: no logo, brand name");
     expect(compileStudioPrompt(result.brief)).toContain("omit sauce");
   });
 

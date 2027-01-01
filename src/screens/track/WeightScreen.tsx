@@ -93,12 +93,12 @@ function WeightForm() {
   const recent = readings.slice(0, 7);
   return (
     <TrackLogLayout
-      title="Weigh-in"
+      title="Weigh-In"
       subtitle="One reading a day is plenty."
       asideLabel="Recent readings"
       aside={
         <TodayPanel
-          title="Recent readings"
+          title="Recent Readings"
           empty="No readings yet."
           rows={recent.map((r, i) => {
             const prev = readings[i + 1];

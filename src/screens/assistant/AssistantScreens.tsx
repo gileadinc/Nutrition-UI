@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/Icon";
 import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { AssistantMark } from "@/components/Melo/AssistantMark";
 import {
   MeloAnswer,
   MeloChat,
@@ -12,7 +13,6 @@ import {
   MeloIconButton,
   TypingIndicator,
   UserBubble,
-  VoiceSettings,
 } from "@/components/Melo";
 import { Link, useBack, useNavigate, useParams, useSearchParams } from "@/lib/nav";
 import { MELO_COPY } from "@/content";
@@ -20,12 +20,15 @@ import { answer, meloActions, useMelo, useMeloContext, type MeloTurn } from "@/l
 
 const SUBTITLE = MELO_COPY.subtitle;
 
-function NewChatButton({ onClick }: { onClick: () => void }) {
+function NewChatButton({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary pl-3.5 pr-4 text-[13px] type-button text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className={cn(
+        "flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm type-button text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        className,
+      )}
     >
       <Icon name="pencilEdit" size={16} color="currentColor" />
       New chat
@@ -36,7 +39,7 @@ function NewChatButton({ onClick }: { onClick: () => void }) {
 function Narrow({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-full w-full">
-      <div className="page-settle mx-auto w-full max-w-2xl px-4 py-4 md:px-8 md:py-8">
+      <div className="page-settle mx-auto w-full max-w-4xl px-4 pb-6 pt-5 md:px-8 md:py-8">
         {children}
       </div>
     </div>
@@ -51,6 +54,8 @@ export function AssistantScreen() {
   const [params, setParams] = useSearchParams();
   const ctx = useMeloContext();
   const activeId = useMelo((s) => s.activeId);
+  const history = useMelo((s) => s.history);
+  const active = history.find((c) => c.id === activeId);
   const handled = useRef(false);
   const context = params.get("context")?.trim() ?? "";
 
@@ -71,29 +76,35 @@ export function AssistantScreen() {
   }, [context, ready, waited, ctx, setParams]);
 
   return (
-    <div className="page-settle flex h-[calc(100dvh-76px)] w-full gap-4 md:h-[calc(100dvh-108px)] md:p-4 lg:p-5">
+    <div className="page-settle flex h-[calc(100dvh-4rem)] w-full min-w-0 bg-white md:h-[calc(100dvh-85px)]">
       <aside
         aria-label="Conversations"
-        className="hidden w-72 shrink-0 flex-col gap-3 overflow-y-auto pr-3 lg:flex xl:w-80"
+        className="hidden w-72 min-w-0 shrink-0 flex-col border-r border-border-divider bg-brand-warm-gray/65 xl:flex 2xl:w-80"
       >
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <h2 className="text-[15px] type-section-title text-text-primary">Chats</h2>
-          <NewChatButton onClick={() => meloActions.newChat()} />
+        <div className="shrink-0 space-y-4 px-5 pb-4 pt-6">
+          <div>
+            <h2 className="text-lg type-section-title tracking-tight text-brand-navy">Conversations</h2>
+            <p className="mt-1 text-[0.8125rem] type-meta text-text-secondary">
+              {history.length} {history.length === 1 ? "chat" : "chats"}
+            </p>
+          </div>
+          <NewChatButton onClick={() => meloActions.newChat()} className="w-full justify-center rounded-field" />
         </div>
-        <MeloChatList dense onOpen={(id) => meloActions.reopen(id)} />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5">
+          <MeloChatList dense onOpen={(id) => meloActions.reopen(id)} />
+        </div>
       </aside>
       <section
         aria-label="Chat with ForkThis!"
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-white md:panel md:overflow-hidden"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         <MeloHeader
           title="ForkThis!"
-          subtitle={SUBTITLE}
+          subtitle={active ? active.title : SUBTITLE}
           onBack={back}
-          className="border-b border-border-divider px-3 py-2 md:px-5 md:py-3 md:[&>button:first-child]:hidden"
+          className="shrink-0 border-b border-border-divider bg-white px-4 py-3 md:px-8 md:py-4 md:[&>button:first-child]:hidden"
           actions={
             <>
-              <VoiceSettings />
               <MeloIconButton
                 label="History"
                 icon="history"
@@ -164,9 +175,7 @@ function HistoryBase({ search }: { search: boolean }) {
           to={`/assistant?context=${encodeURIComponent(term)}`}
           className="mt-5 flex min-h-12 items-center gap-3 rounded-[14px] border border-border-default bg-white p-3 transition-colors hover:border-text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-icon-well">
-            <Icon name="sparkles" size={17} color="var(--color-icon-well-ink)" />
-          </span>
+          <AssistantMark size={36} />
           <span className="min-w-0 flex-1 truncate text-[14px] type-button text-primary">
             Ask ForkThis! about “{term}”
           </span>

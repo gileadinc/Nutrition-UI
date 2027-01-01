@@ -149,75 +149,104 @@ export function BulkRunnerView({ open, onClose }: { open: boolean; onClose: () =
   }
 
   const reviewRow = rows.find((r) => r.id === reviewing && r.result);
+  const stage = rows.length === 0 ? 0 : rows.some((r) => r.status === "done") ? 2 : 1;
 
   if (!open) return null;
 
   return (
     <>
-      <StudioModal title="Bulk upload" icon="cloudUpload" size="xl" onClose={onClose} initialFocus="#bulk-browse">
+      <StudioModal title="Bulk upload" icon="csvFile" size="xl" className="sm:max-w-5xl" onClose={onClose} initialFocus="#bulk-browse">
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-default pb-4">
-            <div>
-              <h3 className="text-lg font-bold text-brand-navy">Bulk upload and menu reading</h3>
-              <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">
-                Add a menu CSV, or a PDF or photo of a menu. Check what was found, generate photos for the dishes that are ready, then open each one in the Image Studio to check and approve it.
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" icon="copy" onClick={downloadSample}>
-              Sample CSV
-            </Button>
+          <div>
+            <h3 className="text-xl font-bold text-brand-navy">Turn a menu into dish photos</h3>
+            <p className="mt-2 text-sm text-text-secondary">
+              Import a menu, check each dish, then generate photos and save the cards you want to keep.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span id="bulk-kind-label" className="text-xs font-semibold text-text-primary">
-              Rows without a type are
-            </span>
-            <div role="group" aria-labelledby="bulk-kind-label" className="inline-flex rounded-full bg-[var(--admin-icon-well)] p-1">
-              {(["fast_hack", "recipe"] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={kind === k}
-                  disabled={!!reading || running}
-                  onClick={() => setKind(k)}
-                  className={cn("rounded-full px-3 py-1 text-xs font-semibold", kind === k ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "text-brand-navy")}
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {["Choose file", "Check dishes", "Preview & save"].map((label, i) => (
+              <li
+                key={label}
+                aria-current={i === stage ? "step" : undefined}
+                className={cn(
+                  "flex min-h-[50px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold text-brand-navy",
+                  i === stage ? "border-[var(--admin-indicator)] bg-accent-soft" : "border-border-default bg-white",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-6 place-items-center rounded-full text-[11px]",
+                    i === stage ? "bg-accent-button text-white" : "bg-[var(--admin-icon-well)]",
+                  )}
                 >
-                  {k === "fast_hack" ? "Fast Hacks" : "Recipes"}
-                </button>
-              ))}
-            </div>
-          </div>
+                  {i + 1}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
 
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDrag(true);
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDrag(false);
-              void take(e.dataTransfer.files?.[0]);
-            }}
-            className={cn(
-              "flex items-center gap-4 rounded-2xl border-2 border-dashed px-5 py-4 transition-colors",
-              rows.length ? "justify-between" : "flex-col py-9 text-center",
-              drag ? "border-focus bg-navy-soft" : "border-border-default bg-[var(--color-background-warm)]/60",
-            )}
-          >
-            <div className={cn("flex items-center gap-3", !rows.length && "flex-col")}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-border-default bg-white text-accent-ink">
-                <Icon name="cloudUpload" size={20} />
+          <div className="rounded-2xl border border-border-default bg-white p-4">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDrag(true);
+              }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDrag(false);
+                void take(e.dataTransfer.files?.[0]);
+              }}
+              className={cn(
+                "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-5 text-center transition-colors",
+                rows.length ? "py-5" : "py-8",
+                drag ? "border-focus bg-navy-soft" : "border-border-default bg-[var(--admin-icon-well)]/60",
+              )}
+            >
+              <span className="grid size-14 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                <Icon name="cloudUpload" size={26} />
               </span>
-              <div className={rows.length ? "text-left" : "text-center"}>
-                <p className="text-sm font-semibold text-text-primary">{file ? `${file.name} · ${rows.length} item${rows.length === 1 ? "" : "s"}` : "Drop a menu CSV, PDF or photo here"}</p>
-                <p className="text-[11px] text-text-secondary">CSV, PDF, PNG or JPG, up to 25 MB and {MAX_ROWS} dishes. PDFs and photos are read in your browser, with text recognition for scans.</p>
+              <div>
+                <p className="text-base font-semibold text-brand-navy">{file ? `${file.name} · ${rows.length} item${rows.length === 1 ? "" : "s"}` : "Drop a menu here"}</p>
+                <p className="mt-1 text-xs text-text-secondary">CSV or PDF. Use the sample template for consistent dish details.</p>
+              </div>
+              <Button id="bulk-browse" variant={rows.length ? "secondary" : "primary"} disabled={!!reading || running} onClick={() => input.current?.click()}>
+                {rows.length ? "Replace file" : "Choose file"}
+              </Button>
+              <input ref={input} type="file" accept={ACCEPT} aria-label="Choose a menu file" className="sr-only" tabIndex={-1} onChange={(e) => void take(e.target.files?.[0])} />
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <button type="button" onClick={downloadSample} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-brand-navy">
+                <Icon name="download" size={14} /> Sample CSV
+              </button>
+              <button type="button" disabled title="No sample PDF is available yet" className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-brand-navy disabled:opacity-50">
+                <Icon name="pdfFile" size={14} /> Sample PDF
+              </button>
+              <span className="text-text-secondary">CSV: up to {MAX_ROWS} items per batch.</span>
+              <div className="flex items-center gap-2 sm:ml-auto">
+                <span id="bulk-kind-label" className="text-text-secondary">
+                  Rows without a type are
+                </span>
+                <div role="group" aria-labelledby="bulk-kind-label" className="inline-flex rounded-full bg-[var(--admin-icon-well)] p-0.5">
+                  {(["fast_hack", "recipe"] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={kind === k}
+                      disabled={!!reading || running}
+                      onClick={() => setKind(k)}
+                      className={cn("rounded-full px-3 py-1 font-semibold", kind === k ? "bg-white text-brand-navy shadow-sm" : "text-text-secondary")}
+                    >
+                      {k === "fast_hack" ? "Fast Hacks" : "Recipes"}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-            <Button id="bulk-browse" variant={rows.length ? "secondary" : "primary"} size="sm" disabled={!!reading || running} onClick={() => input.current?.click()}>
-              {rows.length ? "Replace file" : "Browse files"}
-            </Button>
-            <input ref={input} type="file" accept={ACCEPT} aria-label="Choose a menu file" className="sr-only" tabIndex={-1} onChange={(e) => void take(e.target.files?.[0])} />
           </div>
 
           {reading && (
@@ -293,11 +322,6 @@ export function BulkRunnerView({ open, onClose }: { open: boolean; onClose: () =
                 ))}
               </ul>
             </section>
-          )}
-          {rows.length === 0 && !reading && (
-            <p className="text-center text-xs text-text-secondary">
-              Nothing loaded yet. Not sure about the format? Download the sample CSV. Zip download of results and creating catalogue cards in bulk aren’t available from here: open a result in the Image Studio to approve it for a dish.
-            </p>
           )}
         </div>
       </StudioModal>

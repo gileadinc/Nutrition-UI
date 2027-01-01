@@ -1,0 +1,14 @@
+/* Move each tour surface once. Illustrations and controls arrive with it. */
+@media (prefers-reduced-motion: no-preference) {
+  .tour-rise { animation: drawer-in var(--ft-enter) var(--ft-ease) backwards; }
+  .tour-arrive { animation: tour-arrive var(--ft-enter) var(--ft-ease) backwards; }
+  .tour-bump, .tour-dim { animation: ft-arrive var(--ft-change) var(--ft-ease) backwards; }
+  .tour-pulse { animation: tour-pulse var(--ft-enter) var(--ft-ease); }
+}
+@keyframes tour-arrive {
+  from { opacity: .5; transform: translateY(var(--tour-from, 10px)); }
+}
+@keyframes tour-pulse {
+  from { opacity: .6; }
+  to { transform: scale(1.04); opacity: 0; }
+}

@@ -9,13 +9,13 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useApiResource } from "@/lib/hooks";
 import { Link } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ChangeText, Loaded, num, Panel, PeriodPicker, pct, percent, RefreshButton, useRange } from "./analyticsUi";
+import { AnalyticsFilters, ChangeText, Loaded, num, Panel, pct, percent, sourceLabel, useRange } from "./analyticsUi";
 import { TrendChart } from "./analyticsSections";
 import { ContentLeaders, TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
 import { useContentLeaders } from "./analytics/useContentLeaders";
-import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
-import { StatCard } from "./ui";
+import { useAdminDashboard } from "./liveAnalytics";
+import { CHART_COLORS, DonutWithLegend, StatCard } from "./ui";
 
 /** How many items per type the overview reads to count photos and statuses. */
 const SCAN_LIMIT = 100;
@@ -27,6 +27,8 @@ const PILL =
 
 interface CatalogueStats {
   totals: Record<AdminContentKind, number>;
+  /** Published-only counts for recipes, fast hacks and restaurants, for the library composition ring. */
+  published: { recipes: number; hacks: number; restaurants: number };
   missingPhoto: number;
   /** True when a type has more items than were scanned, so counts are lower bounds. */
   partial: boolean;
@@ -47,11 +49,13 @@ async function loadCatalogue(): Promise<CatalogueStats> {
     const name = String(h.restaurantName ?? "") || restaurantNames.get(String(h.restaurantId ?? "")) || "";
     if (name) hackRestaurants[h.id] = name;
   }
+  const publishedOf = (kind: AdminContentKind) => pages[KINDS.indexOf(kind)].items.filter((i) => status(i) === "PUBLISHED").length;
   return {
     hackRestaurants,
     totals: Object.fromEntries(
       KINDS.map((k, i) => [k, pages[i].pagination?.total ?? pages[i].items.length]),
     ) as Record<AdminContentKind, number>,
+    published: { recipes: publishedOf("recipes"), hacks: publishedOf("fast-hacks"), restaurants: publishedOf("restaurants") },
     missingPhoto: items.filter((i) => !i.imageUrl).length,
     partial: pages.some((p) => (p.pagination?.total ?? 0) > p.items.length),
     drafts: items.filter((i) => status(i) === "DRAFT").length,
@@ -137,7 +141,8 @@ function WaitingStrip({ items }: { items: Attention[] }) {
               <Icon name={a.icon} size={16} />
             </span>
             <p className="min-w-0 flex-1 text-[13px] text-text-secondary">
-              <span className="font-semibold text-text-primary">{a.label}</span> — {a.detail}
+              <span className="font-semibold text-text-primary">{a.label}</span>
+              <span className="hidden sm:inline"> — {a.detail}</span>
             </p>
             <Link to={a.to} className={PILL}>
               {a.cta}
@@ -199,8 +204,8 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   ];
   return (
     <div className={cn(CARD, "flex flex-col")}>
-      <p className="text-[15px] type-display text-brand-navy">What is in the app</p>
-      <p className="mt-0.5 text-[11px] text-text-secondary">Everything in the catalogue, whatever its status.</p>
+      <p className="text-[15px] type-display text-brand-navy">Everything in the catalogue</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Every recipe, fast hack and restaurant, whatever its status.</p>
       {error ? (
         <div role="alert" className="mt-4 text-xs text-error-ink">
           {error}{" "}
@@ -234,6 +239,115 @@ function CatalogueCard({ stats, error, onRetry }: { stats: CatalogueStats | null
   );
 }
 
+/** The signup-to-save funnel as bars, each sized against the first step so the drop-off reads as a
+ * shrinking shape rather than a table of percentages. */
+function FunnelBars({ steps }: { steps: { label: string; count: number; rateFromStart: number }[] }) {
+  if (!steps.length) return null;
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">From signing up to saving a dish</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Share of people who signed up; each stage counts people with the prior activity.</p>
+      <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0,1fr))` }}>
+        {steps.map((s, i) => (
+          <div key={s.label} className="flex flex-col items-center gap-2">
+            <p className="text-sm font-bold tabular-nums text-brand-navy">{s.count}</p>
+            <p className="text-[11px] tabular-nums text-text-secondary">{Math.round(s.rateFromStart)}%</p>
+            <div className="flex h-24 w-full items-end">
+              <div
+                className="w-full rounded-t-md"
+                style={{ height: `${Math.max(4, s.rateFromStart)}%`, background: CHART_COLORS[i % CHART_COLORS.length] }}
+              />
+            </div>
+            <p className="text-center text-[11px] leading-snug text-text-secondary">{s.label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Active people split by whether they signed up inside this period or before it — new vs. returning,
+ * the two ways someone can be active, so they partition the active count like a real composition. */
+function AudienceMix({ newPeople, returning }: { newPeople: number; returning: number }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">New and returning active people</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Distinct people active in the period, split by signup inside or before it.</p>
+      <div className="mt-3">
+        <DonutWithLegend
+          centerLabel="people"
+          data={[
+            { label: "New in period", value: newPeople },
+            { label: "Returning", value: returning },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+function TrafficSources({ items }: { items: { source: string; visits: number }[] }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">Where visits begin</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Recorded traffic sources for visits in the selected period.</p>
+      <div className="mt-3">
+        <DonutWithLegend centerLabel="visits" data={items.map((i) => ({ label: sourceLabel(i.source), value: i.visits }))} />
+      </div>
+    </div>
+  );
+}
+
+/** Published recipes, Fast Hacks and restaurants as one composition ring, since they partition the
+ * published set — more honest and compact than three unrelated meters. */
+function LibraryComposition({ published }: { published: { recipes: number; hacks: number; restaurants: number } }) {
+  return (
+    <div className={cn(CARD, "flex flex-col")}>
+      <p className="text-[15px] type-display text-brand-navy">What is in the app</p>
+      <p className="mt-0.5 text-[11px] text-text-secondary">Published recipes, Fast Hacks and restaurants.</p>
+      <div className="mt-3">
+        <DonutWithLegend
+          centerLabel="published"
+          data={[
+            { label: "Recipes", value: published.recipes },
+            { label: "Fast hacks", value: published.hacks },
+            { label: "Restaurants", value: published.restaurants },
+          ]}
+        />
+      </div>
+      <Link to={ROUTES.adminCatalogue} className="mt-4 border-t border-border-divider pt-4 text-xs type-button text-brand-navy">
+        Open the catalogue →
+      </Link>
+    </div>
+  );
+}
+
+/** Draft / in review / ready to publish, as three clickable counts so the workflow state is visible
+ * without opening Review. */
+function ContentWorkflow({ stats }: { stats: CatalogueStats | null }) {
+  const rows = [
+    { label: "Draft", count: stats?.drafts, to: ROUTES.adminCatalogue },
+    { label: "In review", count: stats?.inReview, to: ROUTES.adminReview },
+    { label: "Ready to publish", count: stats?.approved, to: `${ROUTES.adminReview}?stage=publish` },
+  ];
+  return (
+    <div className={cn(CARD, "flex flex-1 flex-col")}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[15px] type-display text-brand-navy">Content workflow</p>
+        <span className="text-xs text-text-secondary">Live from the API</span>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {rows.map((r) => (
+          <Link key={r.label} to={r.to} className="min-w-0 rounded-lg bg-navy-soft p-2.5 hover:bg-navy-soft/70">
+            <p className="text-lg font-bold tabular-nums text-brand-navy">{r.count ?? "–"}</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-text-secondary">{r.label}</p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function OverviewScreen() {
   const [days, setDays] = useRange(30);
   const [copied, setCopied] = useState(false);
@@ -243,6 +357,7 @@ export function OverviewScreen() {
   const daily = useApiResource(() => analytics.peopleDaily({ days }), [days], { cacheKey: `admin.overview.daily.${days}` });
   const empty = useApiResource(() => analytics.emptySearches({ days, limit: 1 }), [days], { cacheKey: `admin.overview.empty.${days}` });
   const funnel = useApiResource(() => analytics.peopleFunnel({ days }), [days], { cacheKey: `admin.people.funnel.${days}` });
+  const sources = useApiResource(() => analytics.peopleSources({ days }), [days], { cacheKey: `admin.overview.sources.${days}` });
   const dashboard = useAdminDashboard();
   const stats = catalogue.data;
   const leaderData = useContentLeaders(days, stats?.hackRestaurants ?? null);
@@ -358,14 +473,9 @@ export function OverviewScreen() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="[&>div]:mt-0">
-            <PeriodPicker days={days} onChange={setDays} />
+          <div className="[&_div]:mt-0">
+            <AnalyticsFilters periodFirst days={days} onChange={setDays} resources={[catalogue, summary, retention, daily, empty, funnel, sources, dashboard, ...leaderData.resources]} />
           </div>
-          <RefreshButton resources={[catalogue, summary, retention, daily, empty, funnel, dashboard, ...leaderData.resources]} />
-          <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
-            <Icon name={copied ? "tick" : "copy"} size={13} />
-            {copied ? "Copied" : "Copy summary"}
-          </button>
         </div>
       </div>
 
@@ -398,6 +508,29 @@ export function OverviewScreen() {
         <CatalogueCard stats={stats} error={catalogue.error} onRetry={catalogue.refetch} />
       </section>
 
+      {funnel.data && (
+        <section className="grid gap-4">
+          <FunnelBars steps={funnel.data.steps} />
+        </section>
+      )}
+
+      {(sm || (sources.data && sources.data.items.length > 0)) && (
+        <section className="grid gap-4 md:grid-cols-2">
+          {sm && <AudienceMix newPeople={sm.newPeople.value} returning={sm.returningPeople.value} />}
+          {sources.data && sources.data.items.length > 0 && <TrafficSources items={sources.data.items} />}
+        </section>
+      )}
+
+      <section aria-labelledby="library-heading" className="flex flex-col gap-3">
+        <h2 id="library-heading" className="text-xl font-bold text-brand-navy">
+          Library performance
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <LibraryComposition published={stats?.published ?? { recipes: 0, hacks: 0, restaurants: 0 }} />
+          <ContentWorkflow stats={stats} />
+        </div>
+      </section>
+
       <section aria-labelledby="overview-content-title" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="overview-content-title" className="text-xl font-bold text-brand-navy">
@@ -410,15 +543,12 @@ export function OverviewScreen() {
         <ContentLeaders leaders={leaderData.leaders} restaurantReady={leaderData.restaurantReady} unavailable={!!leaderData.error} />
       </section>
 
-      <LiveTotals
-        res={dashboard}
-        keys={[
-          { key: "users", label: "Accounts", caption: "People who have signed up" },
-          { key: "onboardingSessions", label: "Onboarding sessions", caption: "Started the sign-up questions" },
-          { key: "nutritionLogs", label: "Food logs", caption: "Meals and drinks logged" },
-          { key: "savedItems", label: "Saved items", caption: "Recipes and hacks people saved" },
-        ]}
-      />
+      <div>
+        <button type="button" onClick={() => void copySummary()} className={cn(PILL, "h-8 font-semibold")}>
+          <Icon name={copied ? "tick" : "copy"} size={13} />
+          {copied ? "Copied" : "Copy this summary as text"}
+        </button>
+      </div>
     </div>
   );
 }

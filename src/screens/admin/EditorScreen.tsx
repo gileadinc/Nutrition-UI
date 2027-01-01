@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { fetchAllPages } from "@/lib/store/catalog";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
+import { AllergenCard, OrderStepsCard } from "./ContentChecks";
 import { macroCheck, requirements, type Requirement } from "./checks";
 import { buildPayload, contentType, itemName, toFormValues, type ContentType, type FieldDef, type FormValues } from "./contentTypes";
 import { EDITOR_STEPS, PLACEHOLDERS, UNITS } from "./editorSteps";
@@ -45,7 +46,16 @@ export function EditorScreen({ kind, id }: { kind: string; id: string | null }) 
   const data = id === null ? null : item.data;
   // Recipes and Fast Hacks use the six-step creator; restaurants and menu items keep the form below.
   if (type.kind === "recipes" || type.kind === "fast-hacks") {
-    return id === null ? <NewCard type={type} /> : <CreatorFlow key={id} type={type} item={data} />;
+    if (id === null) return <NewCard type={type} />;
+    const flow = <CreatorFlow key={id} type={type} item={data} />;
+    if (!data) return flow;
+    return (
+      <div className="flex flex-col gap-5">
+        {flow}
+        <AllergenCard key={`allergens-${id}`} kind={type.kind} item={data} />
+        {type.kind === "fast-hacks" && <OrderStepsCard key={id} item={data} />}
+      </div>
+    );
   }
   return <Editor key={id ?? "new"} type={type} item={data} typedName={id === null ? (params.get("title")?.trim() ?? "") : ""} />;
 }
@@ -748,6 +758,134 @@ const TAG_SUGGESTIONS = [
 
 const isTagField = (key: string) => key === "goalTags" || key === "bestForGoals";
 
+const TAG_LIBRARY_KEY = "forkthis-admin-tag-library-v1";
+const cleanTag = (raw: string) => raw.normalize("NFKC").trim().replace(/\s+/gu, " ");
+const tagKey = (s: string) => cleanTag(s).toLowerCase();
+const uniqueTags = (tags: string[]) =>
+  tags.reduce<string[]>((acc, value) => {
+    const label = cleanTag(value);
+    if (label && !acc.some((s) => tagKey(s) === tagKey(label))) acc.push(label);
+    return acc;
+  }, []);
+function readTagLibrary(): string[] {
+  try {
+    const raw = localStorage.getItem(TAG_LIBRARY_KEY);
+    if (raw === null) return [];
+    const v: unknown = JSON.parse(raw);
+    if (!Array.isArray(v) || v.some((s) => typeof s !== "string")) return [];
+    return uniqueTags(v);
+  } catch {
+    return [];
+  }
+}
+function rememberTag(label: string) {
+  try {
+    localStorage.setItem(TAG_LIBRARY_KEY, JSON.stringify(uniqueTags([...readTagLibrary(), label])));
+  } catch {
+    // Remembered only for this draft; the local tag library couldn't be written.
+  }
+}
+
+/**
+ * Chip-based tag picker: typing filters suggestions drawn from the live catalogue's common tags
+ * plus any tag used before on this browser (remembered in localStorage, same as other admin
+ * drafts). Selecting a suggestion or pressing Enter adds a chip; freeform tags are allowed too.
+ */
+function TagChipField({
+  id,
+  label,
+  rows,
+  update,
+  inputRef,
+}: {
+  id: string;
+  label: string;
+  rows: string[];
+  update: (next: string[]) => void;
+  inputRef: (el: HTMLElement | null) => void;
+}) {
+  const [remembered] = useState<string[]>(() => readTagLibrary());
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const selected = rows.map((r) => r.trim()).filter(Boolean);
+  const taken = new Set(selected.map(tagKey));
+  const options = uniqueTags([...remembered, ...TAG_SUGGESTIONS]);
+  const matches = options.filter((o) => !taken.has(tagKey(o)) && tagKey(o).includes(tagKey(text))).slice(0, 8);
+
+  const add = (raw: string) => {
+    const clean = cleanTag(raw);
+    if (!clean || taken.has(tagKey(clean))) return;
+    const canonical = options.find((o) => tagKey(o) === tagKey(clean)) ?? clean;
+    rememberTag(canonical);
+    update([...selected, canonical]);
+    setText("");
+    setOpen(false);
+  };
+  const remove = (tag: string) => update(selected.filter((s) => tagKey(s) !== tagKey(tag)));
+
+  return (
+    <div className="flex flex-col gap-2">
+      {selected.length > 0 && (
+        <ul aria-label={`Selected ${label.toLowerCase()}`} className="flex flex-wrap gap-1.5">
+          {selected.map((tag) => (
+            <li key={tagKey(tag)}>
+              <button
+                type="button"
+                aria-label={`Remove ${tag}`}
+                onClick={() => remove(tag)}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--admin-selected)] bg-[var(--admin-selected)] px-2.5 text-xs font-semibold text-[var(--admin-on-selected)]"
+              >
+                {tag} <Icon name="close" size={11} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <input
+          id={id}
+          ref={inputRef as (el: HTMLInputElement | null) => void}
+          value={text}
+          aria-label={`Search or create a ${label.toLowerCase().replace(/s$/, "")}`}
+          placeholder={`Search or create a ${label.toLowerCase().replace(/s$/, "")}`}
+          onChange={(e) => {
+            setText(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add(text);
+            } else if (e.key === "Escape") setOpen(false);
+          }}
+          className={cn(FIELD, "flex-1")}
+        />
+        <Button variant="secondary" size="sm" onClick={() => add(text)}>
+          Add
+        </Button>
+      </div>
+      {open && matches.length > 0 && (
+        <div role="listbox" aria-label={`Matching ${label.toLowerCase()}`} className="flex flex-wrap gap-1.5">
+          {matches.map((t) => (
+            <button
+              key={tagKey(t)}
+              type="button"
+              role="option"
+              aria-selected={false}
+              onClick={() => add(t)}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-border-default bg-white px-2.5 text-xs text-text-primary hover:bg-navy-soft"
+            >
+              <Icon name="plusSign" size={11} />
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-text-secondary">Choose a suggestion or type your own. None are added automatically.</p>
+    </div>
+  );
+}
+
 /**
  * One input per line, stored as newline-separated text. The rows live in local state because the
  * text form can't tell "no rows" from "one empty row" — without that, "Add the first …" would add a
@@ -777,11 +915,6 @@ export function ListEditor({
   const singular = field.label.toLowerCase().replace(/s$/, "");
   const numbered = field.key === "steps";
   const tags = isTagField(field.key);
-  const taken = new Set(rows.map((r) => r.trim().toLowerCase()));
-  const toggleTag = (t: string) =>
-    update(
-      taken.has(t) ? rows.filter((r) => r.trim().toLowerCase() !== t) : [...rows.filter((r) => r.trim()), t],
-    );
   /** Focus the newest row once it has rendered. */
   const focusLast = () =>
     requestAnimationFrame(() => {
@@ -789,32 +922,10 @@ export function ListEditor({
       all[all.length - 1]?.focus();
     });
 
+  if (tags) return <TagChipField id={id} label={field.label} rows={rows} update={update} inputRef={inputRef} />;
+
   return (
     <div className="flex flex-col gap-2">
-      {tags && (
-        <div role="group" aria-label={`Suggested ${field.label.toLowerCase()}`} className="flex flex-wrap gap-1.5">
-          {TAG_SUGGESTIONS.map((t) => {
-            const on = taken.has(t);
-            return (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleTag(t)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs",
-                  on
-                    ? "border-[var(--admin-selected)] bg-[var(--admin-selected)] font-semibold text-[var(--admin-on-selected)]"
-                    : "border-border-default bg-white text-text-primary hover:bg-navy-soft",
-                )}
-              >
-                {on ? <Icon name="tick" size={11} /> : <Icon name="plusSign" size={11} />}
-                {t}
-              </button>
-            );
-          })}
-        </div>
-      )}
       {rows.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
           <span className="w-5 text-right text-xs text-text-secondary">{numbered ? `${i + 1}.` : "•"}</span>
@@ -1010,7 +1121,7 @@ export function PreviewCard({
   const img = s("imageUrl") || placeholder?.src || null;
   const lines = (k: string) => (Array.isArray(values[k]) ? (values[k] as unknown[]).length : s(k).split("\n").filter((l) => l.trim()).length);
   const hasMacros = type.fields.some((f) => f.key === "calories");
-  const macro = (k: string) => (s(k) ? Number(s(k)) : 0);
+  const macro = (k: string, unit = "") => (s(k) ? `${Number(s(k))}${unit}` : "—");
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_4px_16px_rgba(16,24,40,0.05)]">
       {img ? (
@@ -1027,10 +1138,10 @@ export function PreviewCard({
         {hasMacros && (
           <dl className="mt-3 grid grid-cols-4 gap-2 border-t border-border-divider pt-3 text-xs">
             {[
-              ["Cal", String(macro("calories"))],
-              ["Protein", `${macro("protein")}g`],
-              ["Carbs", `${macro("carbs")}g`],
-              ["Fat", `${macro("fat")}g`],
+              ["Cal", macro("calories")],
+              ["Protein", macro("protein", "g")],
+              ["Carbs", macro("carbs", "g")],
+              ["Fat", macro("fat", "g")],
             ].map(([k, v]) => (
               <div key={k}>
                 <dd className="font-semibold text-text-primary">{v}</dd>

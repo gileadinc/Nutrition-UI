@@ -1,3 +1,4 @@
+import { HugeiconsIcon } from "@hugeicons/react";
 import { ICONS, type IconName } from "./icons";
 
 export interface IconProps {
@@ -12,7 +13,7 @@ export interface IconProps {
   title?: string;
 }
 
-/** Lucide icon set, mapped by the same names as the deployed build. */
+/** Hugeicons set, mapped by the same names as the design build. */
 export function Icon({
   name,
   size = 20,
@@ -21,12 +22,13 @@ export function Icon({
   className,
   title,
 }: IconProps) {
-  const Glyph = ICONS[name];
   return (
-    <Glyph
+    <HugeiconsIcon
+      icon={ICONS[name]}
       focusable="false"
       size={size}
       color={color}
+      fill={name === "heartFilled" ? "currentColor" : "none"}
       strokeWidth={strokeWidth}
       className={className}
       aria-hidden={!title || undefined}

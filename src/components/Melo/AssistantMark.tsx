@@ -1,65 +1,44 @@
 "use client";
 
-import { useId } from "react";
 import { cn } from "@/lib/utils";
-
-/** Golden-angle spiral of dots: the same scattered, swirling look as the ForkThis! assistant mark. */
-const DOTS = Array.from({ length: 26 }, (_, i) => {
-  const a = i * 2.399963;
-  const r = 4 + Math.sqrt(i + 1) * 5.2;
-  return {
-    x: 50 + Math.cos(a) * r,
-    y: 50 + Math.sin(a) * r,
-    r: 1.2 + ((i * 7) % 5) * 0.55,
-    o: 0.35 + ((i * 3) % 6) * 0.11,
-  };
-});
+import { AppImage } from "@/components/AppImage";
 
 /**
- * The assistant's animated mark: orange dots swirling in a round tile.
- * `onDark` = white tile (used inside the orange floating button).
+ * The ForkThis! assistant's face (forkthis-web `AssistantMark`): the FT monogram on a soft orange
+ * disc, shared by every chatbot avatar and entry. `reversed` is for dark grounds; `bare` drops
+ * the disc.
  */
 export function AssistantMark({
   size = 40,
-  animated = false,
-  onDark = false,
   className,
+  reversed = false,
+  bare = false,
 }: {
   size?: number;
-  animated?: boolean;
-  onDark?: boolean;
   className?: string;
+  reversed?: boolean;
+  bare?: boolean;
 }) {
-  const id = useId();
+  const box = Math.round(size * (bare ? 0.92 : 0.66));
   return (
     <span
       aria-hidden
       data-assistant-mark
-      data-animated={animated}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full",
-        onDark ? "bg-white" : "bg-accent-soft",
+        "inline-flex shrink-0 items-center justify-center rounded-full",
+        !bare && "bg-accent-soft",
         className,
       )}
       style={{ width: size, height: size }}
     >
-      <svg
-        viewBox="0 0 100 100"
-        width={size * 0.86}
-        height={size * 0.86}
-        className={cn(animated && "motion-safe:animate-[assistant-swirl_14s_linear_infinite]")}
-      >
-        <defs>
-          <filter id={`${id}-soft`} x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="0.9" />
-          </filter>
-        </defs>
-        <g filter={`url(#${id}-soft)`} fill="var(--color-design-orange)">
-          {DOTS.map((d, i) => (
-            <circle key={i} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
-          ))}
-        </g>
-      </svg>
+      <AppImage
+        src={reversed ? "/img/brand/ft-monogram-reversed" : "/img/brand/ft-monogram"}
+        alt=""
+        sizes={`${box}px`}
+        priority
+        className="shrink-0 object-contain"
+        style={{ width: box, height: box }}
+      />
     </span>
   );
 }

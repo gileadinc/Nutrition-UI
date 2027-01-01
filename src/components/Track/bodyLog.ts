@@ -15,6 +15,12 @@ export interface BodyDay {
   steps?: number | null;
   sleepHours?: number | null;
   feeling?: string | null;
+  bedtime?: string | null;
+  wakeTime?: string | null;
+  /** 1 (drained) to 5 (great). */
+  energy?: number | null;
+  /** Percent. */
+  bodyFat?: number | null;
   measurements?: { waist: number; hips: number; chest: number } | null;
   /** True once the server has this day. */
   synced?: boolean;
@@ -62,6 +68,9 @@ function toServer(d: BodyDay): BodyLogInput {
   if ("steps" in d) out.steps = d.steps ?? null;
   if ("sleepHours" in d) out.sleepHours = d.sleepHours ?? null;
   if ("feeling" in d) out.mood = d.feeling ?? null;
+  if ("bedtime" in d) out.bedtime = d.bedtime ?? null;
+  if ("wakeTime" in d) out.wakeTime = d.wakeTime ?? null;
+  if ("energy" in d) out.energy = d.energy ?? null;
   if ("measurements" in d) {
     const m = d.measurements;
     out.measurements = {
@@ -70,6 +79,7 @@ function toServer(d: BodyDay): BodyLogInput {
       chestCm: m ? round1(m.chest * CM_PER_IN) : null,
     };
   }
+  if ("bodyFat" in d) out.measurements = { ...out.measurements, bodyFatPercent: d.bodyFat ?? null };
   return out;
 }
 
@@ -80,6 +90,10 @@ function fromServer(b: BodyLog): BodyDay {
     steps: num(b.steps),
     sleepHours: num(b.sleepHours),
     feeling: typeof b.mood === "string" ? b.mood : null,
+    bedtime: b.bedtime?.slice(0, 5) ?? null,
+    wakeTime: b.wakeTime?.slice(0, 5) ?? null,
+    energy: num(b.energy),
+    bodyFat: num(m.bodyFatPercent),
     measurements:
       w || h || c ? { waist: round1((w ?? 0) / CM_PER_IN), hips: round1((h ?? 0) / CM_PER_IN), chest: round1((c ?? 0) / CM_PER_IN) } : null,
     synced: true,

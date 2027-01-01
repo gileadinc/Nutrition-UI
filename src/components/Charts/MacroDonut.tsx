@@ -7,9 +7,9 @@ import { useReducedMotion } from "@/lib/hooks";
 const KCAL = { protein: 4, carbs: 4, fat: 9 } as const;
 const LABEL = { protein: "Protein", carbs: "Carbs", fat: "Fat" } as const;
 const COLOR = {
-  protein: "var(--color-macro-protein)",
-  carbs: "var(--color-accent-graphic)",
-  fat: "var(--color-badge-gold)",
+  protein: "var(--color-brand-navy)",
+  carbs: "var(--color-accent)",
+  fat: "var(--color-metric-teal)",
 } as const;
 const KEYS = ["protein", "carbs", "fat"] as const;
 

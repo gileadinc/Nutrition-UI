@@ -12,8 +12,6 @@ import {
   GeoCredit,
   Loaded,
   Panel,
-  PeriodPicker,
-  BarList,
   ChangeText,
   countryLabel,
   loggedLabel,
@@ -22,18 +20,20 @@ import {
   pct,
   percent,
   platformLabel,
-  RefreshButton,
+  AnalyticsFilters,
   sourceLabel,
   useRange,
 } from "./analyticsUi";
 import { LiveTotals, useAdminDashboard } from "./liveAnalytics";
+import { GlobeMap } from "./people/GlobeMap";
+import { RingGrid } from "./people/RingGrid";
 import { MetricExplorer, Section, SectionNav } from "./analyticsSections";
 import { TileLink, VisitDropCard } from "./analytics/Highlights";
 import { largestDrop } from "./analytics/highlightMetrics";
 import { PageReach } from "./analytics/PageReach";
 import { ROUTES } from "@/lib/constants/routes";
 import { Button } from "./primitives";
-import { CARD, DonutWithLegend, FIELD, PageHeader, StatCard } from "./ui";
+import { CARD, DonutWithLegend, FIELD, PageHeader, StatCard, Segmented } from "./ui";
 
 function todayIso() {
   const d = new Date();
@@ -121,6 +121,116 @@ function DownloadsPanel({ res }: { res: ApiResource<analytics.AppDownloads> }) {
   );
 }
 
+type LocationMode = "countries" | "cities";
+
+/**
+ * Countries or cities, ranked, with the chosen one called out (the handoff's audience map).
+ * The reports give cities no coordinates, so the globe stays by country and turns to the chosen one.
+ */
+export function AudienceMap({ countries, days }: { countries: analytics.Countries; days: number }) {
+  const [mode, setMode] = useState<LocationMode>("countries");
+  const [picked, setPicked] = useState<Partial<Record<LocationMode, string>>>({});
+  const cities = useApiResource(() => analytics.peopleCities({ days, limit: 20 }), [days], { cacheKey: `admin.people.cities.${days}` });
+  // Kept stable so the globe is not rebuilt on every render.
+  const points = useMemo(
+    () => countries.items.map((i) => ({ code: i.country, label: countryLabel(i.country), value: i.people })),
+    [countries],
+  );
+  const rows =
+    mode === "countries"
+      ? countries.items.map((i) => ({ id: i.country, label: countryLabel(i.country), country: i.country, people: i.people, share: i.share }))
+      : (cities.data?.items ?? []).map((i) => ({
+          id: [i.city, i.region, i.country].join("|"),
+          label: i.city,
+          country: i.country ?? "",
+          people: i.people,
+          share: i.share,
+        }));
+  const selected = rows.find((r) => r.id === picked[mode]) ?? rows[0];
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <dl className="flex gap-6">
+          {[
+            ["Active people", countries.totalPeople],
+            ["Locations shown", rows.length],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-[11px] font-medium text-text-secondary">{label}</dt>
+              <dd className="mt-0.5 text-[22px] font-bold tabular-nums text-text-primary">{num(value as number)}</dd>
+            </div>
+          ))}
+        </dl>
+        <Segmented
+          label="Location detail"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "countries", label: "Countries" },
+            { value: "cities", label: "Cities" },
+          ]}
+        />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(230px,0.8fr)]">
+        <GlobeMap points={points} focus={picked[mode] ? selected?.country : undefined} />
+        <div className="min-w-0">
+          {selected ? (
+            <>
+              <div aria-live="polite" className="mb-3 rounded-xl bg-primary-soft p-4">
+                <p className="text-[11px] font-semibold text-text-secondary">
+                  {mode === "countries" ? "Selected country" : countryLabel(selected.country)}
+                </p>
+                <div className="mt-1 flex items-end justify-between gap-3">
+                  <p className="min-w-0 truncate text-[17px] font-bold text-text-primary">{selected.label}</p>
+                  <p className="shrink-0 text-[20px] font-bold tabular-nums text-primary">{Math.round(selected.share)}%</p>
+                </div>
+                <p className="mt-1 text-[11px] text-text-secondary">
+                  {num(selected.people)} active {selected.people === 1 ? "person" : "people"} in this period
+                </p>
+              </div>
+              <ol aria-label={`${mode === "countries" ? "Countries" : "Cities"} ranked by active people`} className="max-h-[300px] space-y-1 overflow-y-auto pr-1">
+                {rows.map((r, index) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      aria-pressed={r === selected}
+                      onClick={() => setPicked((p) => ({ ...p, [mode]: r.id }))}
+                      className={cn(
+                        "grid w-full grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left",
+                        r === selected ? "bg-primary-soft" : "hover:bg-background-warm",
+                      )}
+                    >
+                      <span className="text-[10px] font-semibold tabular-nums text-text-secondary">{index + 1}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] font-semibold text-text-primary">{r.label}</span>
+                        {mode === "cities" && <span className="block truncate text-[10px] text-text-secondary">{countryLabel(r.country)}</span>}
+                      </span>
+                      <span className="text-right tabular-nums">
+                        <span className="block text-[12px] font-semibold text-text-primary">{num(r.people)}</span>
+                        <span className="block text-[10px] text-text-secondary">{Math.round(r.share)}%</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : mode === "cities" && cities.error ? (
+            <p role="alert" className="text-sm text-error-ink">
+              Couldn’t load cities. {cities.error}
+            </p>
+          ) : (
+            <p className="text-[13px] text-text-secondary">{mode === "cities" && !cities.data ? "Loading…" : "No people in this period."}</p>
+          )}
+        </div>
+      </div>
+      <p className="mt-4 border-t border-border-divider pt-3 text-[11px] text-text-secondary">
+        Where people active in this period were. City locations are approximate.
+      </p>
+      <GeoCredit className="mt-1" />
+    </>
+  );
+}
+
 export function PeopleScreen() {
   const [days, setDays] = useRange(30);
   const summary = useApiResource(() => analytics.peopleSummary({ days }), [days], { cacheKey: `admin.people.summary.${days}` });
@@ -139,12 +249,7 @@ export function PeopleScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="People" subtitle="Audience, page usage and logging.">
-        <PeriodPicker days={days} onChange={setDays} />
-        <div className="mt-3">
-          <RefreshButton
-            resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads, dashboard]}
-          />
-        </div>
+        <AnalyticsFilters days={days} onChange={setDays} resources={[summary, daily, sources, countries, devices, funnel, retention, logged, mealSources, downloads, dashboard]} />
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -198,7 +303,11 @@ export function PeopleScreen() {
         )}
       </Loaded>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <Panel title="Where people use the app" res={countries}>
+        {(d) => <AudienceMap countries={d} days={days} />}
+      </Panel>
+
+      <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Where visits come from" res={sources}>
           {(d) =>
             d.items.length ? (
@@ -211,15 +320,6 @@ export function PeopleScreen() {
               <EmptyNote>No visits recorded in this period.</EmptyNote>
             )
           }
-        </Panel>
-        <Panel title="Where people use the app" res={countries}>
-          {(d) => (
-            <>
-              <BarList rows={d.items.slice(0, 10).map((i) => ({ label: countryLabel(i.country), value: i.people, share: i.share }))} />
-              <p className="mt-4 border-t border-border-divider pt-3 text-[11px] text-text-secondary">Countries of people active during this period.</p>
-              <GeoCredit className="mt-1" />
-            </>
-          )}
         </Panel>
         <Panel title="Devices people use" res={devices}>
           {(d) =>
@@ -249,7 +349,7 @@ export function PeopleScreen() {
                   {Math.round(last?.rateFromStart ?? 0)}% of people who signed up went on to save a hack or recipe.
                 </p>
                 <div className="mt-4">
-                  <BarList rows={d.steps.map((st) => ({ label: st.label, value: st.count, share: st.rateFromStart }))} />
+                  <RingGrid items={d.steps.map((st) => ({ label: st.label, value: st.rateFromStart, note: `${num(st.count)} people` }))} />
                 </div>
                 <p className="mt-3 border-t border-border-divider pt-2 text-[11px] text-text-secondary">A save means they found something they plan to order or cook.</p>
               </>

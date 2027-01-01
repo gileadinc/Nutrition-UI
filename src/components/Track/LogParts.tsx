@@ -6,8 +6,8 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
 import { CheckMark, PageContainer, TwoColumn } from "@/components/Layout";
-import { PrimaryButton } from "@/components/Button";
-import { useBack } from "@/lib/nav";
+import { PrimaryButton, SecondaryButton } from "@/components/Button";
+import { Link, useBack } from "@/lib/nav";
 import { ICON_WELL, SELECTED_CHIP } from "@/components/styles";
 import {
   MEAL_TYPES,
@@ -19,7 +19,7 @@ import {
   scaleMacros,
   type MealLabel,
 } from "@/lib/nutrition";
-import { toast, useProfile, useRequireAccount, useTrackingActions } from "@/lib/store";
+import { toast, useAppSession, useProfile, useRequireAccount, useTrackingActions } from "@/lib/store";
 import { useNavigate } from "@/lib/nav";
 
 /* -------------------------------------------------------------- Layout */
@@ -38,28 +38,36 @@ export function TrackLogLayout({
   children: ReactNode;
 }) {
   const back = useBack("/track");
-  const body = <div className="mx-auto w-full max-w-4xl xl:mx-0">{children}</div>;
+  const body = <div className="mx-auto w-full max-w-2xl xl:mx-0">{children}</div>;
+  // forkthis-web `LogFrame`: one tinted header (back, "Quick log", title, a line under it), the
+  // day's standing and the task, and today's entries on the right.
   return (
-    <PageContainer className="max-w-[1400px]">
-      <header className="flex items-center gap-3">
+    <PageContainer className="max-w-6xl">
+      <header className="flex items-start gap-3.5 rounded-[24px] border border-border-divider bg-navy-soft p-4 md:p-5">
         <button
           type="button"
           aria-label="Go back"
           onClick={back}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-text-neutral-400"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border-default bg-white transition-colors hover:border-brand-navy/40"
         >
           <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
         </button>
-        <div className="min-w-0">
-          <h1 className="truncate text-[26px] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow text-[0.75rem] leading-4">Quick log</p>
+          <h1 className="mt-0.5 text-[1.375rem] type-display leading-7 tracking-[-1px] text-brand-navy md:text-2xl">
             {title}
           </h1>
           {subtitle && (
-            <p className="truncate text-[13px] type-meta text-text-secondary">{subtitle}</p>
+            <p className="mt-0.5 max-w-[62ch] text-[0.8125rem] type-meta leading-[17.5px] text-text-secondary">
+              {subtitle}
+            </p>
           )}
         </div>
+        <p className="hidden max-w-[20ch] text-right text-[0.75rem] type-meta leading-4 text-text-secondary lg:block">
+          Review the details, then log. You can undo any entry from today.
+        </p>
       </header>
-      <div className="mt-5 md:mt-6">
+      <div className="mt-5">
         {aside ? (
           <TwoColumn sidebarLabel={asideLabel ?? "Today"} sidebar={aside}>
             {body}
@@ -95,31 +103,39 @@ export function ProgressCard({
     goal <= 0
       ? ""
       : diff > 0
-        ? `${f(diff)} ${unit} ${moreIsBetter ? "to go" : "left"}`
+        ? `${f(diff)}${unit === "kcal" ? "" : " "}${unit} ${moreIsBetter ? "to go" : "left"}`
         : diff === 0
           ? "Goal reached"
-          : `${f(-diff)} ${unit} ${moreIsBetter ? "past goal" : "over"}`;
+          : `${f(-diff)}${unit === "kcal" ? "" : " "}${unit} ${moreIsBetter ? "past goal" : "over"}`;
   const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
+  const gap = unit === "kcal" ? "" : " ";
   return (
-    <section aria-label={`${label} today`} className="panel px-4 py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="text-[12px] type-meta text-text-secondary">{label}</span>
-        <span className="text-[15px] type-row-figure tabular-nums tracking-[-0.5px] text-text-primary">
-          {f(value)}
-          <span className="type-unit text-text-secondary">
-            {" "}
-            / {f(goal)} {unit}
+    <section
+      aria-label={`${label} today`}
+      className="rounded-[20px] border border-border-divider bg-white px-4 py-4 md:px-5"
+    >
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <span className="min-w-0 flex-1 text-[0.75rem] type-meta text-text-secondary">{label}</span>
+        {text && (
+          <span className="rounded-full bg-brand-warm-gray px-2.5 py-1 text-[0.75rem] type-meta text-text-secondary">
+            {text}
           </span>
-        </span>
-        <span className="ml-auto text-[12px] type-meta text-text-secondary">{text}</span>
+        )}
       </div>
-      <div
-        aria-hidden="true"
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-brand-warm-gray"
-      >
+      <div className="mt-2 flex flex-wrap items-end gap-x-2 gap-y-0.5">
+        <span className="text-[1.75rem] type-row-figure tabular-nums leading-none tracking-[-1px] text-brand-navy">
+          {f(value)}
+        </span>
+        <span className="text-[0.8125rem] type-unit text-text-secondary">
+          of {f(goal)}
+          {gap}
+          {unit}
+        </span>
+      </div>
+      <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-brand-warm-gray">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
-      {extra && <p className="mt-2 text-[12px] type-meta text-text-secondary">{extra}</p>}
+      {extra && <p className="mt-2 text-[0.75rem] type-meta text-text-secondary">{extra}</p>}
     </section>
   );
 }
@@ -135,7 +151,7 @@ export function LogSectionTitle({
 }) {
   return (
     <div className={cn("mb-2 flex items-baseline gap-2", className)}>
-      <h2 className="eyebrow flex-1 text-[12px]">{children}</h2>
+      <h2 className="flex-1 text-[0.75rem] type-button leading-4 text-text-neutral-500">{children}</h2>
       {action}
     </div>
   );
@@ -197,97 +213,76 @@ const timeOf = (iso: string) =>
 /* ----------------------------------------------------- History screens */
 
 /** Simple back-arrow + title header shared by the Track history screens. */
-export function HistoryHeader({ title }: { title: string }) {
-  const back = useBack("/track");
+export const HISTORY = {
+  meals: { label: "Meals", icon: "forkSpoon", path: "/track/meals" },
+  water: { label: "Water", icon: "droplet", path: "/track/water/history" },
+  activity: { label: "Activity", icon: "walking", path: "/track/activity/history" },
+  medication: { label: "Medication", icon: "medication", path: "/track/medication/history" },
+} as const satisfies Record<string, { label: string; icon: IconName; path: string }>;
+
+export type HistoryKind = keyof typeof HISTORY;
+
+export function HistoryHeader({ kind }: { kind: HistoryKind }) {
+  const session = useAppSession();
+  const signedOut = session.ready && !session.isSignedIn;
   return (
-    <header className="flex items-start gap-3">
-      <button
-        type="button"
-        aria-label="Go back"
-        onClick={back}
-        className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border-default bg-white"
+    <header>
+      <Link
+        to="/track"
+        className="inline-flex min-h-12 items-center gap-2 px-1 text-[14px] type-button-secondary text-brand-navy hover:underline"
       >
-        <Icon name="arrowBack" size={20} color="var(--color-text-primary)" />
-      </button>
-      <div>
-        <h1 className="text-2xl type-display text-brand-navy" style={{ letterSpacing: "-1.08px" }}>
-          {title}
-        </h1>
-        <p className="mt-1 text-sm text-text-secondary">Review your recent tracking activity.</p>
-      </div>
+        <Icon name="chevronLeft" size={18} color="currentColor" />
+        Back to LogThis!
+      </Link>
+      <h1
+        className="mt-1 text-2xl type-display leading-7 text-brand-navy"
+        style={{ letterSpacing: "-0.84px" }}
+      >
+        Log History
+      </h1>
+      <p className="mt-1.5 text-[15px] type-supporting leading-5 text-text-secondary">
+        {signedOut ? "Sign in to see what you’ve logged." : "Browse your entries by category or day."}
+      </p>
+      <nav aria-label="History categories" className="mt-4 flex gap-2 overflow-x-auto">
+        {(Object.keys(HISTORY) as HistoryKind[]).map((k) => (
+          <Link
+            key={k}
+            to={HISTORY[k].path}
+            aria-current={k === kind ? "page" : undefined}
+            className={cn(
+              "flex h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[13px] type-button",
+              k === kind ? "bg-brand-navy text-white" : "bg-navy-soft text-brand-navy",
+            )}
+          >
+            <Icon name={HISTORY[k].icon} size={15} color="currentColor" />
+            {HISTORY[k].label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
 
-export interface HistoryRow {
-  id: string;
-  icon: IconName;
-  iconColor: string;
-  title: string;
-  meta: string;
-}
-
-export interface HistoryDayGroup {
-  date: string;
-  heading: string;
-  total: string;
-  rows: HistoryRow[];
-}
-
-/** Entries grouped by day, each day showing a heading and a right-aligned total. */
-export function DayGroupedList({ groups }: { groups: HistoryDayGroup[] }) {
+/** What a history screen shows instead of entries when nobody is signed in. */
+export function HistoryPrivate({ kind }: { kind: HistoryKind }) {
+  const navigate = useNavigate();
   return (
-    <div className="mt-[18px] flex flex-col gap-4">
-      {groups.map((g) => (
-        <div key={g.date}>
-          <div className="flex items-baseline gap-2 px-1">
-            <h3 className="flex-1 text-[13px] type-section-title text-text-primary">
-              {g.heading}
-            </h3>
-            {g.total && (
-              <span className="text-[13px] type-meta tabular-nums text-text-secondary">
-                {g.total}
-              </span>
-            )}
-          </div>
-          <ul className="panel mt-1.5 divide-y divide-border-divider px-4">
-            {g.rows.map((r) => (
-              <li key={r.id} className="flex min-h-14 items-center gap-3 py-2.5">
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full"
-                  style={{ backgroundColor: `color-mix(in srgb, ${r.iconColor} 12%, transparent)` }}
-                >
-                  <Icon name={r.icon} size={18} color={r.iconColor} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm type-item-title tracking-[-0.63px] text-text-primary">
-                    {r.title}
-                  </span>
-                  <span className="block truncate text-xs type-meta leading-4 tracking-[-0.54px] text-text-secondary">
-                    {r.meta}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <div className="panel mt-4 flex flex-col items-center p-5 text-center">
+      <span className={cn("flex size-10 items-center justify-center rounded-full", ICON_WELL)}>
+        <Icon name={HISTORY[kind].icon} size={20} color="var(--color-icon-well-ink)" />
+      </span>
+      <p className="mt-3 text-sm type-button text-text-primary">Your history is private</p>
+      <p className="mt-1.5 text-[15px] type-supporting leading-5 text-text-secondary">
+        Sign in to review your logged entries.
+      </p>
+      <div className="mt-4 w-full">
+        <SecondaryButton
+          label="Sign in"
+          onPress={() => navigate(`/signin?next=${encodeURIComponent(HISTORY[kind].path)}`)}
+        />
+      </div>
     </div>
   );
-}
-
-/** "Today" / "Yesterday" / "Wed, Dec 10" heading for a history day group. */
-export function dayGroupHeading(date: string, todayKey: string) {
-  if (date === todayKey) return "Today";
-  const y = new Date(`${todayKey}T12:00:00`);
-  y.setDate(y.getDate() - 1);
-  return new Date(`${date}T12:00:00`).toDateString() === y.toDateString()
-    ? "Yesterday"
-    : new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
 }
 
 export interface PanelRow {
@@ -314,7 +309,7 @@ export function TodayPanel({
   return (
     <section aria-label={title} className="panel px-4 pb-2 pt-3.5">
       <div className="flex items-baseline gap-2">
-        <h2 className="eyebrow flex-1 text-[12px]">{title}</h2>
+        <h2 className="flex-1 text-[12px] type-section-title text-text-primary">{title}</h2>
         {total && (
           <span className="text-[12px] type-row-figure tabular-nums text-text-primary">
             {total}
@@ -399,47 +394,6 @@ export function ChipRow<T extends string | number>({
   );
 }
 
-/** Like ChipRow, but any number of chips can be on at once. */
-export function MultiChipRow<T extends string>({
-  label,
-  options,
-  values,
-  onToggle,
-}: {
-  label: string;
-  options: readonly T[];
-  values: readonly T[];
-  onToggle: (v: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="text-sm type-item-title text-text-primary">{label}</legend>
-      <div className="mt-2 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
-        {options.map((o) => {
-          const on = values.includes(o);
-          return (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onToggle(o)}
-              className={cn(
-                "tap-44 relative flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1 text-[12px] transition-colors sm:px-3.5 sm:text-[13px]",
-                on
-                  ? cn(SELECTED_CHIP, "type-button")
-                  : "type-button-secondary border-border-default bg-white text-text-secondary hover:border-text-neutral-400",
-              )}
-            >
-              {on && <CheckMark size={12} />}
-              {o}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
 /* ------------------------------------------------------- Portion sheet */
 
 export interface PortionItem {
@@ -447,8 +401,8 @@ export interface PortionItem {
   subtitle: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
   sourceType: "fast_hack" | "recipe" | "custom";
   sourceItemId?: string;
 }
@@ -661,8 +615,8 @@ export function usePortionSheet(defaultMealType?: MealLabel) {
         sourceItemId: picked.sourceItemId,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: picked.title,
       });
       toast.success(`${picked.title} logged`, {
@@ -687,8 +641,8 @@ export function usePortionSheet(defaultMealType?: MealLabel) {
         sourceItemId: picked.sourceItemId,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: picked.title,
       });
       toast.success(`${picked.title} logged`);

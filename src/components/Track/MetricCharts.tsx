@@ -61,7 +61,7 @@ export function RingsByDay({
   selected,
   onSelect,
   names,
-  color = "var(--color-graphic)",
+  color = "var(--color-brand-navy)",
 }: {
   values: number[];
   goal: number;

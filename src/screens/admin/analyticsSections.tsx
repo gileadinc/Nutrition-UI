@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import * as analytics from "@/lib/api/endpoints/adminAnalytics";
 import { useApiResource } from "@/lib/hooks";
@@ -11,8 +11,25 @@ import { CARD, Segmented } from "./ui";
 /** Pills that jump to the sections of a long report. */
 export function SectionNav({ items }: { items: [string, string][] }) {
   const [active, setActive] = useState(items[0][0]);
+  const ids = items.map(([id]) => id).join();
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.find((e) => e.isIntersecting);
+        if (seen) setActive(seen.target.id);
+      },
+      // A band near the top of the window: whichever section crosses it is the one being read.
+      { rootMargin: "-25% 0px -70% 0px" },
+    );
+    for (const id of ids.split(",")) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [ids]);
   return (
-    <nav aria-label="On this page" className="flex flex-wrap gap-2">
+    <nav aria-label="On this page" className="sticky top-[72px] z-10 -mx-4 flex gap-2.5 overflow-x-auto bg-background-base px-4 py-3 sm:flex-wrap lg:-mx-6 lg:px-6">
       {items.map(([id, label]) => (
         <a
           key={id}
@@ -20,11 +37,11 @@ export function SectionNav({ items }: { items: [string, string][] }) {
           aria-current={active === id ? "true" : undefined}
           onClick={() => setActive(id)}
           className={cn(
-            "rounded-full border px-4 py-1.5 text-xs font-semibold",
-            active === id ? "border-transparent bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "border-border-default bg-white text-brand-navy",
+            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-5 text-[13px] font-semibold",
+            active === id ? "border-transparent bg-brand-navy text-text-on-dark" : "border-border-default bg-white text-text-secondary hover:text-brand-navy",
           )}
         >
-          {active === id && "✓ "}
+          {active === id && <span aria-hidden>✓</span>}
           {label}
         </a>
       ))}
@@ -34,10 +51,10 @@ export function SectionNav({ items }: { items: [string, string][] }) {
 
 export function Section({ id, title, description, aside, children }: { id: string; title: string; description?: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-label={title} className="flex scroll-mt-4 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+    <section id={id} aria-label={title} className="flex scroll-mt-36 flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border-divider pb-3">
         <div>
-          <h2 className="text-lg font-bold text-brand-navy">{title}</h2>
+          <h2 className="text-xl font-bold text-brand-navy">{title}</h2>
           {description && <p className="max-w-2xl text-xs text-text-secondary">{description}</p>}
         </div>
         {aside}

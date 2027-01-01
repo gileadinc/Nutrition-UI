@@ -10,9 +10,9 @@ import { useNavigate } from "@/lib/nav";
 import { startGuestSession, toast } from "@/lib/store";
 
 const TRUST = [
-  { src: "/design/trust-shield.svg", label: "Secure" },
-  { src: "/design/trust-lock.svg", label: "No credit card" },
-  { src: "/design/trust-setup.svg", label: "2 min setup" },
+  { name: "shield", label: "Secure" },
+  { name: "lock", label: "No credit card" },
+  { name: "setup", label: "2-minute setup" },
 ];
 
 export function WelcomeScreen() {
@@ -32,10 +32,21 @@ export function WelcomeScreen() {
   };
 
   return (
-    <OnboardingDesktopFrame image="/img/figma-2026-11/auth/welcome">
-      <Logo size="lg" className="md:hidden" />
+    <OnboardingDesktopFrame
+      image="/img/figma-2026-11/auth/welcome"
+      mobileArtwork={
+        <AppImage
+          src="/img/auth/welcome-tacos-plate"
+          alt=""
+          priority
+          sizes="127vw"
+          className="absolute left-[6.82vw] top-[-71.25vw] h-[232.05vw] w-[126.6vw] max-w-none object-fill drop-shadow-[0_14px_10px_rgba(0,0,0,0.12)]"
+        />
+      }
+    >
+      <Logo size="lg" className="[&_img]:h-[81px] md:hidden" />
       <div className="hidden h-9 md:block" aria-hidden />
-      <h1 className="pt-6 text-4xl type-numeral leading-9 tracking-[-0.8px] text-primary">
+      <h1 className="pt-3.5 text-[clamp(1.625rem,7.27vw,2rem)] type-display leading-[1.09] tracking-[-1px] text-text-primary md:pt-6 md:text-4xl md:leading-9 md:tracking-[-0.8px] md:text-primary">
         The first step toward a healthier you starts here.
       </h1>
       <p className="mt-3 text-sm type-body leading-[18px] tracking-[-0.176px] text-text-secondary">
@@ -47,26 +58,29 @@ export function WelcomeScreen() {
         <SecondaryButton
           label="Sign in"
           onPress={() => navigate("/signin")}
-          className="border-primary text-base text-primary"
+          className="border-[1.5px] border-primary text-base type-button text-primary"
         />
         <button
           type="button"
           onClick={continueAsGuest}
           disabled={busy}
-          className="flex min-h-11 items-center justify-center px-4 text-base type-button-secondary text-primary disabled:opacity-60"
+          className="flex min-h-11 items-center justify-center px-4 text-base type-button text-primary disabled:opacity-60 max-md:-mt-1"
         >
           Continue as guest
         </button>
       </div>
       <ul
         aria-label="Getting started"
-        className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs type-button-secondary text-primary"
+        className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs type-item-title text-text-secondary md:mt-10"
       >
         {TRUST.map((t) => (
           <li key={t.label} className="flex items-center gap-1">
-            <span className="flex size-6 items-center justify-center">
-              <AppImage src={t.src} alt="" />
-            </span>
+            {/* The exported glyphs are navy; masking them takes the orange ink. */}
+            <span
+              aria-hidden
+              className="size-6 bg-accent-ink"
+              style={{ mask: `url(/design/trust-${t.name}.svg) center / 20px 22px no-repeat` }}
+            />
             {t.label}
           </li>
         ))}

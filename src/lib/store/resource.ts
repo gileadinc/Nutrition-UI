@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getErrorMessage } from "@/lib/api";
-import { subscribe as subscribeAuth } from "@/lib/auth";
+import { getSession, subscribe as subscribeAuth } from "@/lib/auth";
 
 interface Entry<T = unknown> {
   data: T | undefined;
@@ -42,6 +42,9 @@ const fetchers = new Map<string, () => Promise<unknown>>();
 
 const notify = () => listeners.forEach((l) => l());
 
+/** Bumped by `resetCache`, so a request made for the previous account can't write into the new cache. */
+let generation = 0;
+
 function getEntry(key: string): Entry {
   let e = cache.get(key);
   if (!e) {
@@ -61,11 +64,14 @@ function run(key: string, fetcher: () => Promise<unknown>, force = false): Promi
   const entry = getEntry(key);
   if (entry.promise && !force) return entry.promise;
   fetchers.set(key, fetcher);
+  const startedIn = generation;
   const promise = fetcher()
     .then((data) => {
+      if (startedIn !== generation) return;
       patch(key, { data, error: null, loading: false, promise: null });
     })
     .catch((err) => {
+      if (startedIn !== generation) return;
       patch(key, { error: getErrorMessage(err), loading: false, promise: null });
     });
   patch(key, { loading: true, promise });
@@ -98,13 +104,26 @@ export function invalidate(prefix = "", { keepStale = true }: { keepStale?: bool
 
 /** Forget everything (sign in/out). */
 export function resetCache() {
+  generation += 1;
   cache.clear();
   fetchers.clear();
   notify();
 }
 
+/** Who is signed in. A token refresh changes the tokens, not this. */
+const identity = () => {
+  const s = getSession();
+  return s.accessToken ? `user:${s.userId ?? s.email ?? ""}` : "";
+};
+
 if (typeof window !== "undefined") {
-  subscribeAuth(() => resetCache());
+  let current = identity();
+  subscribeAuth(() => {
+    const next = identity();
+    if (next === current) return;
+    current = next;
+    resetCache();
+  });
 }
 
 function subscribe(cb: () => void) {
@@ -123,6 +142,9 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
     () => IDLE,
   );
 
+  // Also refetch when the entry was dropped under a mounted screen (sign in/out, `invalidate`).
+  const missing = entry === IDLE;
+
   useEffect(() => {
     if (!key) return;
     const e = cache.get(key);
@@ -132,7 +154,7 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
       fetchers.set(key, fetcher);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `fetcher` is an inline closure keyed by `key`
-  }, [key]);
+  }, [key, missing]);
 
   const refresh = useCallback(async () => {
     if (key) await run(key, fetcher, true);

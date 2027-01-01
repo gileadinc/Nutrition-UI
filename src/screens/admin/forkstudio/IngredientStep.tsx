@@ -2,9 +2,18 @@
 
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from "react";
 import { Icon } from "@/components/Icon";
-import { fitnessApi, foodsApi } from "@/lib/api";
+import { fitnessApi, foodsApi, type Food } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD } from "../ui";
+
+/**
+ * A food's first listed portion, as an amount line fragment. Always in grams (not the portion's own
+ * label, e.g. "1 breast") so it round-trips through `splitIngredient`'s unit-word list below.
+ */
+function defaultAmountOf(food: Food): string {
+  const portion = food.portions?.[0];
+  return portion ? `${portion.grams} g` : "";
+}
 
 /**
  * "Ingredients": search our food database, add the ingredient, then give its amount. A recipe stores
@@ -18,7 +27,11 @@ const AMOUNT =
 /** "150 g chicken breast" -> { amount: "150 g", name: "chicken breast" }. */
 export function splitIngredient(line: string): { amount: string; name: string } {
   const m = AMOUNT.exec(line);
-  return m && m[2].trim() ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: line.trim() };
+  if (m && m[2].trim()) return { amount: m[1].trim(), name: m[2].trim() };
+  // No name yet (e.g. the amount is being typed first): keep a lone amount-shaped value in the
+  // amount field instead of letting it fall through and show up as the name.
+  if (m && !m[2].trim() && AMOUNT.test(line.trim())) return { amount: line.trim(), name: "" };
+  return { amount: "", name: line.trim() };
 }
 
 export const joinIngredient = (amount: string, name: string) => [amount.trim(), name.trim()].filter(Boolean).join(" ");
@@ -56,7 +69,7 @@ export function IngredientStep({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [results, setResults] = useState<string[]>([]);
+  const [results, setResults] = useState<Food[]>([]);
   const [resultQuery, setResultQuery] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const scope = query.trim();
@@ -74,7 +87,8 @@ export function IngredientStep({
         .searchFoods({ q: scope, limit: 6 })
         .then((r) => {
           if (stale) return;
-          setResults([...new Set(fitnessApi.itemsOf(r).map((f) => f.name))]);
+          const seen = new Set<string>();
+          setResults(fitnessApi.itemsOf(r).filter((f) => (seen.has(f.name) ? false : seen.add(f.name))));
           setStatus("ready");
         })
         .catch(() => !stale && setStatus("error"));
@@ -86,10 +100,12 @@ export function IngredientStep({
   }, [scope, open]);
 
   const write = (next: string[]) => onChange(next.join("\n"));
-  const add = (line: string) => {
-    const text = line.trim();
+  /** `food` pre-fills the amount from its first portion; free-typed text has none to pre-fill from. */
+  const add = (name: string, food?: Food) => {
+    const text = name.trim();
     if (!text) return;
-    write([...lines.filter((l) => l.trim()), text]);
+    const line = food ? joinIngredient(defaultAmountOf(food), text) : text;
+    write([...lines.filter((l) => l.trim()), line]);
     setQuery("");
     setResults([]);
     setResultQuery("");
@@ -105,9 +121,14 @@ export function IngredientStep({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <label htmlFor={`${id}-input`} className="text-sm font-semibold text-brand-navy">
-          Search ingredients
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-input`} className="text-sm font-semibold text-brand-navy">
+            Search ingredients
+          </label>
+          <span title="Pick a match, or press Enter to add your own line, e.g. 2 cups red lentils." className="text-text-secondary">
+            <Icon name="info" size={16} />
+          </span>
+        </div>
         <div className="relative mt-2">
           <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-3 text-text-secondary" />
           <input
@@ -146,24 +167,25 @@ export function IngredientStep({
               } else if (e.key === "Enter") {
                 // A highlighted match, or whatever was typed ("2 cups lentils") as it is.
                 e.preventDefault();
-                add(visible && ready && current ? current : query);
+                if (visible && ready && current) add(current.name, current);
+                else add(query);
               }
             }}
           />
           <div hidden={!visible} className="mt-1 rounded-xl border border-border-default bg-white p-1">
             <ul id={`${id}-results`} role="listbox" aria-label="Ingredient matches" className="max-h-52 overflow-y-auto">
               {ready &&
-                results.map((name, i) => (
+                results.map((food, i) => (
                   <li
-                    key={name}
+                    key={food.name}
                     id={`${id}-result-${i}`}
                     role="option"
                     aria-selected={active === i}
                     onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => add(name)}
+                    onClick={() => add(food.name, food)}
                     className={cn("flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-brand-navy hover:bg-navy-soft", active === i && "bg-navy-soft")}
                   >
-                    <span className="min-w-0 break-words">{name}</span>
+                    <span className="min-w-0 break-words">{food.name}</span>
                     <Icon name="plusSign" size={14} className="shrink-0" />
                   </li>
                 ))}
@@ -179,11 +201,44 @@ export function IngredientStep({
             </p>
           </div>
         </div>
-        <p className="mt-1.5 text-xs text-text-secondary">Pick a match, or press Enter to add your own line, e.g. “2 cups red lentils”.</p>
+        <p className="mt-1.5 text-xs text-text-secondary">Search by food name. Select a match, then set the amount below.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+          Try
+          {["Chicken", "Rice", "Mushrooms"].map((word) => (
+            <button
+              key={word}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setQuery(word);
+                input.current?.focus();
+              }}
+              className="min-h-9 rounded-full border border-border-default bg-[var(--admin-icon-well)] px-3 font-semibold text-brand-navy disabled:opacity-40"
+            >
+              {word}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div aria-label="Added ingredients" className="flex flex-col gap-2">
-        {lines.length === 0 && <p className="rounded-xl border border-dashed border-border-default px-4 py-4 text-sm text-text-secondary">No ingredients added yet.</p>}
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-brand-navy">Added ingredients</p>
+          <p className="text-xs text-text-secondary">
+            {lines.length} {lines.length === 1 ? "item" : "items"}
+          </p>
+        </div>
+        {lines.length === 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border-default bg-[var(--admin-icon-well)] p-4">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-brand-navy">
+              <Icon name="search" size={16} />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-brand-navy">No ingredients added yet.</p>
+              <p className="text-xs text-text-secondary">Start with a search above.</p>
+            </div>
+          </div>
+        )}
         {lines.map((line, i) => {
           const { amount, name } = splitIngredient(line);
           return (

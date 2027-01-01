@@ -55,6 +55,13 @@ export function addCustomEntry(
 
 export type GoalKey = "lose" | "gain" | "maintain" | "recomp";
 export const GOAL_LABEL: Record<GoalKey, string> = NUTRITION_COPY.goalLabel;
+/** The goal as a phrase in a sentence ("Picked for your maintenance goal"). */
+export const GOAL_PHRASE: Record<GoalKey, string> = {
+  lose: "weight loss",
+  gain: "muscle building",
+  maintain: "maintenance",
+  recomp: "body recomposition",
+};
 export const GOAL_KEYS = Object.keys(GOAL_LABEL) as GoalKey[];
 export const isGoalKey = (v: unknown): v is GoalKey => typeof v === "string" && v in GOAL_LABEL;
 

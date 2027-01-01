@@ -20,6 +20,7 @@ import {
 } from "@/lib/api";
 import type { EntryInput, EntryListParams } from "@/lib/api/endpoints/tracking";
 import { budgetFromSummary, isoDate, type Budget } from "@/lib/nutrition";
+import { fetchAllPages } from "./catalog";
 import { invalidate, keyOf, useCached } from "./resource";
 import { getAppSession, useAppSession } from "./session";
 
@@ -62,7 +63,8 @@ export function useDailySummary(date: string = isoDate(new Date())) {
   return useCached<DailySummary>(key, async () => {
     if (getAppSession().isSignedIn) return trackingApi.getDailySummary(date);
     const id = getAppSession().guestSessionId!;
-    const res = await trackingApi.listGuestEntries(id, { limit: 200 });
+    // The API refuses more than 100 a page, so read every page.
+    const res = await fetchAllPages((page) => trackingApi.listGuestEntries(id, { page, limit: 100 }));
     return summarize(
       date,
       res.items.filter((e) => sameDay(e.loggedAt, date)),

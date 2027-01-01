@@ -5,11 +5,11 @@ export {
   FilterSection,
   FitsTodayToggle,
   ChipGroup,
-  QuickPicks,
   RangeSlider,
   CheckList,
   ListingToolbar,
   AppliedFilters,
+  QuickFilters,
   FacetGroup,
   AdvancedFilters,
 } from "./Filters";

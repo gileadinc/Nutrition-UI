@@ -5,8 +5,9 @@
  * everything here is computed from what the backend actually returns.
  */
 
-import type { DietaryCheck, FastHack, MenuItem, Recipe } from "@/lib/api";
+import type { AllergenInfo, DietaryCheck, FastHack, MenuItem, Recipe } from "@/lib/api";
 import { HACK_FILTER, RECIPE_FILTER } from "@/lib/nutrition";
+import { cleanDescription, cleanTitle } from "@/lib/recipeText";
 
 const num = (v: unknown, fallback = 0) =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
@@ -32,6 +33,11 @@ export interface RecipeVM {
   protein: number;
   carbs: number;
   fat: number;
+  /** False when the API has no figure, so the 0 above is not a real value. */
+  carbsKnown: boolean;
+  fatKnown: boolean;
+  carbsEstimated: boolean;
+  fatEstimated: boolean;
   servings: number;
   ingredients: string[];
   steps: string[];
@@ -43,6 +49,8 @@ export interface RecipeVM {
   ratingCount: number;
   /** Set by the backend when the allergy/diet filter applied; `limited` = not every ingredient could be checked. */
   dietaryCheck: DietaryCheck | null;
+  allergens: AllergenInfo | null;
+  dietaryConflicts: string[];
 }
 
 const checkOf = (v: unknown): DietaryCheck | null =>
@@ -70,18 +78,22 @@ export function toRecipeVM(r: Recipe): RecipeVM {
   const category = str(r.category);
   return {
     id: r.id,
-    title: r.title,
+    title: cleanTitle(r.title),
     image: str(r.imageUrl),
     minutes,
     time: minutes > 0 ? `${minutes} min` : "",
     category,
     badge:
       minutes <= 20 && ingredients.length <= 8 && (r.steps ?? []).length <= 5 ? "Easy" : "Medium",
-    description: str(r.description),
+    description: cleanDescription(str(r.description)),
     calories,
     protein,
     carbs: num(r.carbs),
     fat: num(r.fat),
+    carbsKnown: typeof r.carbs === "number",
+    fatKnown: typeof r.fat === "number",
+    carbsEstimated: !!r.estimatedNutrients?.includes("carbs"),
+    fatEstimated: !!r.estimatedNutrients?.includes("fat"),
     servings: num(r.servings, 1),
     ingredients,
     steps: r.steps ?? [],
@@ -90,10 +102,14 @@ export function toRecipeVM(r: Recipe): RecipeVM {
     averageRating: typeof r.averageRating === "number" ? r.averageRating : null,
     ratingCount: num(r.ratingCount),
     dietaryCheck: checkOf(r.dietaryCheck),
+    allergens: r.allergens ?? null,
+    dietaryConflicts: r.dietaryConflicts ?? [],
   };
 }
 
 export interface HackVM {
+  allergens: AllergenInfo | null;
+  dietaryConflicts: string[];
   id: string;
   title: string;
   image: string;
@@ -185,6 +201,8 @@ export function toHackVM(h: FastHack, menu?: MenuItem | null): HackVM {
     why: str(menu?.whyThisWorks),
     usual: usualOf(h),
     dietaryCheck: checkOf(h.dietaryCheck) ?? checkOf(menu?.dietaryCheck),
+    allergens: h.allergens ?? null,
+    dietaryConflicts: h.dietaryConflicts ?? [],
   };
 }
 

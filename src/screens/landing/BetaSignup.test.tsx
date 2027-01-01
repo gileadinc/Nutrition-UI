@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BetaSignupButton } from "./BetaSignup";
 import { BetaSignupError } from "@/lib/beta/submit";
@@ -93,19 +93,88 @@ async function openAndFillWithPhone(phone: string) {
 }
 
 describe("BetaSignupButton dismissal", () => {
-  it("stays open on Escape and outside click, closes with the X button", async () => {
+  it("closes on Escape, outside click, and the X button", async () => {
     const user = userEvent.setup();
     render(<BetaSignupButton>Sign up as beta tester</BetaSignupButton>);
     await user.click(screen.getByRole("button", { name: /sign up as beta tester/i }));
-    const dialog = screen.getByRole("dialog");
 
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /sign up as beta tester/i }));
+    const dialog = screen.getByRole("dialog");
     await user.click(dialog.parentElement as HTMLElement);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /sign up as beta tester/i }));
     await user.click(screen.getByRole("button", { name: /close/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+});
+
+describe("BetaSignupButton with the reCAPTCHA checkbox", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    delete (window as { grecaptcha?: unknown }).grecaptcha;
+  });
+
+  it("holds the form and offers a retry when the check can’t load", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_CHECKBOX_SITE_KEY_DEV", "dev-key");
+    const append = document.head.appendChild.bind(document.head);
+    let attempts = 0;
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (!(node instanceof HTMLScriptElement)) return append(node);
+      attempts += 1;
+      queueMicrotask(() => node.onerror?.(new Event("error")));
+      return node;
+    });
+    // A detached script can't be removed, which the loader does on failure.
+    vi.spyOn(HTMLScriptElement.prototype, "remove").mockImplementation(() => {});
+    const user = await openAndFill();
+
+    expect(await screen.findByText(/check didn’t load/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /join the beta/i }));
+    expect(submit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+    await waitFor(() => expect(attempts).toBe(2));
+  });
+
+  it("needs the box ticked, sends its token, and clears it after a failure", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_CHECKBOX_SITE_KEY_DEV", "dev-key");
+    let tick: (token: string) => void = () => {};
+    const reset = vi.fn();
+    (window as { grecaptcha?: unknown }).grecaptcha = {
+      ready: (cb: () => void) => cb(),
+      render: (_el: HTMLElement, options: { callback: (token: string) => void }) => {
+        tick = options.callback;
+        return 1;
+      },
+      reset,
+    };
+    const append = document.head.appendChild.bind(document.head);
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
+      if (!(node instanceof HTMLScriptElement)) return append(node);
+      queueMicrotask(() => node.onload?.(new Event("load")));
+      return node;
+    });
+    submit.mockRejectedValue(new BetaSignupError("Try again later."));
+    const user = await openAndFill();
+    const join = screen.getByRole("button", { name: /join the beta/i });
+
+    await user.click(join);
+    expect(screen.getByRole("alert")).toHaveTextContent(/not a robot/i);
+    expect(submit).not.toHaveBeenCalled();
+
+    act(() => tick("token-1"));
+    await user.click(join);
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ recaptchaToken: "token-1" }));
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(1));
+
+    await user.click(join);
+    expect(screen.getByRole("alert")).toHaveTextContent(/not a robot/i);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
 });

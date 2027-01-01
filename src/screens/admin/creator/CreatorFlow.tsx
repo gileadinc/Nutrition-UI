@@ -27,16 +27,17 @@ import { CATEGORIES } from "../settingsStore";
 import { SideSheet } from "../SideSheet";
 import { FIELD, Loading, StatusBadge } from "../ui";
 import { CreatorNutrition, MACROS, type Macro } from "./CreatorNutrition";
+import { RecipeBenefits, RecipeDetailsFields } from "./RecipeDetailsFields";
 import { DetailPreview, type DishPreview } from "./DetailPreview";
 import { parseRecipe } from "./parseRecipe";
 import { Card, Labelled, StepEntry } from "./steps";
 import { DIFFICULTIES, otherTags, pickedTag, withOthers, withPicked } from "./tags";
 import { useHackMenuItem } from "./useHackMenuItem";
 
-type StepKey = "details" | "ingredients" | "method" | "order" | "benefits" | "nutrition" | "image" | "preview";
+type StepKey = "details" | "method" | "order" | "benefits" | "image" | "preview";
 type Sheet =
-  | "steps" | "card" | "detail" | "timing" | "tags" | "paste" | "existing" | "outcome"
-  | "checks" | "ingredients";
+  | "steps" | "card" | "detail" | "tags" | "paste" | "existing" | "outcome"
+  | "checks";
 
 /** What a new card starts with: a copy of a template, or a built-in quick template. Nothing is saved until the editor saves. */
 export interface CardSeed {
@@ -45,42 +46,41 @@ export interface CardSeed {
   menuItem?: AdminItem | null;
 }
 
-const STEPS: Record<"recipes" | "fast-hacks", { key: StepKey; label: string }[]> = {
-  recipes: [
-    { key: "details", label: "Dish details" },
-    { key: "ingredients", label: "Ingredients" },
-    { key: "method", label: "Method" },
-    { key: "nutrition", label: "Nutrition" },
-    { key: "image", label: "Image" },
-    { key: "preview", label: "Preview" },
-  ],
-  "fast-hacks": [
-    { key: "details", label: "Dish details" },
-    { key: "order", label: "Order" },
-    { key: "benefits", label: "Benefits" },
-    { key: "nutrition", label: "Nutrition" },
-    { key: "image", label: "Image" },
-    { key: "preview", label: "Preview" },
-  ],
-};
+// The dish with its ingredients and macros comes first. A hack's Review step only joins the
+// stepper once there is a photo to review, matching the design: nothing to check before then.
+const RECIPE_STEPS: { key: StepKey; label: string }[] = [
+  { key: "details", label: "Recipe details" },
+  { key: "method", label: "Instructions" },
+  { key: "image", label: "Dish photo" },
+  { key: "preview", label: "Review" },
+];
+/** The step rail's names, shorter than each step's heading. */
+const SHORT: Partial<Record<StepKey, string>> = { details: "Details", image: "Photo" };
+const hackSteps = (hasPhoto: boolean): { key: StepKey; label: string }[] => [
+  { key: "details", label: "Fast Food Hack details" },
+  { key: "order", label: "Start your order" },
+  { key: "benefits", label: "Compared to the usual" },
+  { key: "image", label: "Dish photo" },
+  ...(hasPhoto ? [{ key: "preview" as const, label: "Review" }] : []),
+];
 
 /** The step that owns a field, so "finish this" lands in the right place. */
 const STEP_FOR_FIELD: Record<string, StepKey> = {
-  ingredients: "ingredients",
+  ingredients: "details",
   steps: "method",
   orderLine: "order",
   why: "benefits",
-  calories: "nutrition",
-  protein: "nutrition",
-  carbs: "nutrition",
-  fat: "nutrition",
+  calories: "details",
+  protein: "details",
+  carbs: "details",
+  fat: "details",
   imageUrl: "image",
 };
 
 /** What the API insists on before a new item can be created at all. */
 const NEEDED_TO_CREATE = { recipes: ["title", "description"], "fast-hacks": ["title", "description", "restaurantId"] };
 
-const BENEFITS: FieldDef = { key: "goalBenefits", label: "Goal benefits", type: "list" };
+const BENEFITS: FieldDef = { key: "goalTags", label: "Goal benefits", type: "list" };
 const REASONS: FieldDef = { key: "why", label: "Reasons", type: "list" };
 
 const rows = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -166,8 +166,11 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
   const { values, set, setValues, status, id, busy, missing, reqs, dirty, placeholder, pendingGenerated, restaurants } = editor;
   if (restaurants.data && restaurants.data.items !== restaurantList) setRestaurantList(restaurants.data.items);
 
-  const steps = STEPS[kind];
-  const [index, setIndex] = useState(0);
+  const hasPhoto = !!(values.imageUrl || pendingGenerated?.src || placeholder?.src);
+  const steps = recipe ? RECIPE_STEPS : hackSteps(hasPhoto);
+  const [rawIndex, setIndex] = useState(0);
+  // Removing a hack's photo can drop the Review step out from under the current index.
+  const index = Math.min(rawIndex, steps.length - 1);
   const step = steps[index].key;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [manual, setManual] = useState(false);
@@ -205,7 +208,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   const jumpTo = (r: Requirement) => {
     show(STEP_FOR_FIELD[r.field] ?? "details");
-    if (r.field === "prepTimeMinutes") setSheet("timing");
     if (MACROS.some(([k]) => k === r.field)) setManual(true);
   };
 
@@ -256,8 +258,8 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
   const tags = values.goalTags ?? "";
   const difficulty = recipe ? pickedTag(tags, DIFFICULTIES) : "";
   const category = recipe ? (values.category ?? "") : pickedTag(tags, CATEGORIES);
-  const freeTags = otherTags(tags, recipe ? DIFFICULTIES : CATEGORIES);
-  const setFreeTags = (next: string) => set("goalTags", withOthers(tags, recipe ? DIFFICULTIES : CATEGORIES, next));
+  const freeTags = recipe ? tags : otherTags(tags, CATEGORIES);
+  const setFreeTags = (next: string) => set("goalTags", recipe ? next : withOthers(tags, CATEGORIES, next));
 
   const image = values.imageUrl || pendingGenerated?.src || placeholder?.src || null;
   const restaurantName = String(restaurants.data?.items.find((r) => r.id === values.restaurantId)?.name ?? "");
@@ -282,12 +284,14 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
     />
   );
   const complete: Record<StepKey, boolean> = {
-    details: !!values.title?.trim() && !!values.description?.trim() && (recipe || !!values.restaurantId),
-    ingredients: rows(values.ingredients).length > 0,
+    details:
+      !!values.title?.trim() &&
+      !!values.description?.trim() &&
+      totals.calories > 0 &&
+      (recipe ? rows(values.ingredients).length > 0 : !!values.restaurantId),
     method: rows(values.steps).length > 0,
     order: !!hack.order.base.trim() && !!hack.order.line.trim(),
     benefits: rows(hack.order.why).length > 0,
-    nutrition: totals.calories > 0,
     image: !!image,
     preview: missing.length === 0 && !fresh,
   };
@@ -316,9 +320,10 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   const title =
     step === "image" ? "Create or choose an image" : step === "preview" ? `Preview your ${noun}` : steps[index].label;
+  const reviewing = step === "preview";
   const subtitle = fresh
     ? recipe
-      ? "Name the recipe and tell readers what to expect."
+      ? "The name and description appear on the card."
       : "Name the hack and pick where to order it."
     : values.title?.trim() || "Untitled draft";
 
@@ -334,17 +339,26 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-3 pb-10">
-      <p className="flex flex-wrap items-center gap-2 text-[13px] text-text-secondary">
-        <Link to={fresh ? `${ROUTES.adminCatalogue}?create=${kind}` : list} className="font-semibold text-brand-navy hover:underline">
-          {fresh ? "Create content" : "Content"}
+      <div className="flex flex-wrap items-center gap-4 border-b border-border-default pb-4">
+        <Link
+          to={fresh ? `${ROUTES.adminCatalogue}?create=${kind}` : list}
+          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-border-default bg-white px-5 text-sm font-semibold text-brand-navy hover:bg-navy-soft"
+        >
+          <Icon name="chevronLeft" size={14} />
+          Back to Content
         </Link>
-        <span aria-hidden>/</span>
-        <span>{recipe ? "Recipe" : "Fast Hack"}</span>
+        <div>
+          <h1 className="text-2xl font-bold leading-tight tracking-tight text-brand-navy">
+            {fresh ? "Create" : "Edit"} content
+          </h1>
+          <p className="text-xs text-text-secondary">Build your dish, review it and save when ready.</p>
+        </div>
         {!fresh && <StatusBadge status={status} />}
-      </p>
+      </div>
 
       <CreatorProgress
-        steps={steps.map((x) => x.label)}
+        steps={steps.map((x) => SHORT[x.key] ?? x.label)}
+        heading={steps[index].label}
         complete={steps.map((x) => complete[x.key])}
         current={index + 1}
         type={recipe ? "Recipe" : "Fast Food Hack"}
@@ -357,9 +371,13 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-3">
+      {/* One card per step, its parts divided by rules rather than boxed again. */}
+      <div className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border-default bg-white p-5 shadow-card sm:p-6 [&>section]:rounded-none [&>section]:border-x-0 [&>section]:border-b-0 [&>section]:border-t [&>section]:border-border-divider [&>section]:px-0 [&>section]:pb-0 [&>section]:pt-5 [&>fieldset>section]:rounded-none [&>fieldset>section]:border-x-0 [&>fieldset>section]:border-b-0 [&>fieldset>section]:border-t [&>fieldset>section]:border-border-divider [&>fieldset>section]:px-0 [&>fieldset>section]:pb-0 [&>fieldset>section]:pt-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-accent-ink">
+            {String(index + 1).padStart(2, "0")} · {SHORT[step] ?? steps[index].label}
+          </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-brand-navy">{title}</h1>
           <p className="truncate text-[13px] text-text-secondary">{subtitle}</p>
         </div>
@@ -400,10 +418,14 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
         disabled={!editable}
         className="flex min-w-0 flex-col gap-3 border-0 p-0 [&:disabled_:is(input,textarea,select)]:bg-brand-warm-gray [&:disabled_:is(input,textarea,select)]:text-text-secondary"
       >
-        {step === "details" && (
+        {step === "details" && recipe && (
+          <RecipeDetailsFields values={values} set={set} />
+        )}
+
+        {step === "details" && !recipe && (
           <Card title="Basics" hint="What people see first in the app.">
             <Labelled label="Title" htmlFor="f-title">
-              <input id="f-title" value={values.title} placeholder={recipe ? "e.g. Roasted sweet potato bowl" : "e.g. Crispy chicken sandwich hack"} onChange={(e) => set("title", e.target.value)} className={FIELD} />
+              <input id="f-title" value={values.title} placeholder="e.g. Crispy chicken sandwich hack" onChange={(e) => set("title", e.target.value)} className={FIELD} />
             </Labelled>
             {!recipe && (
               <Labelled label="Restaurant" htmlFor="f-restaurantId">
@@ -428,18 +450,12 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
               label="Category"
               choices={CATEGORIES}
               value={category}
-              onPick={(c) => (recipe ? set("category", c) : set("goalTags", withPicked(tags, CATEGORIES, c)))}
+              onPick={(c) => set("goalTags", withPicked(tags, CATEGORIES, c))}
             />
             <Labelled label="Description" htmlFor="f-description">
               <textarea id="f-description" rows={3} maxLength={160} value={values.description} onChange={(e) => set("description", e.target.value)} className={FIELD} />
               <p className="mt-1 text-[11px] text-text-secondary">{values.description.length} / 160</p>
             </Labelled>
-          </Card>
-        )}
-
-        {step === "ingredients" && (
-          <Card title="What goes in it?" hint="Search or pick a suggestion, then add the amount you use.">
-            <IngredientStep value={values.ingredients} onChange={(v) => set("ingredients", v)} />
           </Card>
         )}
 
@@ -491,25 +507,61 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </fieldset>
 
       {step === "details" && (
+        <>
+          <fieldset disabled={!editable} className="min-w-0 border-0 p-0">
+            <Card
+              title="Ingredients & macros"
+              hint={
+                recipe
+                  ? "Choose an ingredient, its quantity and measurement, for example 150 g."
+                  : "What is in the final order. Used for the estimate; not saved with the hack."
+              }
+              aside={
+                recipe && fresh ? (
+                  <Button variant="ghost" size="sm" onClick={() => setSheet("paste")}>
+                    Paste a recipe
+                  </Button>
+                ) : undefined
+              }
+            >
+              <div data-ingredients>
+                <IngredientStep
+                  value={recipe ? values.ingredients : hackFoods}
+                  onChange={recipe ? (v) => set("ingredients", v) : setHackFoods}
+                />
+              </div>
+            </Card>
+          </fieldset>
+          <CreatorNutrition
+            compact={recipe}
+            disabled={!editable}
+            values={macros}
+            onChange={setMacro}
+            onApply={applyMacros}
+            ingredients={recipe ? values.ingredients : hackFoods}
+            onAddIngredients={() => document.querySelector<HTMLInputElement>('[data-ingredients] input')?.focus()}
+            servings={recipe ? values.servings : hackServings}
+            onServings={(v) => (recipe ? set("servings", v) : setHackServings(v))}
+            result={editor.nutritionResult}
+            onResult={editor.setNutritionResult}
+            manual={manual}
+            onManual={setManual}
+          />
+        </>
+      )}
+
+      {step === "details" && recipe && <RecipeBenefits />}
+
+      {step === "details" && !recipe && (
         <div className="flex flex-wrap items-center gap-2">
-          {recipe && (
-            <Button variant="secondary" size="sm" onClick={() => setSheet("timing")}>
-              Timing and difficulty · {[values.prepTimeMinutes && `${values.prepTimeMinutes} min`, difficulty].filter(Boolean).join(", ") || "Not set"}
-            </Button>
-          )}
-          {recipe && editable && (
+          {editable && (
             <Button variant="ghost" size="sm" onClick={() => setSheet("tags")}>
               Goal tags{rows(freeTags).length ? ` · ${rows(freeTags).length}` : ""}
             </Button>
           )}
-          {!recipe && editable && (
+          {editable && (
             <Button variant="ghost" size="sm" onClick={() => setSheet("outcome")}>
               Outcome line{values.outcome ? " · Set" : ""}
-            </Button>
-          )}
-          {fresh && recipe && (
-            <Button variant="ghost" size="sm" onClick={() => setSheet("paste")}>
-              Paste a recipe instead
             </Button>
           )}
           {fresh && (
@@ -518,23 +570,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
             </Button>
           )}
         </div>
-      )}
-
-      {step === "nutrition" && (
-        <CreatorNutrition
-          disabled={!editable}
-          values={macros}
-          onChange={setMacro}
-          onApply={applyMacros}
-          ingredients={recipe ? values.ingredients : hackFoods}
-          onAddIngredients={() => (recipe ? void go("ingredients") : setSheet("ingredients"))}
-          servings={recipe ? values.servings : hackServings}
-          onServings={(v) => (recipe ? set("servings", v) : setHackServings(v))}
-          result={editor.nutritionResult}
-          onResult={editor.setNutritionResult}
-          manual={manual}
-          onManual={setManual}
-        />
       )}
 
       {step === "image" &&
@@ -584,7 +619,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           <p className="text-sm text-text-secondary">The current image is shown in the preview.</p>
         ))}
 
-      {step === "preview" && (
+      {reviewing && (
         <Card
           title={missing.length ? `${missing.length} ${missing.length === 1 ? "item" : "items"} to finish` : "Ready for review"}
           hint={missing.length ? "Open the checklist to go straight to any missing detail." : "Check how it looks in the app before handing it off."}
@@ -611,12 +646,12 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
         </Card>
       )}
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-[var(--admin-icon-well)] px-4 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
         {index > 0 ? (
-          <Button variant="ghost" onClick={() => void go(steps[index - 1].key)} disabled={busy}>
-            Back
+          <Button variant="secondary" onClick={() => void go(steps[index - 1].key)} disabled={busy}>
+            ← Back
           </Button>
-        ) : fresh ? (
+        ) : fresh && !recipe ? (
           <Button variant="ghost" disabled={busy} onClick={() => void editor.run("draft")}>
             Save draft
           </Button>
@@ -625,7 +660,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
         )}
         {index < steps.length - 1 ? (
           <Button loading={busy} onClick={() => void go(steps[index + 1].key)}>
-            {step === "image" && !image ? "Skip photo for now" : `Continue to ${steps[index + 1].label.toLowerCase()}`}
+            {step === "image" && !image ? "Skip photo for now" : "Continue →"}
           </Button>
         ) : editable ? (
           <Button loading={busy} onClick={() => void editor.run("submit", jumpTo)}>
@@ -647,6 +682,7 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
       </footer>
       </div>
       <aside aria-label="Live card preview" className="sticky top-4 hidden xl:block">
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-text-secondary">Live preview</p>
         {livePreview}
       </aside>
       </div>
@@ -677,19 +713,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           </ul>
         </SideSheet>
       )}
-      {sheet === "timing" && (
-        <SideSheet title="Timing and difficulty" onClose={() => setSheet(null)}>
-          <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4 border-0 p-0">
-            <Labelled label="Time (minutes)" htmlFor="f-prepTimeMinutes">
-              <input id="f-prepTimeMinutes" type="number" min={1} value={values.prepTimeMinutes} onChange={(e) => set("prepTimeMinutes", e.target.value)} className={FIELD} />
-            </Labelled>
-            <Chips label="Difficulty" choices={DIFFICULTIES} value={difficulty} onPick={(d) => set("goalTags", withPicked(tags, DIFFICULTIES, d))} />
-          </fieldset>
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => setSheet(null)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
       {sheet === "tags" && (
         <SideSheet title="Goal tags" onClose={() => setSheet(null)}>
           <ListEditor id="f-goalTags" field={type.fields.find((f) => f.key === "goalTags")!} value={freeTags} onChange={setFreeTags} inputRef={noRef} />
@@ -706,17 +729,6 @@ export function CreatorFlow({ type, item, seed }: { type: ContentType; item: Adm
           </Labelled>
           <div className="mt-5 flex justify-end">
             <Button onClick={() => setSheet(null)}>Done</Button>
-          </div>
-        </SideSheet>
-      )}
-      {sheet === "ingredients" && (
-        <SideSheet title="Ingredients in your final order" onClose={() => setSheet(null)}>
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-text-secondary">Used to work out the estimate. They aren’t saved with the hack.</p>
-            <IngredientStep value={hackFoods} onChange={setHackFoods} />
-            <div className="flex justify-end">
-              <Button onClick={() => setSheet(null)}>Done</Button>
-            </div>
           </div>
         </SideSheet>
       )}

@@ -1,7 +1,7 @@
 /**
- * Syringe with a check badge — the GLP-1 option in the design. Lucide has no
- * such icon, so this composes its `syringe` paths with a check circle in the
- * lower-right, drawn to lucide's 24px / 2px-stroke grid.
+ * Syringe with a check badge — the GLP-1 option in the design. the shared set has no
+ * such icon, so this composes syringe paths with a check circle in the
+ * lower-right, drawn to a 24px / 2px-stroke grid.
  */
 export function SyringeCheck({ size = 24, ...props }: { size?: number } & React.SVGProps<SVGSVGElement>) {
   return (

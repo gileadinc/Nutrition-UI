@@ -9,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { BulkRunnerView } from "../bulk/BulkRunnerView";
 import { CatalogueScreen } from "../CatalogueScreen";
+import { ContentChecks } from "../ContentChecks";
 import { Button } from "../primitives";
 import { ImageStudioDrawer } from "../studio/ImageStudioDrawer";
 import { LibraryView } from "../studio/LibraryView";
@@ -32,8 +33,8 @@ export function ForkStudioApp() {
 
 const TOOLBAR: { view: View; label: string; icon: IconName }[] = [
   { view: "image-studio", label: "Image Studio", icon: "camera" },
-  { view: "library", label: "Library", icon: "folder" },
-  { view: "bulk", label: "Bulk upload", icon: "folderAdd" },
+  { view: "bulk", label: "Bulk Upload", icon: "csvFile" },
+  { view: "library", label: "Library", icon: "bookmark" },
 ];
 
 const kindParam = (v: string | null): "all" | "recipes" | "fast-hacks" => (v === "recipes" || v === "fast-hacks" ? v : "all");
@@ -45,6 +46,7 @@ function ForkStudio() {
 
   const view = (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : null;
   const creating = params.get("create") !== null;
+  const checking = params.get("view") === "checks";
   const forParam = params.get("for");
   const [forKind, forId] = (forParam ?? "").split(":");
 
@@ -92,11 +94,12 @@ function ForkStudio() {
     [data.cards],
   );
 
-  const pill = "inline-flex min-h-10 items-center gap-2 rounded-full border border-border-default bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-navy-soft";
+  const waiting = data.cards.filter((c) => c.status === "IN_REVIEW").length;
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-border-default bg-white px-4 text-sm font-semibold text-brand-navy hover:bg-navy-soft";
 
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-5">
-      {creating ? (
+      {checking ? null : creating ? (
         <div>
           <button
             type="button"
@@ -107,28 +110,39 @@ function ForkStudio() {
           </button>
         </div>
       ) : (
+        <>
+        <nav aria-label="Content sections" className="inline-flex w-fit gap-1 rounded-2xl border border-border-default bg-[var(--admin-icon-well)] p-1 text-sm font-semibold">
+          <span aria-current="page" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-brand-navy shadow-sm">
+            <Icon name="adminContent" size={17} /> Content library
+          </span>
+          <Link to={ROUTES.adminReview} className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-text-secondary hover:text-brand-navy">
+            <Icon name="adminReview" size={17} /> Review{waiting ? <span className="ml-2 text-xs">{waiting}</span> : null}
+          </Link>
+        </nav>
+        <div className="[&_h1]:font-bold">
         <PageHeader
           title="Content"
-          subtitle="Recipes and Fast Hacks: create, edit, photograph and send them for review."
           actions={
             <>
+              <Button icon="plusSign" className="min-h-11 px-4 text-sm" onClick={() => update({ create: "1" })}>
+                Create Content
+              </Button>
               {TOOLBAR.map((t) => (
-                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={pill}>
-                  <Icon name={t.icon} size={15} /> {t.label}
+                <button key={t.view} type="button" onClick={() => update({ view: t.view, for: null })} className={cn(pill, t.view === "image-studio" ? "border-text-secondary" : "text-text-secondary")}>
+                  <Icon name={t.icon} size={16} /> {t.label}
                 </button>
               ))}
-              <Link to={`${ROUTES.adminCatalogue}?type=restaurants`} className={pill}>
-                <Icon name="restaurant" size={15} /> Restaurants &amp; menu items
-              </Link>
-              <Button icon="plusSign" onClick={() => update({ create: "1" })}>
-                Create
-              </Button>
             </>
           }
-        />
+        >
+        </PageHeader>
+        </div>
+        </>
       )}
 
-      {creating ? (
+      {checking ? (
+        <ContentChecks />
+      ) : creating ? (
         <CreateEntry
           catalog={data.templates}
           catalogStatus={data.status}
@@ -147,7 +161,6 @@ function ForkStudio() {
           initialKind={kindParam(params.get("type"))}
           initialSearch={params.get("q") ?? ""}
           onPhoto={openPhoto}
-          onOpenLibrary={() => update({ view: "library", for: null })}
         />
       )}
 

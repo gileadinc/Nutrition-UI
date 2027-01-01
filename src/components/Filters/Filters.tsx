@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "@/components/Icon";
-import { Link } from "@/lib/nav";
+import { Link, useSearchParams } from "@/lib/nav";
 import { PrimaryButton } from "@/components/Button";
 import { CheckMark, SavedCountLink } from "@/components/Layout";
 import { BrandMark } from "@/components/Cards";
@@ -15,7 +15,7 @@ import { PAGE_TITLE, PILL, SELECTED_CHIP, SWITCH_ON } from "@/components/styles"
 export interface FacetOption {
   value: string;
   label: string;
-  /** Number of results if this option were applied (0 disables unselected options). */
+  /** Number of results if this option were applied (0 disables unselected options; negative hides it). */
   count: number;
   icon?: IconName;
 }
@@ -89,10 +89,18 @@ function SheetBody({
   children,
 }: FilterSheetProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
+  // Edits are a draft: only "Show N results" keeps them. Closing any other
+  // way (X, Escape, backdrop tap) puts the URL back as it was on open.
+  const [params, setParams] = useSearchParams();
+  const [opened] = useState(() => params.toString());
+  const dismiss = () => {
+    if (params.toString() !== opened) setParams(new URLSearchParams(opened), { replace: true });
+    onClose();
+  };
+  const closeRef = useRef(dismiss);
   useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+    closeRef.current = dismiss;
+  });
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -136,7 +144,7 @@ function SheetBody({
         type="button"
         aria-label="Close filters"
         tabIndex={-1}
-        onClick={onClose}
+        onClick={dismiss}
         className="absolute inset-0 size-full cursor-default bg-black/50 motion-safe:animate-[fade-in_200ms_ease-out]"
       />
       <div
@@ -146,51 +154,43 @@ function SheetBody({
         aria-label={label}
         tabIndex={-1}
         data-testid="filter-sheet"
-        className="filter-sheet-panel relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white focus:outline-none md:h-dvh md:max-h-none md:w-[420px] md:rounded-none md:rounded-l-[20px]"
+        className="filter-sheet-panel relative flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white focus:outline-none md:h-dvh md:max-h-none md:w-[min(90vw,480px)] md:rounded-none md:rounded-l-[20px]"
       >
         <header className="shrink-0 border-b border-border-divider px-5 pb-3">
           <span
             aria-hidden
             className="mx-auto mt-2.5 block h-1 w-9 rounded-full bg-border-default md:hidden"
           />
-          <div className="flex min-h-14 items-center gap-3 pt-1 md:pt-3">
-            <span
-              aria-hidden
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft"
-            >
-              <Icon name="filterSliders" size={20} color="var(--color-primary)" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="flex items-center gap-2 text-[20px] leading-6 type-section-title tracking-[-0.9px] text-brand-navy">
-                Filters
-                {activeCount > 0 && <CountBadge count={activeCount} />}
-              </h2>
-              <p className="truncate text-[12px] type-meta text-text-secondary">
-                {resultLabel.replace(/^Show /, "")}
-              </p>
-            </div>
+          <div className="flex min-h-14 items-center gap-2 pt-1 md:pt-3">
+            <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl leading-6 type-section-title text-brand-navy">
+              Filters &amp; sort
+              {activeCount > 0 && <CountBadge count={activeCount} />}
+            </h2>
             <button
               type="button"
-              onClick={onClose}
+              onClick={onReset}
+              disabled={activeCount === 0}
+              className="min-h-11 shrink-0 px-2 text-[13px] type-button text-primary disabled:cursor-not-allowed disabled:text-text-neutral-500"
+            >
+              Clear all
+            </button>
+            <button
+              type="button"
+              onClick={dismiss}
               aria-label="Close"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-warm-gray"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-soft"
             >
               <Icon name="close" size={16} color="var(--color-text-primary)" />
             </button>
           </div>
+          <p className="text-[13px] type-meta leading-5 text-text-secondary">
+            Changes apply when you’re ready.
+          </p>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-brand-cream px-5 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-5 pb-4">
           {children}
         </div>
         <footer className="flex shrink-0 items-center gap-3 border-t border-border-divider bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={activeCount === 0}
-            className="tap-44 relative flex min-h-11 shrink-0 items-center px-2 text-[14px] type-button text-primary disabled:cursor-not-allowed disabled:text-text-neutral-500"
-          >
-            Reset
-          </button>
           <div className="min-w-0 flex-1">
             <PrimaryButton label={resultLabel} onPress={onClose} />
           </div>
@@ -202,15 +202,6 @@ function SheetBody({
     </div>
   );
 }
-
-const SECTION_ICONS: Record<string, IconName> = {
-  Restaurant: "restaurant",
-  "Meal type": "forkSpoon",
-  "Goal focus": "target",
-  Nutrition: "fire",
-  "Diet & goals": "leaf",
-  "Nutrition & shopping": "shoppingCart",
-};
 
 /** Collapsible card section inside the filter sheet / sidebar. */
 export function FilterSection({
@@ -230,32 +221,19 @@ export function FilterSection({
 }) {
   const [open, setOpen] = useState(defaultOpen || !!active);
   const id = useId();
-  const iconName = icon ?? SECTION_ICONS[title] ?? "filterSliders";
+  void icon;
   return (
-    <section className="mt-3 overflow-hidden rounded-2xl border border-border-divider bg-white">
+    <section className="border-b border-border-divider last:border-b-0">
       <h3>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          className="flex min-h-12 w-full items-center gap-3 py-2 text-left"
         >
-          <span
-            aria-hidden
-            className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-full",
-              active ? "bg-primary-soft" : "bg-brand-cream",
-            )}
-          >
-            <Icon
-              name={iconName}
-              size={18}
-              color={active ? "var(--color-primary)" : "var(--color-brand-navy)"}
-            />
-          </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] type-item-title tracking-[-0.4px] text-brand-navy">
+            <span className="block text-sm type-section-title text-brand-navy">
               {title}
             </span>
             {!open && (
@@ -281,7 +259,7 @@ export function FilterSection({
         </button>
       </h3>
       {open && (
-        <div id={id} className="flex flex-col gap-5 border-t border-border-divider px-4 pt-4 pb-4">
+        <div id={id} className="flex flex-col gap-5 pb-4 pt-1">
           {children}
         </div>
       )}
@@ -403,7 +381,11 @@ export function ChipGroup({
               type="button"
               aria-pressed={on}
               disabled={disabled}
-              aria-label={`${o.label}, ${o.count} ${o.count === 1 ? "result" : "results"}`}
+              aria-label={
+                o.count < 0
+                  ? o.label
+                  : `${o.label}, ${o.count} ${o.count === 1 ? "result" : "results"}`
+              }
               onClick={() => onToggle(o.value)}
               className={cn(
                 "tap-44 relative flex h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
@@ -420,70 +402,24 @@ export function ChipGroup({
                 o.icon && <Icon name={o.icon} size={16} color="currentColor" />
               )}
               {o.label}
-              <span
-                aria-hidden
-                className={cn(
-                  "rounded-full px-1.5 text-[12px] tabular-nums",
-                  on
-                    ? "bg-white/20 text-on-selected"
-                    : disabled
-                      ? "text-text-neutral-500"
-                      : "bg-brand-cream text-text-secondary",
-                )}
-              >
-                {o.count}
-              </span>
+              {o.count >= 0 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "rounded-full px-1.5 text-[12px] tabular-nums",
+                    on
+                      ? "bg-white/20 text-on-selected"
+                      : disabled
+                        ? "text-text-neutral-500"
+                        : "bg-brand-cream text-text-secondary",
+                  )}
+                >
+                  {o.count}
+                </span>
+              )}
             </button>
           );
         })}
-      </div>
-    </fieldset>
-  );
-}
-
-/** "Quick picks": a few one-tap numeric filters shown at the top of the filter sheet. */
-export function QuickPicks({
-  options,
-}: {
-  options: { label: string; pressed: boolean; count: number; onPress: () => void }[];
-}) {
-  return (
-    <fieldset className="pt-5">
-      <legend className="sr-only">Quick picks</legend>
-      <p
-        aria-hidden
-        className="flex items-center gap-1.5 text-[12px] uppercase tracking-[0.08em] type-item-title text-text-secondary"
-      >
-        <Icon name="bolt" size={13} color="currentColor" />
-        Quick picks
-      </p>
-      <div aria-label="Quick filters" className="mt-2.5 flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            aria-pressed={o.pressed}
-            onClick={o.onPress}
-            className={cn(
-              "tap-44 relative flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-              o.pressed
-                ? cn(SELECTED_CHIP, "type-button")
-                : "type-button-secondary border-border-default bg-white text-text-primary hover:border-text-neutral-400 hover:bg-brand-cream",
-            )}
-          >
-            {o.pressed && <CheckMark size={12} />}
-            {o.label}
-            <span
-              aria-hidden
-              className={cn(
-                "rounded-full px-1.5 text-[12px] tabular-nums",
-                o.pressed ? "bg-white/20 text-on-selected" : "bg-brand-cream text-text-secondary",
-              )}
-            >
-              {o.count}
-            </span>
-          </button>
-        ))}
       </div>
     </fieldset>
   );
@@ -785,6 +721,40 @@ export function ListingToolbar({
         </p>
       )}
     </header>
+  );
+}
+
+export interface QuickFilter {
+  label: string;
+  selected: boolean;
+  /** How many results switching it on would leave; at zero it can't be switched on. */
+  count: number;
+  onToggle: () => void;
+}
+
+/** The common filters, one tap away under the meal rail (forkthis-web `QuickCatalogueFilters`). */
+export function QuickFilters({ options }: { options: QuickFilter[] }) {
+  return (
+    <div role="group" aria-label="Common filters" className="mb-3 grid min-w-0 grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
+      {options.map(({ label, selected, count, onToggle }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={selected}
+          disabled={!selected && count === 0}
+          onClick={onToggle}
+          className={cn(
+            "flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[13px] type-button transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:justify-start",
+            selected
+              ? "border-brand-navy bg-navy-soft text-brand-navy ring-1 ring-brand-navy"
+              : "border-border-default bg-white text-brand-navy hover:border-brand-navy hover:bg-navy-soft disabled:cursor-not-allowed disabled:border-border-divider disabled:bg-white disabled:opacity-65",
+          )}
+        >
+          {selected && <Icon name="tick" size={14} color="currentColor" />}
+          <span className="min-w-0 break-words text-center">{label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

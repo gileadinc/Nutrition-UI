@@ -1,45 +1,65 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ROUTES } from "@/lib/constants/routes";
+import { lockBodyScroll } from "@/lib/hooks/scrollLock";
+import { useNavigate } from "@/lib/nav";
 import { AppImage } from "@/components/AppImage";
-import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/Icon";
 import { Button, Notice } from "../primitives";
+import { toast } from "@/lib/store/toast";
+import { AddRestaurantChat } from "./AddRestaurantChat";
 import { RestaurantPrompts } from "./RestaurantPrompts";
 import { StudioComposer } from "./StudioComposer";
 import { StudioInspector } from "./StudioInspector";
-import { StudioModal } from "./StudioModal";
+import { StudioHistorySidebar, newConversationId, useStudioHistory } from "./StudioHistory";
 import { StudioStream } from "./StudioStream";
 import { matchPreset } from "./studioSession";
 import { useImageStudio, type StudioSeed } from "./useImageStudio";
+import type { StudioOption } from "./studioSession";
 
 /** Ready-made starting points, from the handoff's quick presets. They only fill the composer. */
-const QUICK_STARTS: { label: string; sub: string; kind: "fast_hack" | "recipe"; chain?: string; text: string }[] = [
+const QUICK_STARTS: {
+  label: string;
+  sub: string;
+  tag: string;
+  img: string;
+  kind: "fast_hack" | "recipe";
+  chain?: string;
+  text: string;
+}[] = [
   {
-    label: "Chipotle carnitas bowl",
-    sub: "90° overhead · bowl",
+    label: "Chipotle Carnitas Bowl",
+    sub: "Fibre Bowl · No Logos",
+    tag: "90° Overhead",
+    img: "/img/dishes-white/chipotle-chicken-bowl",
     kind: "fast_hack",
     chain: "Chipotle",
     text: "High-protein double carnitas burrito bowl — cilantro-lime rice, black beans, braised pork carnitas, roasted chili-corn salsa, diced tomato salsa, guacamole",
   },
   {
-    label: "Chick-fil-A deluxe sandwich",
-    sub: "0° eye level · sandwich",
+    label: "Chick-fil-A Deluxe",
+    sub: "Wax Pouch · Brioche",
+    tag: "0° Side View",
+    img: "/img/dishes-2026-11/spicy-chicken-sandwich",
     kind: "fast_hack",
     chain: "Chick-fil-A",
     text: "Crispy chicken deluxe sandwich — pressure-cooked chicken breast on a toasted brioche bun, Colby-Jack cheese, two dill pickle slices, lettuce, tomato",
   },
   {
-    label: "Lemon-herb salmon plate",
-    sub: "90° overhead · plate",
+    label: "Lemon-Herb Salmon Plate",
+    sub: "Ceramic Plate · Quinoa",
+    tag: "90° Overhead",
+    img: "/img/dishes-white/lemon-herb-salmon",
     kind: "recipe",
     text: "Pan-seared lemon-herb salmon with quinoa — crispy-skin salmon fillet with dill and lemon zest, tri-color quinoa, blistered cherry tomatoes, charred asparagus",
   },
 ];
 
 /**
- * The Image Studio: a conversation that turns a brief into four photo options on pure white, lets the operator pick
- * one, refine it in plain language, and approve it for a dish. Everything runs against the image service
+ * The Image Studio: a conversation that turns a brief into a photo on pure white, lets the operator
+ * refine it in plain language, and approve it for a dish. Everything runs against the image service
  * (`/api/admin/images/*`); nothing is stored but the browser library the operator chooses to save into.
  */
 export function ImageStudioDrawer({
@@ -54,7 +74,12 @@ export function ImageStudioDrawer({
   onUsePhoto?: (photo: { imageUrl: string; filename?: string }) => void;
 }) {
   const studio = useImageStudio({ open, seed, onUsePhoto, onClose });
-  const [prompts, setPrompts] = useState(false);
+  const [prompts, setPrompts] = useState<"fast_hack" | "add" | null>(null);
+  const [building, setBuilding] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversationId, setConversationId] = useState(newConversationId);
+  const history = useStudioHistory(conversationId, studio.turns, studio.selectedId);
   const scroller = useRef<HTMLDivElement>(null);
   const { turns, generating, started, selected } = studio;
 
@@ -66,41 +91,76 @@ export function ImageStudioDrawer({
 
   if (!open) return null;
 
-  const inspecting = !!selected && selected.state === "ready";
+  // The review and approval panel opens from "Build card".
+  const inspecting = !!selected && selected.state === "ready" && building === selected.id;
+
+  /** A saved dish gets its approval panel; anything else starts a new card, with the photo kept in the library. */
+  async function buildCard(option: StudioOption, title: string) {
+    studio.select(option.id);
+    if (studio.dish || studio.canUse) return setBuilding(option.id);
+    await studio.saveOption(option, title);
+    navigate(`${ROUTES.adminCatalogueNew(studio.kind === "recipe" ? "recipes" : "fast-hacks")}?title=${encodeURIComponent(title)}`);
+  }
   const pendingCount = turns.flatMap((t) => t.options).filter((o) => o.state === "pending").length;
 
   return (
     <>
-      <StudioModal
-        title="Image Studio"
-        icon="camera"
+      <StudioScreen
         onClose={onClose}
-        closeLabel={onUsePhoto ? "Back to the dish" : "Close"}
-        initialFocus="textarea"
+        closeLabel={onUsePhoto ? "Back to the dish" : "Back to Content"}
+        history={
+          <StudioHistorySidebar
+            open={showHistory}
+            onClose={() => setShowHistory(false)}
+            conversations={history.conversations}
+            storageError={history.storageError}
+            activeId={conversationId}
+            busy={generating}
+            onNew={() => {
+              studio.reset();
+              setConversationId(newConversationId());
+              setShowHistory(false);
+            }}
+            onOpen={(saved) => {
+              studio.restore({ turns: saved.turns, selectedId: saved.selectedId });
+              setConversationId(saved.id);
+              setShowHistory(false);
+            }}
+          />
+        }
         actions={
-          <>
-            <Button variant="ghost" size="sm" icon="restaurantMenu" onClick={() => setPrompts(true)}>
-              Restaurant prompts
-            </Button>
-            {started && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="refresh"
-                disabled={generating}
-                onClick={() => {
-                  if (turns.length && !window.confirm("Start a new brief? The current options stay only if you saved them to the library or approved them.")) return;
-                  studio.reset();
-                }}
-              >
-                New brief
-              </Button>
-            )}
-          </>
+          <details className="relative text-xs font-semibold text-brand-navy">
+            <summary className="cursor-pointer select-none rounded-full px-3 py-1.5 hover:bg-slate-50">Options</summary>
+            <div className="absolute right-0 top-full z-30 mt-1 flex w-48 flex-col rounded-xl border border-border-default bg-white p-1 shadow-lg">
+              {[
+                { label: "Resume session", run: () => setShowHistory(true) },
+                {
+                  label: "New Session",
+                  run: () => {
+                    studio.reset();
+                    setConversationId(newConversationId());
+                  },
+                },
+                { label: "Restaurant prompts", run: () => setPrompts("fast_hack") },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    item.run();
+                  }}
+                  className="rounded-lg px-3 py-2 text-left hover:bg-navy-soft"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </details>
         }
       >
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-background-warm)]/40">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-6 sm:px-8">
               <div className="mx-auto max-w-[56rem] space-y-7">
                 {studio.configError && (
@@ -121,11 +181,7 @@ export function ImageStudioDrawer({
                   </div>
                 )}
 
-                {!started ? (
-                  <Welcome studio={studio} seed={seed} />
-                ) : (
-                  <StudioStream studio={studio} />
-                )}
+                {!started ? <Welcome studio={studio} seed={seed} /> : <StudioStream studio={studio} onBuildCard={(option, title) => void buildCard(option, title)} />}
 
                 {generating && (
                   <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
@@ -142,17 +198,29 @@ export function ImageStudioDrawer({
 
             <div className="shrink-0 border-t border-border-divider bg-white/95 px-3 pb-3 pt-3 sm:px-6 sm:pb-4">
               <div className="mx-auto w-full max-w-[52rem]">
-                <StudioComposer studio={studio} hasSeedDish={studio.dishLocked} seedImage={seed?.imageUrl} />
+                <StudioComposer studio={studio} hasSeedDish={studio.dishLocked} seedImage={seed?.imageUrl} onAddRestaurant={() => setPrompts("add")} />
               </div>
             </div>
           </div>
           {inspecting && <StudioInspector studio={studio} />}
         </div>
-      </StudioModal>
-      {prompts && (
+      </StudioScreen>
+      {prompts === "add" && (
+        <AddRestaurantChat
+          onClose={() => setPrompts(null)}
+          onSaved={(key, name) => {
+            studio.set("kind", "fast_hack");
+            studio.set("restaurantKey", key);
+            setPrompts(null);
+            toast.success(`${name} added`, { body: "Saved in this browser only." });
+          }}
+        />
+      )}
+      {prompts === "fast_hack" && (
         <RestaurantPrompts
           presets={studio.presets}
-          onClose={() => setPrompts(false)}
+          initialView={prompts}
+          onClose={() => setPrompts(null)}
           onUse={(key, dish) => {
             studio.set("kind", "fast_hack");
             studio.set("mode", "brief");
@@ -165,24 +233,85 @@ export function ImageStudioDrawer({
   );
 }
 
+/**
+ * The full-screen Image Studio frame (the admin handoff, 2026-12-22): history on the left, the
+ * studio on the right. A dialog for assistive tech, with Escape and a scroll lock.
+ */
+function StudioScreen({
+  onClose,
+  closeLabel,
+  history,
+  actions,
+  children,
+}: {
+  onClose: () => void;
+  closeLabel: string;
+  history: ReactNode;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const unlock = lockBodyScroll();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // A dialog opened over the studio handles its own Escape.
+      if (document.querySelector("dialog[open]")) return;
+      close.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      unlock();
+      opener?.focus();
+    };
+  }, []);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Image Studio" className="fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white">
+      {history}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-default bg-white px-5 py-3">
+          <div className="flex items-center gap-2">
+            <Icon name="camera" size={18} className="text-accent-ink" />
+            <h2 className="text-sm font-bold text-accent-ink">Image Studio</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {actions}
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50"
+            >
+              <Icon name="close" size={14} /> {closeLabel}
+            </button>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; seed?: StudioSeed }) {
   const { presets, settings, set } = studio;
-  const chips = presets.slice(0, 4);
   return (
-    <div className="mt-2 space-y-7 sm:mt-6">
-      <div className="space-y-2.5 text-center">
-        <p className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-white px-3 py-1 text-[11px] font-semibold text-brand-navy shadow-sm">
-          <Icon name="sparkles" size={13} className="text-accent-ink" />
-          Pure #FFFFFF studio photography
-        </p>
-        <h3 className="text-2xl font-bold tracking-tight text-brand-navy sm:text-[26px]">{seed?.title ? `Shooting ${seed.title}` : "What are we shooting today?"}</h3>
-        <p className="mx-auto max-w-md text-sm leading-relaxed text-text-secondary">
-          Start from a dish below, or describe your own in the bar. The studio asks only what it needs, then makes four options.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-[clamp(2rem,8vh,5rem)] text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+        <Icon name="camera" size={26} />
+      </span>
+      <h2 className="text-[26px] font-semibold tracking-tight text-brand-navy sm:text-3xl">
+        {seed?.title ? `Shooting ${seed.title}` : "What would you like to create?"}
+      </h2>
+      <p className="text-sm leading-relaxed text-text-secondary">
+        Describe a dish, its ingredients or packaging. I’ll ask if a detail is missing.
+      </p>
 
       {seed?.imageUrl && (
-        <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border-default bg-white p-3">
+        <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-border-default bg-white p-3 text-left">
           <AppImage src={seed.imageUrl} alt="The dish’s current photo" className="size-16 shrink-0 rounded-xl border border-border-default bg-white object-contain" />
           <div className="min-w-0 text-xs text-text-secondary">
             <p className="font-semibold text-text-primary">Current photo</p>
@@ -194,56 +323,24 @@ function Welcome({ studio, seed }: { studio: ReturnType<typeof useImageStudio>; 
         </div>
       )}
 
-      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-3" aria-label="Quick starts">
+      <div className="flex flex-wrap justify-center gap-2">
         {QUICK_STARTS.map((q) => (
-          <li key={q.label}>
-            <button
-              type="button"
-              onClick={() => {
-                if (!studio.dishLocked) set("kind", q.kind);
-                set("mode", "brief");
-                const match = q.chain ? matchPreset(presets, q.chain) : undefined;
-                if (match) set("restaurantKey", match.key);
-                studio.setText(q.text);
-              }}
-              className={cn(
-                "group flex h-full w-full flex-col gap-2 rounded-2xl border border-border-default bg-white p-4 text-left transition-all",
-                "hover:-translate-y-0.5 hover:border-brand-navy hover:shadow-[var(--admin-shadow-raised)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
-              )}
-            >
-              <span className="grid size-9 place-items-center rounded-xl bg-[var(--admin-icon-well)] text-brand-navy">
-                <Icon name={q.kind === "recipe" ? "kitchenUtensils" : "restaurant"} size={17} />
-              </span>
-              <span className="text-sm font-bold text-text-primary">{q.label}</span>
-              <span className="text-[11px] text-text-secondary">{q.sub}</span>
-              <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-accent-ink">
-                Use this setup <Icon name="arrowUpSmall" size={11} />
-              </span>
-            </button>
-          </li>
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => {
+              if (!studio.dishLocked) set("kind", q.kind);
+              set("mode", "brief");
+              const match = q.chain ? matchPreset(presets, q.chain) : undefined;
+              if (match) set("restaurantKey", match.key);
+              studio.setText(q.text);
+            }}
+            className="rounded-full border border-border-default bg-surface-card px-3 py-2 text-xs font-medium text-brand-navy hover:bg-primary-soft"
+          >
+            {q.label}
+          </button>
         ))}
-      </ul>
-
-      {chips.length > 0 && !studio.dishLocked && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="mr-1 text-[11px] font-medium text-text-secondary">Or start with:</span>
-          {chips.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              aria-pressed={studio.restaurantKey === p.key}
-              onClick={() => {
-                set("kind", "fast_hack");
-                set("restaurantKey", p.key);
-              }}
-              className="rounded-full border border-border-default bg-white px-3 py-1 text-xs font-medium text-text-primary hover:bg-navy-soft aria-pressed:border-[var(--admin-selected)] aria-pressed:bg-[var(--admin-selected)] aria-pressed:text-white"
-            >
-              {(p.displayName ?? p.key).replace(/\s+Style$/i, "")} packaging
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

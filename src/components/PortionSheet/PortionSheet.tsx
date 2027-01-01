@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { PrimaryButton } from "@/components/Button";
 import { CheckMark } from "@/components/Layout";
 import { SELECTED_CHIP } from "@/components/styles";
@@ -21,6 +21,7 @@ import {
   portionGlyph,
   portionLabel,
   portionText,
+  gramsText,
   scaleMacros,
   type MealLabel,
 } from "@/lib/nutrition";
@@ -41,8 +42,10 @@ export interface PortionItem {
   subtitle: string;
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  carbs: number | null;
+  fat: number | null;
+  carbsEstimated?: boolean;
+  fatEstimated?: boolean;
   /** Tracking `sourceType`. */
   sourceType: "recipe" | "fast_hack" | "menu_item" | "custom";
 }
@@ -62,7 +65,7 @@ interface Outcome {
 
 const EYEBROW: Record<Context, string> = {
   fork: "Forked it",
-  cook: "Cooked and logged",
+  cook: "Cooked and Logged",
   log: "Logged",
 };
 
@@ -182,17 +185,6 @@ function useModal(ref: React.RefObject<HTMLElement | null>, onClose: () => void,
   }, [active, ref]);
 }
 
-function Readout({ value, unit, className }: { value: number; unit: string; className?: string }) {
-  return (
-    <span>
-      <span className={cn("text-[26px] type-row-figure tabular-nums tracking-[-0.6px]", className)}>
-        {value.toLocaleString("en-US")}
-      </span>{" "}
-      {unit}
-    </span>
-  );
-}
-
 function PortionPicker({
   labelledBy,
   value,
@@ -203,7 +195,7 @@ function PortionPicker({
   onChange: (n: number) => void;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const idx = value === null ? 0 : PORTION_STEPS.indexOf(value as (typeof PORTION_STEPS)[number]);
+  const idx = Math.max(0, PORTION_STEPS.indexOf(value as (typeof PORTION_STEPS)[number]));
   const go = (i: number) => {
     const t = (i + PORTION_STEPS.length) % PORTION_STEPS.length;
     onChange(PORTION_STEPS[t]);
@@ -260,6 +252,41 @@ function PortionPicker({
   );
 }
 
+const MEAL_ICON: Record<MealLabel, IconName> = {
+  Breakfast: "mealBreakfast",
+  Lunch: "mealLunch",
+  Dinner: "mealDinner",
+  Snack: "apple",
+};
+/** − and + move in quarters between ¼ and 10. */
+const QUARTER = 0.25;
+const MOST = 10;
+const servingsFigure = (n: number) => portionText(n).replace(/ portions?$/, "");
+
+function StepButton({
+  label,
+  sign,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  sign: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex size-12 items-center justify-center rounded-full bg-brand-warm-gray text-2xl leading-none text-text-primary disabled:text-border-default"
+    >
+      <span aria-hidden>{sign}</span>
+    </button>
+  );
+}
+
 function PortionDialog({
   item,
   defaultMeal,
@@ -279,6 +306,10 @@ function PortionDialog({
   const [meal, setMeal] = useState<MealLabel>(defaultMeal);
   useModal(ref, onClose);
   const scaled = servings === null ? null : scaleMacros(item, servings);
+  const nudge = (direction: 1 | -1) => {
+    const base = servings ?? (direction > 0 ? 1 - QUARTER : 1);
+    setServings(Math.min(MOST, Math.max(QUARTER, base + direction * QUARTER)));
+  };
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-8">
       <button
@@ -303,10 +334,9 @@ function PortionDialog({
         />
         <header className="flex items-start gap-3 pt-3 md:pt-7">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] type-meta text-text-secondary">How much did you have?</p>
             <h2
               id={titleId}
-              className="mt-1 text-xl type-section-title leading-7 tracking-[-0.9px] text-brand-navy"
+              className="line-clamp-2 text-xl type-section-title leading-7 tracking-[-0.9px] text-brand-navy"
             >
               {item.title}
             </h2>
@@ -324,12 +354,36 @@ function PortionDialog({
           </button>
         </header>
         {surgery && <SurgeryNote className="mt-4">Choose the amount you actually had.</SurgeryNote>}
-        <p id={portionId} className="mt-5 text-sm type-item-title text-text-primary">
-          Portion
-        </p>
-        <PortionPicker labelledBy={portionId} value={servings} onChange={setServings} />
+        <p className="mt-4 text-sm type-item-title text-text-primary">When are you eating?</p>
         <div
-          className="mt-4 rounded-2xl bg-brand-warm-gray px-4 py-3"
+          role="group"
+          aria-label="When are you eating?"
+          className="mt-2 grid grid-cols-2 gap-2 min-[380px]:grid-cols-4"
+        >
+          {MEAL_TYPES.map((type) => {
+            const on = meal === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={on}
+                aria-label={type === defaultMeal ? `${type}, suggested for now` : type}
+                onClick={() => setMeal(type)}
+                className={cn(
+                  "flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-[13px] type-button transition-colors",
+                  on
+                    ? "border-selected bg-selected text-white"
+                    : "border-border-default bg-white text-text-primary",
+                )}
+              >
+                <Icon name={MEAL_ICON[type]} size={22} color="currentColor" />
+                {type}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          className="mt-4 rounded-[20px] bg-navy-soft px-4 py-3.5"
           aria-live="polite"
           data-testid="portion-readout"
         >
@@ -338,19 +392,54 @@ function PortionDialog({
               Choose a portion to see what it adds.
             </p>
           ) : (
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] type-meta text-text-secondary">
-              <Readout value={scaled.calories} unit="kcal" className="text-accent-ink" />
-              <Readout value={scaled.protein} unit="g protein" className="text-text-primary" />
-              <span className="sr-only">for {portionLabel(servings!)}</span>
-            </p>
+            <>
+              <p className="flex items-baseline gap-1.5">
+                <span className="text-[40px] leading-none type-numeral tabular-nums tracking-[-1.2px] text-primary">
+                  {scaled.calories.toLocaleString("en-US")}
+                </span>
+                <span className="text-sm type-item-title text-text-secondary">kcal total</span>
+              </p>
+              <p className="mt-1.5 text-[13px] type-meta text-text-secondary">
+                Protein {scaled.protein}g · Carbs {gramsText(scaled.carbs, item.carbsEstimated)} · Fat{" "}
+                {gramsText(scaled.fat, item.fatEstimated)}
+              </p>
+            </>
           )}
         </div>
-        <div className="mt-5">
-          <SegmentedChoice label="Meal" options={MEAL_TYPES} value={meal} onChange={setMeal} />
+        <div className="mt-4 flex items-center justify-center" data-testid="portion-stepper">
+          <StepButton
+            label="Fewer servings"
+            sign="−"
+            disabled={servings !== null && servings <= QUARTER}
+            onClick={() => nudge(-1)}
+          />
+          <div className="w-[140px] text-center">
+            <p
+              data-testid="portion-value"
+              className="text-[34px] leading-tight type-numeral tabular-nums text-text-primary"
+            >
+              {servings === null ? "–" : servingsFigure(servings)}
+            </p>
+            <p className="text-[13px] type-meta text-text-secondary">
+              {servings === 1 ? "serving" : "servings"}
+            </p>
+          </div>
+          <StepButton
+            label="More servings"
+            sign="+"
+            disabled={servings !== null && servings >= MOST}
+            onClick={() => nudge(1)}
+          />
+        </div>
+        <span id={portionId} className="sr-only">
+          Serving
+        </span>
+        <div className="mt-1">
+          <PortionPicker labelledBy={portionId} value={servings} onChange={setServings} />
         </div>
         <PrimaryButton
           className="mt-6"
-          label="LogThis!"
+          label={scaled === null ? "Choose a portion" : `Log ${scaled.calories.toLocaleString("en-US")} kcal`}
           disabled={servings === null}
           onPress={() => servings !== null && onLog(servings, meal)}
         />
@@ -870,8 +959,8 @@ export function usePortionSheet({
         sourceItemId: it.sourceType === "custom" ? undefined : it.id,
         calories: m.calories,
         protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
+        carbs: m.carbs ?? undefined,
+        fat: m.fat ?? undefined,
         notes: `${it.title} · ${portionText(servings)}`,
       });
       setOutcome({

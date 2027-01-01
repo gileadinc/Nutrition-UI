@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AppImage } from "@/components/AppImage";
 import { Icon } from "@/components/Icon";
 import { ROUTES } from "@/lib/constants/routes";
-import { Link } from "@/lib/nav";
+import { Link, useNavigate } from "@/lib/nav";
 import { toast } from "@/lib/store/toast";
 import { cn } from "@/lib/utils";
 import { entries, useCatalogue } from "../catalogue";
@@ -39,11 +39,13 @@ export function LibraryView({
 }) {
   const library = useLibrary();
   const cat = useCatalogue();
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [bucket, setBucket] = useState<"all" | TileBucket>("all");
   const [newest, setNewest] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<LibraryTile | null>(null);
   const [editing, setEditing] = useState<LibraryTile | null>(null);
 
   const tiles = useMemo(() => buildTiles(library, cat.data ? entries(cat.data) : []), [library, cat.data]);
@@ -53,6 +55,15 @@ export function LibraryView({
   const counts = (id: "all" | TileBucket) => (id === "all" ? tiles.length : tiles.filter((t) => t.bucket === id).length);
 
   if (!open) return null;
+
+  /** A new recipe or Fast Hack starting from this photo. Only a hosted photo can travel with it. */
+  function buildCard(t: LibraryTile) {
+    const kind = t.bucket === "recipe" ? "recipes" : "fast-hacks";
+    const hosted = /^https?:/.test(t.src);
+    if (!hosted) toast.info("Add this photo on the Photo step.", { body: "It’s kept in this browser only." });
+    onClose();
+    navigate(`${ROUTES.adminCatalogueNew(kind)}${hosted ? `?image=${encodeURIComponent(t.src)}` : ""}`);
+  }
 
   function pickPhoto(t: LibraryTile) {
     if (!onUsePhoto) return;
@@ -67,7 +78,7 @@ export function LibraryView({
         icon="bookmark"
         size="lg"
         onClose={onClose}
-        initialFocus="#library-search"
+        closeLabel="Back to Content"
         actions={
           <Button size="sm" icon="cloudUpload" onClick={() => setUploading(true)}>
             Upload
@@ -75,35 +86,39 @@ export function LibraryView({
         }
       >
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default pb-5">
             <div>
-              <h3 className="text-lg font-bold text-brand-navy">Library and assigned photos</h3>
-              <p className="text-xs text-text-secondary">Photos saved from the Image Studio or uploaded, and the pictures already on your recipes and Fast Hacks.</p>
+              <h3 className="text-lg font-bold text-brand-navy">Studio Library &amp; Assigned Assets</h3>
+              <p className="text-xs text-text-secondary">Saved studio renders and assets assigned to Fast-Food Hacks or Home-Cooked Recipes.</p>
             </div>
-            <div role="group" aria-label="Filter photos" className="inline-flex flex-wrap gap-1 rounded-full bg-[var(--admin-icon-well)] p-1">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={bucket === f.id}
-                  onClick={() => setBucket(f.id)}
-                  className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", bucket === f.id ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "text-brand-navy hover:bg-white")}
-                >
-                  {f.label} <span className={bucket === f.id ? "text-white/80" : "text-text-secondary"}>{counts(f.id)}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Input id="library-search" type="search" aria-label="Search photos" placeholder="Search by name, alt text or dish" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 max-w-xs" />
-            <Select aria-label="Sort" value={newest ? "new" : "old"} onChange={(e) => setNewest(e.target.value === "new")} className="h-9 !w-32 py-0">
-              <option value="new">Newest</option>
-              <option value="old">Oldest</option>
-            </Select>
-            <span role="status" className="ml-auto text-xs text-text-secondary">
-              {shown.length} photo{shown.length === 1 ? "" : "s"}
-            </span>
+            <details className="relative">
+              <summary className="inline-flex h-10 cursor-pointer select-none list-none items-center gap-2 rounded-full border border-text-secondary px-4 text-xs font-semibold text-brand-navy hover:bg-navy-soft">
+                <Icon name="filterSliders" size={14} /> Filters{bucket !== "all" || query ? " · on" : ""}
+              </summary>
+              <div className="absolute right-0 top-full z-20 mt-1 w-72 space-y-3 rounded-xl border border-border-default bg-white p-3 shadow-lg">
+                <Input id="library-search" type="search" aria-label="Search photos" placeholder="Search by name, alt text or dish" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9" />
+                <div role="group" aria-label="Filter photos" className="flex flex-wrap gap-1">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={bucket === f.id}
+                      onClick={() => setBucket(f.id)}
+                      className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", bucket === f.id ? "bg-[var(--admin-selected)] text-[var(--admin-on-selected)]" : "bg-[var(--admin-icon-well)] text-brand-navy")}
+                    >
+                      {f.label} {counts(f.id)}
+                    </button>
+                  ))}
+                </div>
+                <Select aria-label="Sort" value={newest ? "new" : "old"} onChange={(e) => setNewest(e.target.value === "new")} className="h-9 py-0">
+                  <option value="new">Newest</option>
+                  <option value="old">Oldest</option>
+                </Select>
+                <p role="status" className="text-xs text-text-secondary">
+                  {shown.length} photo{shown.length === 1 ? "" : "s"}
+                </p>
+              </div>
+            </details>
           </div>
 
           {cat.error && (
@@ -150,40 +165,57 @@ export function LibraryView({
             )
           ) : (
             <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Photos">
-              {pg.pageItems.map((t) => (
-                <li key={t.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-border-default bg-white p-4 transition-colors hover:border-brand-navy">
-                  <div>
-                    <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-border-default bg-white">
-                      <AppImage src={t.src} alt={t.alt || t.title} className="size-full object-contain" />
-                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-[var(--admin-icon-well)] px-2 py-0.5 text-[10px] font-semibold text-brand-navy">
-                        <Icon name={t.bucket === "recipe" ? "kitchenUtensils" : t.bucket === "fast_hack" ? "restaurant" : "bookmark"} size={11} />
-                        {t.bucket === "recipe" ? "Recipe" : t.bucket === "fast_hack" ? "Fast Hack" : t.bucket === "library" ? "Library" : ORIGIN[t.origin]}
-                      </span>
-                    </div>
-                    <div className="mt-3 space-y-1">
-                      <h4 className="truncate text-sm font-bold text-text-primary">{t.uses[0]?.name ?? t.title.split(" · ")[0]}</h4>
-                      <p className="truncate text-[11px] text-text-secondary">
+              {pg.pageItems.map((t) => {
+                const name = t.title.split(" · ")[0];
+                const square = "grid size-9 shrink-0 place-items-center rounded-xl border bg-white disabled:opacity-40";
+                return (
+                  <li key={t.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-border-default bg-white p-4">
+                    <div>
+                      <button type="button" onClick={() => setDetail(t.id)} aria-label={`Details: ${name}`} className="relative block aspect-square w-full overflow-hidden rounded-xl border border-border-default bg-white">
+                        <AppImage src={t.src} alt={t.alt || t.title} className="size-full object-contain" />
+                        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-[var(--admin-icon-well)] px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-navy">
+                          <Icon name={t.bucket === "recipe" ? "cookingPot" : t.bucket === "fast_hack" ? "storefront" : "bookmark"} size={11} />
+                          {t.bucket === "recipe" ? "Recipe" : t.bucket === "fast_hack" ? "Food Hack" : "Library"}
+                        </span>
+                      </button>
+                      <h4 className="mt-3 truncate text-sm font-bold text-brand-navy">{t.uses[0]?.name ?? name}</h4>
+                      <p className="truncate font-mono text-[11px] text-text-secondary">
                         {ORIGIN[t.origin]}
-                        {t.createdAt > 0 ? ` · ${new Date(t.createdAt).toLocaleDateString()}` : ""}
-                        {t.uses.length ? ` · Used by ${t.uses.length}` : " · Unused"}
+                        {t.createdAt > 0 ? ` · ${new Date(t.createdAt).toISOString()}` : ""}
+                      </p>
+                      <p className="mt-2 line-clamp-2 min-h-[46px] rounded-lg border border-border-divider bg-[var(--admin-icon-well)]/60 px-2.5 py-1.5 text-xs text-text-secondary">
+                        {t.alt || "No description yet."}
                       </p>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
-                    {onUsePhoto && (
-                      <Button size="sm" className="flex-1" icon="tick" onClick={() => pickPhoto(t)} aria-label={`Use photo: ${t.title.split(" · ")[0]}`}>
-                        Use photo
-                      </Button>
-                    )}
-                    <Button size="sm" variant="secondary" icon="pencilEdit" onClick={() => setEditing(t)} aria-label={`Edit in the Image Studio: ${t.title.split(" · ")[0]}`}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setDetail(t.id)} aria-label={`Details: ${t.title.split(" · ")[0]}`}>
-                      Details
-                    </Button>
-                  </div>
-                </li>
-              ))}
+                    <div className="flex items-center gap-2 border-t border-border-divider pt-3">
+                      <button type="button" onClick={() => setEditing(t)} aria-label={`Edit in the Image Studio: ${name}`} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-navy-soft px-3 text-xs font-semibold text-brand-navy">
+                        <Icon name="sparkles" size={13} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => (onUsePhoto ? pickPhoto(t) : buildCard(t))}
+                        aria-label={onUsePhoto ? `Use photo: ${name}` : `Build card: ${name}`}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-accent-ink/30 bg-accent-soft px-2 text-xs font-semibold text-accent-ink"
+                      >
+                        {onUsePhoto ? "Use photo" : "Build Card"}
+                      </button>
+                      <a href={t.src} download={name} target="_blank" rel="noreferrer" aria-label={`Download ${name}`} className={cn(square, "border-border-default text-text-secondary")}>
+                        <Icon name="download" size={14} />
+                      </a>
+                      <button
+                        type="button"
+                        disabled={!t.local}
+                        title={t.local ? "Delete" : "This picture belongs to a catalogue item"}
+                        aria-label={`Delete ${name}`}
+                        onClick={() => setDeleting(t)}
+                        className={cn(square, "border-error-red/30 text-error-ink")}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {shown.length > 0 && <Pagination p={pg} label="photos" sizes={[12, 24, 48]} />}
@@ -204,6 +236,25 @@ export function LibraryView({
         />
       )}
       {current && <Details key={current.id} tile={current} onClose={() => setDetail(null)} onUse={onUsePhoto ? () => pickPhoto(current) : undefined} />}
+      {deleting && (
+        <StudioModal title="Delete this photo?" size="sm" onClose={() => setDeleting(null)} closeLabel="Cancel">
+          <div className="p-5">
+            <p className="text-sm text-text-secondary">This removes it from this browser. It can’t be undone.</p>
+            <div className="mt-5 flex justify-end">
+              <Button
+                variant="danger"
+                onClick={() => {
+                  removeImage(deleting.id);
+                  toast.success("Photo deleted.");
+                  setDeleting(null);
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        </StudioModal>
+      )}
       {editing && (
         <ImageStudioDrawer
           open

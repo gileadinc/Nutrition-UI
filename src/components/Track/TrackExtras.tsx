@@ -75,7 +75,9 @@ export function RecommendedMeals({
                 </span>
                 <span className="block truncate text-onb-meta type-meta text-text-secondary">
                   {m.calories} kcal · {m.protein}g protein
-                  {m.prepTimeMinutes ? ` · ${m.prepTimeMinutes} min` : ""}
+                  {typeof m.prepTimeMinutes === "number" && m.prepTimeMinutes > 0
+                    ? ` · ${m.prepTimeMinutes} min`
+                    : ""}
                 </span>
               </span>
               <Icon name="chevronRight" size={16} color="var(--color-text-neutral-500)" />

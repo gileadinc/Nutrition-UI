@@ -197,7 +197,7 @@ export function TrackingSection() {
                       {m.v}
                     </span>
                   </ArcRing>
-                  <span className="text-[10px] uppercase tracking-[0.12em] text-text-neutral-400">
+                  <span className="text-[10px] uppercase tracking-[0.12em] text-text-neutral-500">
                     {m.l}
                   </span>
                 </div>
@@ -257,7 +257,7 @@ export function TrackingSection() {
           <div className={cn(CARD, "md:col-span-3")}>
             <p className={LABEL}>Fri</p>
             <p className="text-3xl type-body">Oct 10</p>
-            <p className="mt-1 text-[10px] uppercase tracking-wider text-accent">Next dose</p>
+            <p className="mt-1 text-[10px] uppercase tracking-wider text-accent-ink">Next dose</p>
             <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-xs">
               {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
                 <span key={i} className="pb-1 text-[10px] text-text-neutral-400">
@@ -322,7 +322,7 @@ export function TrackingSection() {
             <div className="mt-2">
               <Segments filled={15} color="#00b6b0" />
             </div>
-            <h3 className="mt-6 text-base type-button text-text-primary">TDEE calculator</h3>
+            <h3 className="mt-6 text-base type-button text-text-primary">TDEE Calculator</h3>
             <p className="mt-1 text-sm type-meta text-text-secondary">
               A TDEE calculator estimates your Total Daily Energy Expenditure- the approximate
               number of calories, your body burns each day based on factors like your age, height,
@@ -341,7 +341,7 @@ export function TrackingSection() {
               <span>−3.2 since start</span>
               <span>Goal 23</span>
             </div>
-            <h3 className="mt-4 text-base type-button text-text-primary">BMI calculator</h3>
+            <h3 className="mt-4 text-base type-button text-text-primary">BMI Calculator</h3>
             <p className="mt-1 text-sm type-meta text-text-secondary">
               Use our BMI calculator as a simple tool to track changes over time, stay accountable,
               and measure progress along the way.

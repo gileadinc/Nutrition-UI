@@ -244,15 +244,19 @@ export function SupportScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title="Support" subtitle="Report a problem or ask for help." />
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 py-4">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary">Workspace / Support</p>
+        <h1 className="mt-1 text-4xl font-extrabold leading-tight tracking-tight text-brand-navy">Support</h1>
+        <p className="text-sm text-text-secondary">Report a problem or ask for help.</p>
+      </div>
 
       <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-primary-hover px-6 py-7 text-white sm:px-9 sm:py-9">
         <span aria-hidden className="pointer-events-none absolute -right-8 top-1/2 -z-10 -translate-y-1/2 -rotate-12 text-accent opacity-10">
-          <Icon name="flag" size={220} />
+          <Icon name="lifebuoy" size={220} />
         </span>
         <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-accent">Help center</p>
-        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">What can we help with?</h2>
+        <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">What can we help with?</h2>
         <p className="mt-2 text-sm text-white/85">Tell us what happened and where you saw it.</p>
         <Button variant="secondary" onClick={() => setReporting("bug")} className="mt-5 min-h-11 border-white bg-white px-5 text-brand-navy hover:bg-white/90">
           Report an issue <span aria-hidden>→</span>
@@ -264,15 +268,15 @@ export function SupportScreen() {
         <ul className="grid gap-3 sm:grid-cols-3">
           {TOPICS.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => setReporting(t.id)} className="flex size-full flex-col items-start rounded-2xl border border-border-default bg-white p-4 text-left hover:border-primary hover:bg-background-warm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                <span className="flex w-full items-center justify-between text-brand-navy">
-                  <span className="grid size-8 place-items-center rounded-lg bg-[var(--admin-icon-well)]">
-                    <Icon name={t.icon} size={16} />
-                  </span>
-                  <span aria-hidden>→</span>
+              <button type="button" onClick={() => setReporting(t.id)} className="grid size-full grid-cols-[2rem_1fr_auto] content-start items-center gap-x-3 rounded-2xl border border-border-default bg-white p-4 text-left hover:border-primary hover:bg-background-warm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                <span className="row-span-2 grid size-8 place-items-center rounded-lg bg-accent-soft text-accent-ink sm:row-span-1">
+                  <Icon name={t.icon} size={16} />
                 </span>
-                <span className="mt-2 text-sm font-bold text-text-primary">{t.label}</span>
-                <span className="text-xs text-text-secondary">{t.blurb}</span>
+                <span className="col-start-2 text-sm font-bold text-text-primary max-sm:text-base sm:col-span-3 sm:col-start-1 sm:row-start-2 sm:mt-2">{t.label}</span>
+                <span className="col-start-2 text-xs text-text-secondary max-sm:text-sm sm:col-span-3 sm:col-start-1 sm:row-start-3">{t.blurb}</span>
+                <span aria-hidden className="col-start-3 row-span-2 row-start-1 text-brand-navy sm:row-span-1">
+                  →
+                </span>
               </button>
             </li>
           ))}

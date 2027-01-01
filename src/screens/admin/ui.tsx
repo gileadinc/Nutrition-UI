@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 export const CARD =
   "rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_4px_16px_rgba(16,24,40,0.05)]";
+/** Settings' bordered card and its heading (the handoff's Settings panels). */
+export const SETTINGS_PANEL = "rounded-2xl border border-border-default bg-white p-5 sm:p-6 scroll-mt-4";
+export const SETTINGS_TITLE = "text-lg font-bold tracking-tight text-text-primary";
 export const PILL =
   "inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-white px-3 text-xs text-text-primary disabled:opacity-50";
 export const BTN_DARK =
@@ -26,7 +29,7 @@ export const FIELD =
  * colour-vision-deficiency separation (a fifth slot fails that check — see CHART_OTHER).
  * Matches forkthis-admin-developer-handoff's src/theme/tokens.ts CHART_PALETTE.
  */
-export const CHART_COLORS = ["#b94708", "#131f38", "#6c9ad6", "#f0a468"];
+export const CHART_COLORS = ["#ff7a00", "#1b3a6b", "#5d89c6", "#b94708"];
 /** Residual bucket for anything past the four identity hues: neutral, always labelled "Other". */
 export const CHART_OTHER = "#8a8f98";
 
@@ -56,8 +59,8 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl type-display text-brand-navy">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-xl text-xs text-text-secondary">{subtitle}</p>}
+        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[68ch] text-[13px] leading-relaxed text-text-secondary">{subtitle}</p>}
         {children}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -113,7 +116,7 @@ export function Segmented<T extends string>({
   label,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (v: T) => void;
   label: string;
 }) {
@@ -126,10 +129,11 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-md px-2.5 py-1",
+            "inline-flex items-center gap-1 rounded-md px-2.5 py-1",
             value === o.value ? "bg-white font-semibold text-text-primary shadow-sm" : "text-text-secondary",
           )}
         >
+          {o.icon && <Icon name={o.icon} size={13} />}
           {o.label}
         </button>
       ))}

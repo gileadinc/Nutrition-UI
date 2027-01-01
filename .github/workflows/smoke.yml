@@ -1,0 +1,43 @@
+name: Smoke tests
+
+# Runs after a production deployment (NLA-68), or by hand. A failure blocks release sign-off until reviewed.
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to test (its origin must be allowed by the API's CORS list)
+        default: https://www.forkthisapp.com
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Not the deployment's own *.vercel.app address: the API's CORS list does not allow it.
+      E2E_BASE_URL: ${{ inputs.url || 'https://www.forkthisapp.com' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+      # Traces are left out: they record what was typed, including the QA password.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-results-${{ github.sha }}
+          path: |
+            qa-results/e2e-results.json
+            test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 90

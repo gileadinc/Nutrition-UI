@@ -2,7 +2,7 @@
   "updated": "September 17, 2026",
   "docs": {
     "terms": {
-      "title": "Terms of service",
+      "title": "Terms of Service",
       "short": "Terms",
       "intro": "These terms describe how you may use ForkThis.",
       "sections": [
@@ -25,7 +25,7 @@
       ]
     },
     "privacy": {
-      "title": "Privacy policy",
+      "title": "Privacy Policy",
       "short": "Privacy",
       "intro": "The short version: we keep what you give us to run the app, and you can export or delete it.",
       "sections": [

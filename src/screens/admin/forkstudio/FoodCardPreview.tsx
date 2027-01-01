@@ -51,11 +51,11 @@ export function FoodCardPreview({
   const pill = "rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-ink";
   return (
     <figure aria-label="Card preview" className="m-0 w-full space-y-3.5 rounded-[28px] border border-border-default bg-white p-4 shadow-[0_10px_30px_-10px_rgba(19,31,56,0.14)]">
-      <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-2">
+      <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-brand-warm-gray p-2">
         {imageSrc ? (
           <AppImage src={imageSrc} alt={title || "Dish"} className="size-full object-contain" />
         ) : (
-          <div className="grid size-24 place-items-center rounded-full border border-border-divider bg-[var(--admin-icon-well)] text-text-secondary">
+          <div className="grid size-24 place-items-center rounded-full border border-border-divider bg-white/60 text-text-secondary">
             <Icon name="image" size={28} />
             <span className="sr-only">No photo yet</span>
           </div>
@@ -69,8 +69,8 @@ export function FoodCardPreview({
         <RestaurantLogo name={hack ? place : "Recipe"} logoUrl={logoUrl} kind={kind} />
       </div>
       <div>
-        <h3 className="text-[18px] font-bold leading-tight tracking-tight text-brand-navy">{title || "Untitled dish"}</h3>
-        {description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-text-secondary">{description}</p>}
+        <h3 className="truncate text-[18px] font-bold leading-tight tracking-tight text-brand-navy" title={title || "Untitled dish"}>{title || "Untitled dish"}</h3>
+        {description && <p className="mt-1 line-clamp-2 break-words text-[11.5px] leading-relaxed text-text-secondary" title={description}>{description}</p>}
       </div>
       {nutritionPending ? (
         <p role="status" className="rounded-lg border border-border-default bg-[var(--admin-icon-well)] p-3 text-sm text-text-secondary">

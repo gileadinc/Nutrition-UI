@@ -13,7 +13,14 @@ export interface AppTextFieldProps {
   error?: string | null;
   hint?: string;
   autoComplete?: string;
+  autoCapitalize?: "off" | "none" | "on" | "sentences" | "words" | "characters";
   className?: string;
+  /** `next` is what takes focus when this field loses it. */
+  onFocusChange?: (focused: boolean, next: EventTarget | null) => void;
+  /** A label above a ruled line, for long forms such as the recipe editor. */
+  underline?: boolean;
+  /** The label stays above a plain box. */
+  labelAbove?: boolean;
 }
 
 /** Floating-label text field with error/hint text and a password reveal toggle. */
@@ -26,7 +33,11 @@ export function AppTextField({
   error,
   hint,
   autoComplete,
+  autoCapitalize,
   className,
+  onFocusChange,
+  underline,
+  labelAbove,
 }: AppTextFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -35,51 +46,112 @@ export function AppTextField({
   const [focused, setFocused] = useState(false);
   const isPassword = type === "password";
   const inputType = isPassword && revealed ? "text" : type;
+  const inputMode = type === "number" ? "decimal" : undefined;
   const raised = focused || value.length > 0;
   const describedBy = error ? errorId : hint ? hintId : undefined;
 
+  if (underline)
+    return (
+      <div className={cn("flex flex-col", className)}>
+        <label
+          htmlFor={id}
+          className={cn("text-xs type-meta", error ? "text-error-ink" : "text-text-secondary")}
+        >
+          {label}
+        </label>
+        <input
+          id={id}
+          type={type}
+          inputMode={inputMode}
+          value={value}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            "h-10 w-full border-b bg-transparent text-[15px] font-medium text-text-primary outline-none placeholder:text-text-neutral-400 focus:border-b-2",
+            error ? "border-error-ink" : "border-border-default focus:border-focus",
+          )}
+        />
+        {error ? (
+          <p id={errorId} role="alert" className="mt-1 text-xs type-meta text-error-ink">
+            {error}
+          </p>
+        ) : (
+          hint && (
+            <p id={hintId} className="mt-1 text-xs type-meta text-text-secondary">
+              {hint}
+            </p>
+          )
+        )}
+      </div>
+    );
+
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
+      {labelAbove && (
+        <label
+          htmlFor={id}
+          className={cn("text-sm type-item-title leading-5", error ? "text-error-ink" : "text-text-primary")}
+        >
+          {label}
+        </label>
+      )}
       <div
         className={cn(
-          "relative h-14 rounded-2xl border bg-white",
+          "ft-field-surface relative h-14 rounded-field border bg-white",
           "motion-safe:transition motion-safe:duration-150",
           error
-            ? "border-error-red focus-within:ring-[3px] focus-within:ring-error-red/15"
-            : "border-border-default hover:border-text-neutral-400 focus-within:border-focus focus-within:ring-[3px] focus-within:ring-focus/15 focus-within:hover:border-focus",
+            ? "border-error-ink bg-error-soft"
+            : "border-border-default hover:border-navy-400",
         )}
       >
         <input
           id={id}
-          type={inputType}
+          type={inputType === "number" ? "text" : inputType}
+          inputMode={inputMode}
           value={value}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            onFocusChange?.(true, null);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onFocusChange?.(false, e.relatedTarget);
+          }}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "peer absolute inset-0 size-full rounded-2xl bg-transparent px-4 pb-1.5 pt-[22px] text-sm leading-5 text-text-primary",
-            "outline-none placeholder:text-transparent focus:placeholder:text-text-neutral-400 placeholder:type-meta",
+            "peer absolute inset-0 size-full rounded-field bg-transparent px-4 text-[0.9375rem] font-medium leading-5 text-text-primary",
+            "outline-none placeholder:type-meta",
+            labelAbove
+              ? "placeholder:text-text-neutral-400"
+              : "pb-2.5 pt-7 placeholder:text-transparent focus:placeholder:text-text-neutral-500",
             isPassword && "pr-12",
           )}
         />
+        {!labelAbove && (
         <label
           htmlFor={id}
           data-raised={raised || undefined}
           className={cn(
             "pointer-events-none absolute left-4 top-[18px] origin-top-left truncate text-sm type-item-title leading-5",
             "motion-safe:transition-[translate,scale,color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.34,1.4,0.64,1)]",
-            "peer-autofill:-translate-y-[10px] peer-autofill:scale-[0.8]",
-            raised && "-translate-y-[10px] scale-[0.8]",
+            "peer-autofill:-translate-y-3 peer-autofill:scale-[0.8]",
+            raised && "-translate-y-3 scale-[0.8]",
             isPassword ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]",
-            error ? "text-error-red" : focused ? "text-primary" : "text-text-secondary",
+            error ? "text-error-ink" : focused ? "text-primary" : "text-text-secondary",
           )}
         >
           {label}
         </label>
+        )}
         {isPassword && (
           <button
             type="button"
@@ -99,7 +171,7 @@ export function AppTextField({
         <p
           id={errorId}
           role="alert"
-          className="flex items-center gap-1.5 px-1 text-xs type-meta text-error-red"
+          className="flex items-center gap-1.5 px-1 text-xs type-meta text-error-ink"
         >
           <Icon name="alert" size={14} color="currentColor" />
           {error}

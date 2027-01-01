@@ -106,7 +106,8 @@ export function ageFromDob(dob: string): number | null {
   const month = Number(m[1]);
   const day = Number(m[2]);
   const year = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  // Rejects dates that don't exist, like 02/31: Date rolls them over into the next month.
+  if (month < 1 || month > 12 || day < 1 || new Date(year, month - 1, day).getDate() !== day) return null;
   const now = new Date();
   let age = now.getFullYear() - year;
   if (now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day)) age -= 1;
@@ -159,15 +160,19 @@ export function portionText(n: number) {
 export interface Macros {
   calories: number;
   protein: number;
-  carbs: number;
-  fat: number;
+  /** Null = not known. Kept out of the log rather than recorded as 0. */
+  carbs: number | null;
+  fat: number | null;
 }
+/** A carbs or fat figure as shown: "32g", "~32g (est.)" or "unavailable". */
+export const gramsText = (grams: number | null, estimated = false) =>
+  grams === null ? "unavailable" : estimated ? `~${grams}g (est.)` : `${grams}g`;
 /** Scale macros by servings, rounding each to whole numbers. */
 export const scaleMacros = (m: Macros, servings: number): Macros => ({
   calories: Math.round(m.calories * servings),
   protein: Math.round(m.protein * servings),
-  carbs: Math.round(m.carbs * servings),
-  fat: Math.round(m.fat * servings),
+  carbs: m.carbs === null ? null : Math.round(m.carbs * servings),
+  fat: m.fat === null ? null : Math.round(m.fat * servings),
 });
 
 /** Local calendar date as `YYYY-MM-DD`. */

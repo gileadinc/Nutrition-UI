@@ -62,6 +62,12 @@ export function NewCard({ type }: { type: ContentType }) {
     const seed: CardSeed = { values: starterValues(starter, restaurants.data?.items ?? []) };
     return <CreatorFlow key={`starter:${starter.id}`} type={type} item={null} seed={seed} />;
   }
-  const blank: CardSeed | undefined = typed ? { values: { title: typed } } : undefined;
-  return <CreatorFlow key={`new:${typed}`} type={type} item={null} seed={blank} />;
+  // ?image=<url>: "Build Card" from a photo in the library.
+  const image = params.get("image") ?? "";
+  const imageUrl = /^https?:/.test(image) ? image : "";
+  const blank: CardSeed | undefined =
+    typed || imageUrl
+      ? { values: { ...(typed && { title: typed }), ...(imageUrl && { imageUrl }) } }
+      : undefined;
+  return <CreatorFlow key={`new:${typed}:${imageUrl}`} type={type} item={null} seed={blank} />;
 }

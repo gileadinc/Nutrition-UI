@@ -119,7 +119,7 @@ export function CustomRecipeDetailScreen() {
       <CenteredShell>
         <StatePanel
           icon="search"
-          title="That recipe isn't here"
+          title="That Recipe Isn't Here"
           body="It may have been deleted. Meals you logged from it are still in your log."
           primary={{ label: "My recipes", to: "/recipes" }}
           secondary={{ label: "Go to Home", to: "/home" }}
@@ -162,7 +162,7 @@ export function CustomRecipeDetailScreen() {
           </>
         }
       >
-        <NutritionLine {...n.perServing} label="Nutrition per serving" />
+        <NutritionLine {...n.perServing} label="Nutrition per Serving" />
         <ReviewPanel recipe={recipe} />
         {n.incomplete > 0 && (
           <p role="status" className="panel p-3 text-onb-body text-text-primary">
@@ -211,7 +211,7 @@ export function CustomRecipeDetailScreen() {
               : `, about ${Math.round(n.totalGrams / recipe.servings)} g each. You can log by servings or by grams.`}
           </p>
         </DetailSection>
-        <Disclosure title="Full nutrition" summary="Macro split">
+        <Disclosure title="Full Nutrition" summary="Macro split">
           <MacroDonut
             macros={{
               protein: n.perServing.protein,

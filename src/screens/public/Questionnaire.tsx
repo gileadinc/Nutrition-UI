@@ -3,7 +3,13 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { PrimaryButton } from "@/components/Button";
 import { Icon, type IconName } from "@/components/Icon";
-import { GoalCards, OptionRadioGroup, type GoalChoice } from "@/components/Onboarding/OptionGroup";
+import {
+  GoalCards,
+  OptionRadioGroup,
+  QuizOptionContent,
+  quizOptionClass,
+  type GoalChoice,
+} from "@/components/Onboarding/OptionGroup";
 import {
   D,
   DateField,
@@ -11,6 +17,7 @@ import {
   ExampleHint,
   Heading,
   Message,
+  NotePopover,
   Progress,
   Reassurance,
   ResultLayout,
@@ -100,7 +107,7 @@ const COPY: Record<Step, { name: string; eyebrow: string; title: string; why: st
     name: "Health context",
     eyebrow: "Your health",
     title: "Do any of these apply to you?",
-    why: "your answer helps us show relevant guidance. It is private and you can change it later.",
+    why: "your answer helps us show relevant guidance.",
   },
 };
 
@@ -441,7 +448,7 @@ function Reveal({
       }
     >
       <h1 tabIndex={-1} className={cn("type-display text-brand-navy outline-none", E.chapter)}>
-        Your starting plan
+        Your Starting Plan
       </h1>
       <p className="mt-2 text-base leading-6 text-text-secondary">
         Start with these daily targets, then adjust them as you learn what works for you.
@@ -550,12 +557,12 @@ function SavePlan({
           tabIndex={-1}
           className="mt-3 text-[clamp(2rem,3vw,3rem)] type-section-title leading-tight tracking-tight text-brand-navy outline-none"
         >
-          Save your plan
+          Save Your Plan
         </h1>
         <p className={cn("mt-3 max-w-[42ch] text-text-secondary", E.body)}>
           Your daily starting targets are ready. Choose how you’d like to begin.
         </p>
-        <section aria-label="Your starting plan" className="panel mt-7 overflow-hidden shadow-card">
+        <section aria-label="Your Starting Plan" className="panel mt-7 overflow-hidden shadow-card">
           <div className="flex items-center justify-between gap-3 border-b border-border-divider px-5 py-4">
             <div>
               <p className="onb-eyebrow">Your daily plan</p>
@@ -596,7 +603,7 @@ function SavePlan({
         </section>
         <PrimaryButton
           className={cn("mt-7", E.body)}
-          label="Create a free account"
+          label="Create your free account"
           onPress={onCreate}
           disabled={busy}
         />
@@ -1064,7 +1071,7 @@ function Flow() {
         <nav aria-label="Review sections" className="mt-6 flex flex-wrap gap-2">
           {[
             ["Daily targets", `${uid}-plan`],
-            ["Your details", `${uid}-details`],
+            ["Your Details", `${uid}-details`],
             ["Preferences", `${uid}-preferences`],
           ].map(([label, id]) => (
             <button
@@ -1081,7 +1088,7 @@ function Flow() {
         </nav>
         <section aria-labelledby={`${uid}-plan`} className="panel mt-4 p-5">
           <h2 id={`${uid}-plan`} className={cn("type-section-title text-brand-navy", E.body)}>
-            Your starting plan
+            Your Starting Plan
           </h2>
           <div className="mt-4 grid grid-cols-3 gap-3">
             <StatTile icon="fire" label="Calories" value={target ? fmt(target) : "—"} unit="kcal" />
@@ -1122,7 +1129,7 @@ function Flow() {
           </details>
         </section>
         {[
-          { id: `${uid}-details`, title: "Your details", rows: about },
+          { id: `${uid}-details`, title: "Your Details", rows: about },
           { id: `${uid}-preferences`, title: "Preferences", rows: inputs },
         ].map((sec) => (
           <section key={sec.title} id={sec.id} className="mt-6">
@@ -1177,12 +1184,13 @@ function Flow() {
         <PrimaryButton
           type="submit"
           label={fromReview ? "Back to review" : busy ? "Saving..." : "Continue"}
-          disabled={(step !== "dob" && !valid[step]) || busy}
+          disabled={!valid[step] || busy}
           className="flex-1 lg:ml-auto lg:max-w-60"
         />
       }
     >
       <Heading
+        compact
         eyebrow={copy.eyebrow}
         title={copy.title}
         why={step === "goal" || step === "activity" || step === "dob" ? undefined : copy.why}
@@ -1202,9 +1210,20 @@ function Flow() {
           <p id={`${uid}-dob-label`} className="sr-only">
             Date of birth
           </p>
-          <p className="mb-3 text-sm type-meta text-text-secondary">
-            Enter your date of birth (MM/DD/YYYY).
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-sm type-meta text-text-secondary">
+              Enter your date of birth (MM/DD/YYYY).
+            </p>
+            <span className="md:hidden">
+              <NotePopover label="Why we ask" message={copy.why} />
+            </span>
+            <details id={`${uid}-dob-help`} className="text-sm text-text-secondary max-md:hidden">
+              <summary className="inline-flex min-h-5 cursor-pointer items-center gap-1.5 rounded-md type-button text-brand-navy marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
+                <Icon name="info" size={15} color="currentColor" /> Why we ask
+              </summary>
+              <p className="mt-1 pl-[1.375rem] leading-5">{copy.why}</p>
+            </details>
+          </div>
           <DateField
             value={dob}
             onChange={(v) => {
@@ -1216,12 +1235,6 @@ function Flow() {
             describedBy={`${uid}-dob-help ${uid}-dob-result`}
             firstInputRef={firstRef}
           />
-          <details id={`${uid}-dob-help`} className="mt-3 text-sm text-text-secondary">
-            <summary className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md type-button text-brand-navy marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
-              <Icon name="info" size={15} color="currentColor" /> Why we ask
-            </summary>
-            <p className="mt-1 pl-[1.375rem] leading-5">{copy.why}</p>
-          </details>
           <div className={D.notes}>
             <div
               id={`${uid}-dob-result`}
@@ -1435,7 +1448,8 @@ function Flow() {
 
       {step === "activity" && (
         <OptionRadioGroup
-          className={cn(D.control, "[&_button]:min-h-[110px]")}
+          quiz
+          className={D.control}
           labelledBy={headingId}
           describedBy={whyId}
           options={ACTIVITY_KEYS.filter((k) => k !== "extremelyActive" || activity === k).map(
@@ -1458,7 +1472,7 @@ function Flow() {
             role="group"
             aria-labelledby={headingId}
             aria-describedby={whyId}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-2.5"
           >
             {HEALTH.map((o) => {
               const on = health.includes(o.value);
@@ -1477,38 +1491,31 @@ function Flow() {
                           : [...cur.filter((h) => h !== "none" && h !== "private"), o.value],
                     )
                   }
-                  className={cn(
-                    "flex min-h-[92px] items-center justify-between rounded-2xl border border-border-default px-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                    on ? "bg-onboarding-choice" : "bg-white hover:bg-navy-soft",
-                  )}
+                  className={quizOptionClass(on)}
                 >
-                  <span>
-                    <span className="block text-base type-item-title text-text-primary">
-                      {o.title}
-                    </span>
-                    {o.subtitle && (
-                      <span className="mt-1 block text-sm text-text-secondary">{o.subtitle}</span>
-                    )}
-                  </span>
-                  <Icon
-                    name={o.icon}
-                    size={25}
-                    color={on ? "var(--color-brand-navy)" : "var(--color-navy-300)"}
-                  />
+                  <QuizOptionContent title={o.title} subtitle={o.subtitle} icon={o.icon} on={on} />
                 </button>
               );
             })}
           </div>
           <Reassurance icon="shield">
-            Private to you, and you can change it later. Choose{" "}
-            <button
-              type="button"
-              onClick={() => setHealth(["private"])}
-              className="min-h-6 underline"
-            >
-              Prefer not to say
-            </button>{" "}
-            and the app keeps recommendations general and hides surgery-specific resources.
+            <span className="flex flex-col lg:flex-row lg:items-start lg:gap-5">
+              <span className="min-w-0 flex-1">
+                Private and editable later. Skipping keeps guidance general and hides surgery
+                resources.
+              </span>
+              <button
+                type="button"
+                aria-pressed={health.includes("private")}
+                onClick={() => setHealth(["private"])}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded text-primary type-button underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus lg:self-start"
+              >
+                {health.includes("private") && (
+                  <Icon name="tick" size={14} color="currentColor" />
+                )}
+                Prefer not to say
+              </button>
+            </span>
           </Reassurance>
         </div>
       )}
